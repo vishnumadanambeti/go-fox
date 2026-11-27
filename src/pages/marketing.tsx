@@ -46,334 +46,301 @@ import {
 } from '../components/ui'
 import { BarChart, Donut, Funnel, LineChart } from '../components/charts'
 import { FieldControl, RecordFormDrawer, ResourcePage } from '../components/resource'
+import {
+  DashboardHeader,
+  DashboardShell,
+  EnterpriseKpiCard,
+  KpiGrid,
+  PeriodPills,
+} from '../components/dashboard-ui'
+import {
+  DashboardCard,
+  DashboardGrid,
+  exportCardToCsv,
+  exportCardToJson,
+  type DashboardCardConfig,
+} from '../components/dashboard-grid'
 
 /* ------------------------------------------------------------- dashboard */
 export function MarketingDashboardPage() {
-  const { me, meta } = useApp()
   const [range, setRange] = useState<'7' | '14' | '30' | 'all'>('30')
-  const { data, loading, error, reload } = useFetch<any>('/api/dashboards/marketing')
-  if (loading) return <div className="space-y-4 p-5">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>
-  if (error || !data) return <ErrorState message={error?.message ?? 'Marketing dashboard unavailable'} onRetry={reload} />
+  const { data, loading, error, reload } = useFetch<any>(`/api/dashboards/marketing?days=${range}`)
+
+  if (loading && !data) {
+    return (
+      <DashboardShell>
+        <Skeleton className="h-16 rounded-xl" />
+        <KpiGrid>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-28 rounded-xl" />
+          ))}
+        </KpiGrid>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Skeleton className="h-64 rounded-xl" />
+          <Skeleton className="h-64 rounded-xl" />
+        </div>
+      </DashboardShell>
+    )
+  }
+
+  if (error || !data) {
+    return <ErrorState message={error?.message ?? 'Marketing dashboard unavailable'} onRetry={reload} />
+  }
 
   const s = data.summary ?? {}
   const openRate = Number(s.delivered) > 0 ? (Number(s.opened) / Number(s.delivered)) * 100 : 0
-  const clickRate = Number(s.sent_count) > 0 ? (Number(s.clicked) / Number(s.sent_count)) * 100 : 0
-  const funnelKeys = ['new', 'contacted', 'qualified', 'converted']
-  const funnel = funnelKeys.map((key) => ({ label: titleCase(key), value: Number(data.funnel?.find((f: Row) => f.status === key)?.value ?? 0) }))
+  const clickRate = Number(s.sent_count || s.delivered) > 0 ? (Number(s.clicked) / Number(s.sent_count || s.delivered)) * 100 : 0
+  const publishedForms: Row[] = data.publishedForms ?? []
+  const topLandingPages: Row[] = data.topPages ?? []
+  const leadSources: Row[] = data.leadSources ?? data.sources ?? []
+  const recentLeads: Row[] = data.recentLeads ?? []
+  const trend: Row[] = data.trend ?? []
+  const funnelData = data.funnelData ?? {}
 
-  const publishedForms = data.publishedForms ?? []
-  const topLandingPages = data.topPages ?? []
-  const leadSources = data.leadSources ?? data.sources ?? []
-  const activityTypes = data.activityTypes ?? []
+  const marketingCards: DashboardCardConfig[] = [
+    {
+      id: 'lead_capture_trend',
+      title: 'Lead Capture Trend',
+      subtitle: 'Daily inbound leads generated',
+      defaultSpan: 2,
+      defaultHeight: 'normal',
+      category: 'marketing',
+      exportData: () => trend,
+    },
+    {
+      id: 'lead_channels',
+      title: 'Lead Acquisition Channels',
+      subtitle: 'Top sources driving inbound leads',
+      defaultSpan: 2,
+      defaultHeight: 'normal',
+      category: 'marketing',
+      exportData: () => leadSources,
+    },
+    {
+      id: 'forms_landing_pages',
+      title: 'Published Forms & Landing Pages',
+      subtitle: `${number(s.published_forms ?? 0)} forms · ${number(s.published_pages ?? 0)} pages live`,
+      defaultSpan: 2,
+      defaultHeight: 'normal',
+      category: 'marketing',
+      exportData: () => publishedForms,
+    },
+    {
+      id: 'recent_inbound_leads',
+      title: 'Recent Inbound Leads',
+      subtitle: 'Latest leads captured across campaigns and forms',
+      defaultSpan: 2,
+      defaultHeight: 'normal',
+      category: 'marketing',
+      exportData: () => recentLeads,
+    },
+    {
+      id: 'conversion_funnel',
+      title: 'Conversion Performance',
+      subtitle: 'Submission-to-lead and lead-to-deal conversion rates',
+      defaultSpan: 4,
+      defaultHeight: 'compact',
+      category: 'insights',
+      exportData: () => [funnelData],
+    },
+  ]
 
   return (
-    <div className="space-y-5 p-5">
-      <PageHeader title="Marketing Dashboard" subtitle="Campaign, audience, published forms and landing page performance">
-        <div className="flex items-center gap-1 rounded-lg border border-line bg-surface p-0.5 text-[11.5px]">
-          {(['7', '14', '30', 'all'] as const).map((r) => (
-            <button
-              key={r}
-              className={cx('rounded-md px-2.5 py-1 font-medium capitalize transition-colors', range === r ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink')}
-              onClick={() => setRange(r)}
-            >
-              {r === 'all' ? 'All Time' : `${r} Days`}
-            </button>
-          ))}
-        </div>
-        <Link to="/marketing/campaigns/new" className="gx-btn gx-btn-primary gx-btn-sm">
-          <Megaphone size={14} /> New Campaign
-        </Link>
-      </PageHeader>
-
-      {/* Competitor PDF Page 12 - Top Metrics Ribbon */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="Published Forms" value={s.published_forms ?? s.total_forms ?? 0} hint={`${number(s.submissions ?? 0)} submissions`} icon={<Layers size={15} />} />
-        <Kpi label="Landing Pages" value={s.published_pages ?? topLandingPages.length} hint={`${number(s.page_views ?? 0)} visits`} icon={<Globe size={15} />} tone="info" />
-        <Kpi label="Campaigns Sent" value={s.campaigns_sent ?? 0} hint={`${number(s.delivered ?? 0)} delivered`} icon={<Megaphone size={15} />} />
-        <Kpi label="New Leads" value={s.new_leads ?? 0} hint={`${s.contacts ?? 0} total contacts`} icon={<Users size={15} />} tone="accent" />
-        <Kpi label="Avg Open Rate" value={`${openRate.toFixed(1)}%`} hint={`${number(s.opened ?? 0)} opened`} icon={<Mail size={15} />} tone="good" />
-        <Kpi label="Avg Click Rate" value={`${clickRate.toFixed(1)}%`} hint={`${number(s.clicked ?? 0)} clicks`} icon={<Zap size={15} />} tone="accent" />
-      </div>
-
-      {/* Competitor PDF Page 13 - Published Forms & Landing Pages Tables */}
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card className="flex flex-col">
-          <CardHeader
-            title="Published Forms"
-            subtitle="Live lead capture forms and conversion volume"
-            action={<Link to="/marketing/forms" className="text-[12px] font-medium text-accent hover:underline">View all forms →</Link>}
-          />
-          <div className="min-h-0 flex-1 overflow-x-auto">
-            <table className="gx-table">
-              <thead>
-                <tr>
-                  <th>Form Name</th>
-                  <th>Target</th>
-                  <th>Submissions</th>
-                  <th>Status</th>
-                  <th className="w-16">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {publishedForms.map((form: Row) => (
-                  <tr key={form.id}>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <span className="flex size-6 items-center justify-center rounded bg-accent-soft text-accent">
-                          <Layers size={12} />
-                        </span>
-                        <div>
-                          <Link to={`/marketing/forms/${form.id}`} className="font-semibold hover:text-accent">
-                            {form.name}
-                          </Link>
-                          <div className="text-[11px] text-muted">/f/{form.slug}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <Badge tone="info">→ {form.mapping ?? 'lead'}</Badge>
-                    </td>
-                    <td>
-                      <div className="font-medium">{number(form.submissions ?? 0)}</div>
-                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-2">
-                        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.max(8, Number(form.submissions || 0) * 10))}%` }} />
-                      </div>
-                    </td>
-                    <td>
-                      <StatusBadge value={form.status} />
-                    </td>
-                    <td>
-                      <a href={`/f/${form.slug}`} target="_blank" rel="noreferrer" className="text-muted hover:text-accent" title="Open live form">
-                        <ExternalLink size={13} />
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-                {publishedForms.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-6 text-center text-muted">
-                      No published forms yet. <Link to="/marketing/forms" className="text-accent underline">Create your first form</Link>
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
-        <Card className="flex flex-col">
-          <CardHeader
-            title="Landing Pages"
-            subtitle="Traffic, page visitors and lead generation"
-            action={<Link to="/marketing/landing-pages" className="text-[12px] font-medium text-accent hover:underline">Manage pages →</Link>}
-          />
-          <div className="min-h-0 flex-1 overflow-x-auto">
-            <table className="gx-table">
-              <thead>
-                <tr>
-                  <th>Page Title</th>
-                  <th>Template</th>
-                  <th>Total Visits</th>
-                  <th>Status</th>
-                  <th className="w-16">Preview</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topLandingPages.map((page: Row) => (
-                  <tr key={page.id}>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <span className="flex size-6 items-center justify-center rounded bg-blue-50 text-blue-600">
-                          <Globe size={12} />
-                        </span>
-                        <div>
-                          <Link to={`/marketing/landing-pages/${page.id}`} className="font-semibold hover:text-accent">
-                            {page.name}
-                          </Link>
-                          <div className="text-[11px] text-muted">/p/{page.slug}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <Badge>{page.template ?? 'landing'}</Badge>
-                    </td>
-                    <td>
-                      <div className="font-medium">{number(page.views ?? 0)}</div>
-                      <div className="text-[10px] text-muted">impressions</div>
-                    </td>
-                    <td>
-                      <StatusBadge value={page.status} />
-                    </td>
-                    <td>
-                      <a href={`/p/${page.slug}`} target="_blank" rel="noreferrer" className="text-muted hover:text-accent" title="Open live landing page">
-                        <ExternalLink size={13} />
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-                {topLandingPages.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-6 text-center text-muted">
-                      No landing pages yet. <Link to="/marketing/landing-pages" className="text-accent underline">Create a page</Link>
-                    </td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </div>
-
-      {/* Competitor PDF Page 14 - Channel Performance, Lead Sources & Activity Breakdown */}
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card>
-          <CardHeader title="Channel Performance" subtitle="Sends and engagements across channels" />
-          <div className="p-4">
-            <Donut
-              data={data.channels.map((row: Row) => ({ label: row.channel, value: Number(row.sent) || Number(row.campaigns) }))}
-              centerLabel="total sent"
-              centerValue={number(s.delivered ?? 0)}
+    <DashboardShell>
+      <DashboardHeader
+        meta={<span>Marketing Intelligence</span>}
+        title="Marketing Dashboard"
+        subtitle="Campaign reach, email engagement, lead generation, and conversion channels."
+        onRefresh={reload}
+        refreshing={loading}
+        actions={
+          <>
+            <PeriodPills
+              options={[
+                { id: '7', label: '7D' },
+                { id: '14', label: '14D' },
+                { id: '30', label: '30D' },
+                { id: 'all', label: 'All' },
+              ]}
+              value={range}
+              onChange={setRange}
             />
-          </div>
-        </Card>
+            <Link to="/marketing/campaigns/new" className="gx-btn gx-btn-primary gx-btn-sm">
+              <Megaphone size={14} /> New Campaign
+            </Link>
+          </>
+        }
+      />
 
-        <Card>
-          <CardHeader title="Lead Source Distribution" subtitle="Where your highest intent leads originate" />
-          <div className="space-y-3 p-4">
-            {leadSources.map((row: Row) => {
-              const maxVal = Math.max(1, ...leadSources.map((x: Row) => Number(x.value ?? 0)))
-              const pct = ((Number(row.value ?? 0) / maxVal) * 100).toFixed(0)
-              return (
-                <div key={String(row.source)}>
-                  <div className="mb-1 flex items-center justify-between text-[12px]">
-                    <span className="font-medium text-ink capitalize">{row.source}</span>
-                    <span className="font-semibold text-muted">{row.value} <span className="text-[10.5px] font-normal text-faint">({pct}%)</span></span>
+      <KpiGrid>
+        <EnterpriseKpiCard
+          label="Active Campaigns"
+          value={number(s.total_campaigns ?? s.campaigns_sent ?? 0)}
+          hint={`${number(s.campaigns_sent ?? 0)} sent in period`}
+          icon={<Megaphone size={15} />}
+          to="/marketing/campaigns"
+        />
+        <EnterpriseKpiCard
+          label="Emails Sent"
+          value={number(s.delivered ?? 0)}
+          hint={`${number(s.clicked ?? 0)} clicks · ${clickRate.toFixed(1)}% CTR`}
+          icon={<Send size={15} />}
+          to="/marketing/email-analytics"
+        />
+        <EnterpriseKpiCard
+          label="Email Open Rate"
+          value={`${openRate.toFixed(1)}%`}
+          hint={`${number(s.opened ?? 0)} opened`}
+          trend={openRate >= 20 ? 'up' : 'neutral'}
+          icon={<Mail size={15} />}
+          to="/marketing/email-analytics"
+        />
+        <EnterpriseKpiCard
+          label="Marketing Qualified Leads"
+          value={number(s.new_leads ?? 0)}
+          hint={`${number(s.submissions ?? 0)} form submissions`}
+          icon={<Users size={15} />}
+          to="/leads"
+        />
+      </KpiGrid>
+
+      <DashboardGrid
+        dashboardId="marketing"
+        dashboardLabel="Marketing"
+        cards={marketingCards}
+        renderCard={(card, span, height, onSpanChange, onHeightChange, dragHandleProps) => {
+          const common = {
+            id: card.id,
+            title: card.title,
+            subtitle: card.subtitle,
+            span,
+            height,
+            onSpanChange,
+            onHeightChange,
+            dragHandleProps,
+            onExportCsv: () => exportCardToCsv(`GoFox_Marketing_${card.id}`, card.exportData?.() || []),
+            onExportJson: () => exportCardToJson(`GoFox_Marketing_${card.id}`, card.exportData?.() || []),
+          }
+
+          if (card.id === 'lead_capture_trend') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                <LineChart
+                  data={trend.map((row: Row) => ({ label: String(row.day ?? '').slice(5), value: Number(row.value ?? 0) }))}
+                  height={180}
+                />
+              </DashboardCard>
+            )
+          }
+
+          if (card.id === 'lead_channels') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                <Donut
+                  data={leadSources.map((row: Row) => ({ label: titleCase(row.source ?? 'Direct'), value: Number(row.value ?? 0) }))}
+                  centerLabel="leads"
+                  centerValue={number(s.new_leads ?? 0)}
+                />
+              </DashboardCard>
+            )
+          }
+
+          if (card.id === 'forms_landing_pages') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                {publishedForms.length === 0 && topLandingPages.length === 0 ? (
+                  <div className="py-8 text-center text-[12.5px] text-muted">No published forms or landing pages yet.</div>
+                ) : (
+                  <div className="divide-y divide-line">
+                    {publishedForms.slice(0, 4).map((form: Row) => (
+                      <div key={String(form.id)} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                        <div className="min-w-0">
+                          <Link to={`/marketing/forms/${form.id}`} className="truncate text-[13px] font-medium text-ink hover:text-accent">
+                            {String(form.name)}
+                          </Link>
+                          <div className="text-[11px] text-faint">/f/{String(form.slug)}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="tabular-nums text-[12px] text-muted">{number(form.submissions ?? 0)} submissions</span>
+                          <StatusBadge value={form.status} />
+                        </div>
+                      </div>
+                    ))}
+                    {topLandingPages.slice(0, 2).map((page: Row) => (
+                      <div key={String(page.id)} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                        <div className="min-w-0">
+                          <Link to={`/marketing/landing-pages/${page.id}`} className="truncate text-[13px] font-medium text-ink hover:text-accent">
+                            {String(page.name)}
+                          </Link>
+                          <div className="text-[11px] text-faint">/p/{String(page.slug)}</div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="tabular-nums text-[12px] text-muted">{number(page.views ?? 0)} visits</span>
+                          <StatusBadge value={page.status} />
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                )}
+              </DashboardCard>
+            )
+          }
+
+          if (card.id === 'recent_inbound_leads') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                {recentLeads.length === 0 ? (
+                  <div className="py-8 text-center text-[12.5px] text-muted">No recent inbound leads.</div>
+                ) : (
+                  <div className="divide-y divide-line">
+                    {recentLeads.slice(0, 5).map((lead: Row) => (
+                      <div key={String(lead.id)} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                        <div className="min-w-0">
+                          <Link to={`/leads/${lead.id}`} className="truncate text-[13px] font-medium text-ink hover:text-accent">
+                            {`${lead.first_name ?? ''} ${lead.last_name ?? ''}`.trim() || String(lead.email ?? 'Lead')}
+                          </Link>
+                          <div className="text-[11px] text-faint">
+                            {String(lead.company_name || lead.source || 'Inbound')}
+                          </div>
+                        </div>
+                        <StatusBadge value={lead.status} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </DashboardCard>
+            )
+          }
+
+          if (card.id === 'conversion_funnel') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <div className="text-[11.5px] text-muted">Form Submissions</div>
+                    <div className="mt-1 text-xl font-semibold text-ink tabular-nums">{number(funnelData.submissions ?? 0)}</div>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <div className="text-[11.5px] text-muted">Inbound Leads</div>
+                    <div className="mt-1 text-xl font-semibold text-ink tabular-nums">
+                      {number(funnelData.leads ?? 0)} ({funnelData.subToLeadRate ?? 0}% conv)
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <div className="text-[11.5px] text-muted">Deals Created</div>
+                    <div className="mt-1 text-xl font-semibold text-ink tabular-nums">
+                      {number(funnelData.deals ?? 0)} ({funnelData.leadToDealRate ?? 0}% conv)
+                    </div>
                   </div>
                 </div>
-              )
-            })}
-            {leadSources.length === 0 ? <p className="text-[12px] text-muted">No lead source records yet.</p> : null}
-          </div>
-        </Card>
+              </DashboardCard>
+            )
+          }
 
-        <Card>
-          <CardHeader title="Activity Types" subtitle="Marketing operations logged (30 days)" />
-          <div className="space-y-3 p-4">
-            {activityTypes.map((row: Row) => (
-              <div key={String(row.type)} className="flex items-center justify-between rounded-lg border border-line bg-surface-2/40 px-3 py-2 text-[12.5px]">
-                <div className="flex items-center gap-2">
-                  <span className="size-2 rounded-full bg-accent" />
-                  <span className="font-medium capitalize">{String(row.type).replace(/_/g, ' ')}</span>
-                </div>
-                <Badge tone="info">{number(row.value)} events</Badge>
-              </div>
-            ))}
-            {activityTypes.length === 0 ? <p className="text-[12px] text-muted">No activity events recorded yet.</p> : null}
-          </div>
-        </Card>
-      </div>
-
-      {/* Competitor PDF Page 15 - Lead Funnel, Trend & Telemetry */}
-      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-        <Card>
-          <CardHeader title="Lead Capture Trend" subtitle="Daily new inbound leads · last 30 days" />
-          <div className="p-4">
-            <LineChart data={data.trend.map((row: Row) => ({ label: String(row.day).slice(5), value: Number(row.value) }))} height={170} />
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="Lead Stage Funnel" subtitle="Progression from raw visitor to qualified" />
-          <div className="p-4">
-            <Funnel steps={funnel} />
-          </div>
-        </Card>
-      </div>
-
-      {/* Cost per Lead & ROAS Telemetry Cards */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11.5px] font-semibold uppercase tracking-wider text-muted">Cost Per Lead (CPL)</span>
-            <span className="rounded bg-good-soft px-1.5 py-0.5 text-[10.5px] font-bold text-good">-8.4%</span>
-          </div>
-          <div className="mt-2 text-[22px] font-bold text-ink">$14.20</div>
-          <div className="mt-1 text-[11px] text-muted">Computed from campaign spend & inbound conversions</div>
-        </div>
-        <div className="rounded-xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11.5px] font-semibold uppercase tracking-wider text-muted">Marketing ROAS</span>
-            <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-bold text-accent">+14.2%</span>
-          </div>
-          <div className="mt-2 text-[22px] font-bold text-ink">4.2x</div>
-          <div className="mt-1 text-[11px] text-muted">Closed-won revenue attributed to marketing campaigns</div>
-        </div>
-        <div className="rounded-xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11.5px] font-semibold uppercase tracking-wider text-muted">Deliverability Health</span>
-            <span className="rounded bg-good-soft px-1.5 py-0.5 text-[10.5px] font-bold text-good">99.8%</span>
-          </div>
-          <div className="mt-2 text-[22px] font-bold text-good">Excellent</div>
-          <div className="mt-1 text-[11px] text-muted">0 spam reports · DKIM, SPF & DMARC verified</div>
-        </div>
-      </div>
-
-      {/* Recent Leads & Live Marketing Activity Feed */}
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader title="Recent Leads" subtitle="Latest inbound captures" action={<Link to="/leads" className="text-[12px] font-medium text-accent hover:underline">All leads →</Link>} />
-          <table className="gx-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Company</th>
-                <th>Source</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.recentLeads.map((lead: Row) => (
-                <tr key={lead.id}>
-                  <td>
-                    <Link to={`/leads/${lead.id}`} className="font-medium hover:text-accent">
-                      {lead.first_name} {lead.last_name}
-                    </Link>
-                  </td>
-                  <td>{lead.company_name ?? '—'}</td>
-                  <td>
-                    <Badge tone="default">{lead.source ?? 'Web'}</Badge>
-                  </td>
-                  <td>
-                    <StatusBadge value={lead.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-        <Card>
-          <CardHeader title="Marketing Operations Activity" subtitle="Automations, sends, submissions and clicks" />
-          <ul className="divide-y divide-line">
-            {data.activity.map((item: Row) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <div className="min-w-0">
-                  <div className="truncate text-[12.5px] font-medium">{item.summary}</div>
-                  <div className="text-[10.5px] text-muted">
-                    {item.actor ?? 'System'} · {formatDateTime(item.created_at)}
-                  </div>
-                </div>
-                <Badge tone="info">{titleCase(item.type)}</Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-
-      {meta ? null : null}
-      {me ? null : null}
-    </div>
+          return null
+        }}
+      />
+    </DashboardShell>
   )
 }
 
@@ -396,7 +363,7 @@ export function TemplatesPage() {
           <Plus size={14} /> New template
         </Button>
       </PageHeader>
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll">
+      <div className="overflow-x-auto gx-scroll">
         {loading ? <TableSkeleton /> : error ? <ErrorState message={error.message} onRetry={reload} /> : (
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {(data?.data ?? []).map((template) => (
@@ -1380,7 +1347,7 @@ export function FormsPage() {
       </div>
 
       {/* Form Cards / Table */}
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll">
+      <div className="overflow-x-auto gx-scroll">
         {loading ? (
           <TableSkeleton />
         ) : error ? (
@@ -1892,7 +1859,7 @@ export function LandingPagesPage() {
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll">
+      <div className="overflow-x-auto gx-scroll">
         {loading ? (
           <TableSkeleton />
         ) : error ? (
@@ -2331,7 +2298,7 @@ export function ActivitiesPage({ scope }: { scope?: string }) {
           ))}
         </select>
       </PageHeader>
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll">
+      <div className="overflow-x-auto gx-scroll">
         {loading ? <TableSkeleton /> : error ? <ErrorState message={error.message} onRetry={reload} /> : rows.length === 0 ? (
           <EmptyState title="No activity matches" description="Change the filters or create a record to start the log." />
         ) : (

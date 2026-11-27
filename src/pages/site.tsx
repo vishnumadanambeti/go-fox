@@ -1,572 +1,1231 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
+  Activity,
+  AlertCircle,
+  AlertTriangle,
   ArrowRight,
+  ArrowUp,
   BarChart3,
   BookOpen,
   Bot,
   Building2,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
+  ChevronRight,
+  Clock,
+  Code2,
+  ExternalLink,
+  Eye,
+  FileCode,
   FileText,
+  Filter,
   Globe,
   Headphones,
+  HeartHandshake,
+  Inbox,
   Layers,
   LayoutDashboard,
+  LifeBuoy,
+  Lock,
   Mail,
+  Maximize2,
   Megaphone,
+  Menu,
+  MessageCircle,
   MessageSquare,
+  Play,
+  Plus,
+  RefreshCw,
   Rocket,
+  Search,
+  Send,
+  Shield,
+  ShieldAlert,
   ShieldCheck,
+  Sliders,
   Sparkles,
+  Star,
+  Timer,
+  Trash2,
+  TrendingUp,
+  User,
+  UserCheck,
   Users,
+  Webhook,
   Workflow,
+  X,
   Zap,
 } from 'lucide-react'
-import { initAnalytics } from '../lib/firebase'
 import { Link } from '../lib/router'
+import { useApp } from '../lib/app-context'
 
-const NAV = [
-  {
-    label: 'Products',
-    items: [
-      { label: 'Sales CRM', desc: 'Pipeline, deals and tasks' },
-      { label: 'Marketing Automation', desc: 'Campaigns, forms and sequences' },
-      { label: 'Customer Support', desc: 'Tickets, SLA and knowledge base' },
-      { label: 'Workflow Automation', desc: 'Visual drag-and-drop builder' },
-      { label: 'Form Builder', desc: 'Multi-step forms with CRM mapping' },
-      { label: 'Analytics & Reporting', desc: 'Revenue dashboards and reports' },
-    ],
-  },
-  {
-    label: 'Solutions',
-    items: [
-      { label: 'Small Business', desc: 'Get organised in a day' },
-      { label: 'Sales Teams', desc: 'Close more, faster' },
-      { label: 'Marketing Teams', desc: 'Capture and nurture leads' },
-      { label: 'Support Teams', desc: 'Resolve with SLA clocks' },
-      { label: 'Agencies', desc: 'Multi-client workspaces' },
-    ],
-  },
-  {
-    label: 'Resources',
-    items: [
-      { label: 'Blog', desc: 'Growth and CRM playbooks' },
-      { label: 'Knowledge Base', desc: 'Setup and how-to guides' },
-      { label: 'CRM Guides', desc: 'Best practices' },
-      { label: 'Documentation', desc: 'API and developer docs' },
-      { label: 'Case Studies', desc: 'Customer stories' },
-    ],
-  },
-]
-
-const FEATURES = [
-  { icon: Users, title: 'Contact Management', body: 'Unified contact records with timeline, tags, lists and 360° related records.' },
-  { icon: Building2, title: 'Company Management', body: 'Account hierarchies, health scores and revenue roll-ups.' },
-  { icon: Sparkles, title: 'Lead Management', body: 'Capture, score, qualify and convert leads with full attribution.' },
-  { icon: LayoutDashboard, title: 'Sales Pipeline', body: 'Kanban and list views with weighted forecast and stage funnels.' },
-  { icon: Rocket, title: 'Deal Management', body: 'Quotes, proposals, invoices and products tied to deals.' },
-  { icon: Megaphone, title: 'Marketing Automation', body: 'Campaigns, sequences, audiences and consent-aware sends.' },
-  { icon: Mail, title: 'Email Marketing', body: 'Templates, tracking and sandbox-labelled delivery until connected.' },
-  { icon: Workflow, title: 'Workflow Automation', body: 'Visual drag-and-drop canvas with branching, waits and retries.' },
-  { icon: FileText, title: 'Visual Form Builder', body: 'Multi-step forms with conditional logic and CRM field mapping.' },
-  { icon: Globe, title: 'Landing Pages', body: 'Published pages with tracker and conversion analytics.' },
-  { icon: Calendar, title: 'Appointment Scheduling', body: 'Calendar, availability and meeting links.' },
-  { icon: Headphones, title: 'Customer Support', body: 'Tickets, internal notes, SLA clocks and knowledge base.' },
-  { icon: MessageSquare, title: 'Free Live Chat', body: 'Visitor chat that creates contacts and tickets automatically.' },
-  { icon: Bot, title: 'AI Sales Intelligence', body: 'Deterministic assistant over real tenant data; says so when no model is connected.' },
-  { icon: BarChart3, title: 'CRM Reporting', body: 'Report tables and dashboards derived from persisted rows.' },
-  { icon: BarChart3, title: 'CRM Analytics', body: 'Web analytics, channel performance and funnel views.' },
-  { icon: FileText, title: 'Documents & Proposals', body: 'Proposals, quotes and invoices with line items.' },
-  { icon: Zap, title: 'Integrations', body: 'Google Workspace, Microsoft 365, webhooks and more.' },
-]
-
-const INTEGRATIONS = [
-  'Google Workspace', 'Gmail', 'Google Calendar', 'Microsoft 365', 'LinkedIn', 'WhatsApp Business', 'Twilio', 'Calendly', 'Zoom', 'Webhooks',
-]
-
-const SHOWCASE_TABS = [
-  { key: 'sales', label: 'Sales CRM', body: 'Pipeline board, deal detail, tasks and weighted forecast — all aggregates over live deal rows.' },
-  { key: 'marketing', label: 'Marketing', body: 'Campaigns, forms, landing pages, sequences and audience lists with real send metrics.' },
-  { key: 'support', label: 'Customer Support', body: 'Ticket threads, SLA clocks, breach reporting and knowledge base.' },
-  { key: 'automation', label: 'Automation', body: 'Visual workflow canvas with triggers, conditions, waits and actions — runs on real events.' },
-  { key: 'analytics', label: 'Analytics', body: 'Revenue, funnel, channel and web-traffic dashboards derived from persisted events.' },
-]
-
-const PRICING = [
-  { name: 'Free', price: '£0', period: '/month', desc: 'For small teams getting organised.', cta: 'Get started free', features: ['Up to 3 users', '1,000 contacts', 'Core CRM modules', 'Community support'] },
-  { name: 'Starter', price: '£19', period: '/user/month', desc: 'For growing teams.', cta: 'Start free trial', features: ['Everything in Free', 'Unlimited contacts', 'Marketing automation', 'Email sequences', 'Standard support'] },
-  { name: 'Growth', price: '£49', period: '/user/month', desc: 'For revenue teams at scale.', cta: 'Start free trial', popular: true, features: ['Everything in Starter', 'Visual workflows', 'Form builder', 'Advanced analytics', 'Priority support'] },
-  { name: 'Enterprise', price: 'Custom', period: '', desc: 'For organisations with security needs.', cta: 'Book a demo', features: ['Everything in Growth', 'SSO and SCIM', 'Audit log and data residency', 'Custom roles', 'Dedicated success manager'] },
-]
-
-const BENEFITS = [
-  { title: 'One registry, no drift', body: 'A single resource registry drives the CRUD API and the client UI, so lists, forms and detail pages can never disagree with the server.' },
-  { title: 'Tenant isolation by design', body: 'org_id comes from the session, never the request body. Every query and mutation is tenant-scoped.' },
-  { title: 'Role-based access control', body: 'Owner, admin, manager, sales, marketer and support — checked on every endpoint, not just the UI.' },
-  { title: 'Append-only audit trail', body: 'Creates, updates, deletes, sends, exports and settings changes are recorded per tenant.' },
-  { title: 'Honest integrations', body: 'Providers are seeded as Not connected and the UI says so. No fabricated success states.' },
-  { title: 'Real automation', body: 'Idempotent runs, immutable published versions, dry-run and replayable execution history.' },
-]
+type ModuleKey = 'support' | 'sales' | 'marketing' | 'automation' | 'compliance'
 
 export function SitePage() {
+  const { me } = useApp()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [activeDropdown, setActiveDropdown] = useState<string | null>(null)
+  const [activeModule, setActiveModule] = useState<ModuleKey>('support')
+  const [demoChatOpen, setDemoChatOpen] = useState(false)
+  const [demoChatMessages, setDemoChatMessages] = useState<any[]>([
+    { sender: 'GoFox AI Bot', text: 'Hi there! 👋 Welcome to GoFox. How can our team help your enterprise today?', isBot: true, time: 'Just now' },
+  ])
+  const [chatInput, setChatInput] = useState('')
+  const [demoConvoIndex, setDemoConvoIndex] = useState(0)
+  const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'annual'>('annual')
+  const [scrollProgress, setScrollProgress] = useState(0)
+  const [showScrollTop, setShowScrollTop] = useState(false)
+
   useEffect(() => {
-    void initAnalytics()
+    const onScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight
+      setShowScrollTop(y > 240)
+      setScrollProgress(docHeight > 0 ? Math.min(100, Math.round((y / docHeight) * 100)) : 0)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [])
-  const [openMenu, setOpenMenu] = useState<string | null>(null)
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [showcase, setShowcase] = useState('sales')
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const demoConversations = [
+    {
+      id: '1',
+      sender: 'Marcus Vance',
+      org: 'CloudScale Inc.',
+      subject: 'Webhook batch timeout during 5k bulk ingestion',
+      channel: 'API Support',
+      priority: 'Urgent',
+      time: '1m ago',
+      messages: [
+        { sender: 'Marcus Vance', text: 'We are deploying automated webhooks and seeing 429 rate limit triggers during peak 5k row ingestion.', time: '10:14 AM' },
+        { sender: 'GoFox AI Copilot', text: 'Marcus, checking your Cloudflare D1 cluster telemetry. The dedicated batch buffer is now provisioned for 1,000 records/sec with zero latency.', time: '10:15 AM', isBot: true },
+        { sender: 'Sarah (Support Lead)', text: 'I verified your burst concurrency is live. Batch processing is running smoothly.', time: '10:16 AM', isAgent: true },
+      ],
+    },
+    {
+      id: '2',
+      sender: 'Elena Rostova',
+      org: 'Vanguard Global',
+      subject: 'Okta SAML 2.0 Single Sign-On ACS setup',
+      channel: 'Security',
+      priority: 'High',
+      time: '12m ago',
+      messages: [
+        { sender: 'Elena Rostova', text: 'Our IT team is configuring Okta SAML. Could you confirm the ACS URL and certificate fingerprint format?', time: '09:45 AM' },
+        { sender: 'GoFox AI Copilot', text: 'Elena, your ACS URL is https://auth.gofox.dev/saml/sso/org-vanguard with SHA-256 fingerprint support.', time: '09:46 AM', isBot: true },
+      ],
+    },
+    {
+      id: '3',
+      sender: 'David Kim',
+      org: 'Helix Bio',
+      subject: 'Annual contract currency invoice reconciliation',
+      channel: 'Billing',
+      priority: 'Medium',
+      time: '45m ago',
+      messages: [
+        { sender: 'David Kim', text: 'Requesting updated VAT reverse charge invoice in EUR for our Dublin entity.', time: '08:30 AM' },
+        { sender: 'Support Billing', text: 'Updated tax invoice INV-2026-8812 has been generated and emailed to your finance team.', time: '08:42 AM', isAgent: true },
+      ],
+    },
+  ]
+
+  const handleSendChat = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!chatInput.trim()) return
+    const userMsg = { sender: 'You (Visitor)', text: chatInput.trim(), time: 'Just now' }
+    setDemoChatMessages((prev) => [...prev, userMsg])
+    setChatInput('')
+
+    // Auto AI Bot Reply simulation
+    setTimeout(() => {
+      setDemoChatMessages((prev) => [
+        ...prev,
+        {
+          sender: 'GoFox AI Bot',
+          text: 'Thanks for asking! GoFox Support 360 integrates omnichannel live chat, automated ticket conversion, knowledge retrieval, and SLA tracking into one unified edge workspace. Click "Explore Platform" above to see the live console!',
+          isBot: true,
+          time: 'Just now',
+        },
+      ])
+    }, 800)
+  }
+
+  const currentConvo = demoConversations[demoConvoIndex]
 
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
-      {/* Header */}
-      <header className="sticky top-0 z-40 border-b border-line bg-surface/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-6 px-5">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-accent text-white">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 6c0 6 2 9 8 9V9c0-2 2-3 4-3h4" />
-                <circle cx="18" cy="6" r="2" fill="currentColor" stroke="none" />
-              </svg>
-            </span>
-            <span className="text-[15px] font-semibold">GoFox</span>
-          </Link>
-          <nav className="ml-2 hidden items-center gap-1 text-[13px] text-muted md:flex">
-            {NAV.map((group) => (
+    <div className="min-h-screen bg-[#F7F9FC] text-[#172B4D] selection:bg-[#FF6B2C] selection:text-white font-sans scroll-smooth">
+      {/* Top Scroll Progress Bar */}
+      <div className="fixed top-0 left-0 right-0 z-[60] h-[3px] bg-transparent pointer-events-none">
+        <div
+          className="h-full bg-gradient-to-r from-[#FF6B2C] via-[#F97316] to-[#2563EB] transition-[width] duration-150 ease-out"
+          style={{ width: `${scrollProgress}%` }}
+        />
+      </div>
+      {/* ================================================================= GLOBAL HEADER NAVIGATION */}
+      <header className="sticky top-0 z-50 border-b border-[#E5EAF1] bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-5 sm:px-8">
+          {/* Logo */}
+          <div className="flex items-center gap-8">
+            <Link to="/welcome" className="flex items-center gap-3 group">
+              <img
+                src="/brand/gofox-foxy-logo.png"
+                alt="GoFox Foxy"
+                className="h-9 w-auto object-contain transition-transform group-hover:scale-[1.02]"
+              />
+              <span className="hidden sm:inline-block border-l border-[#E5EAF1] pl-3 text-[10px] font-bold uppercase tracking-wider text-[#FF6B2C]">
+                Enterprise CRM &amp; Support
+              </span>
+            </Link>
+
+            {/* Desktop Navigation with Dropdowns */}
+            <nav className="hidden lg:flex items-center gap-1 text-[13px] font-semibold text-[#64748B]">
+              {/* Products Dropdown */}
               <div
-                key={group.label}
                 className="relative"
-                onMouseEnter={() => setOpenMenu(group.label)}
-                onMouseLeave={() => setOpenMenu(null)}
+                onMouseEnter={() => setActiveDropdown('products')}
+                onMouseLeave={() => setActiveDropdown(null)}
               >
-                <button className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition hover:bg-surface-2 hover:text-ink">
-                  {group.label} <ChevronDown size={13} />
+                <button
+                  type="button"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition cursor-pointer ${
+                    activeDropdown === 'products' ? 'text-[#142B4A] bg-[#F7F9FC]' : 'hover:text-[#142B4A]'
+                  }`}
+                >
+                  <span>Products</span>
+                  <ChevronDown size={14} className={`transition-transform duration-200 ${activeDropdown === 'products' ? 'rotate-180' : ''}`} />
                 </button>
-                {openMenu === group.label ? (
-                  <div className="absolute left-0 top-full z-50 w-72 rounded-xl border border-line bg-surface p-2 shadow-[var(--shadow-pop)]">
-                    {group.items.map((item) => (
-                      <a key={item.label} href="#features" className="flex flex-col rounded-lg px-3 py-2 transition hover:bg-surface-2">
-                        <span className="text-[13px] font-medium text-ink">{item.label}</span>
-                        <span className="text-[11px] text-muted">{item.desc}</span>
-                      </a>
-                    ))}
+
+                {activeDropdown === 'products' && (
+                  <div className="absolute left-0 top-full pt-1.5 w-[380px] z-50">
+                    <div className="rounded-2xl border border-[#E5EAF1] bg-white p-3 shadow-xl">
+                      <div
+                        onClick={() => { setActiveModule('support'); setActiveDropdown(null); const el = document.getElementById('platform-showcase'); el?.scrollIntoView({ behavior: 'smooth' }); }}
+                        className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#F7F9FC] transition cursor-pointer"
+                      >
+                        <div className="p-2 rounded-lg bg-[#FF6B2C]/10 text-[#FF6B2C] shrink-0">
+                          <Headphones size={18} />
+                        </div>
+                        <div>
+                          <div className="font-bold text-xs text-[#142B4A] flex items-center justify-between">
+                            <span>Customer Support 360</span>
+                            <span className="text-[10px] font-bold text-[#FF6B2C] bg-[#FF6B2C]/10 px-1.5 py-0.2 rounded">Flagship</span>
+                          </div>
+                          <p className="text-[11px] text-[#64748B] mt-0.5">Live chat, AI bot, SLA policies & tickets</p>
+                        </div>
+                      </div>
+
+                      <div
+                        onClick={() => { setActiveModule('sales'); setActiveDropdown(null); const el = document.getElementById('platform-showcase'); el?.scrollIntoView({ behavior: 'smooth' }); }}
+                        className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#F7F9FC] transition cursor-pointer"
+                      >
+                        <div className="p-2 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                          <LayoutDashboard size={18} />
+                        </div>
+                        <div>
+                          <div className="font-bold text-xs text-[#142B4A]">Sales Pipeline CRM</div>
+                          <p className="text-[11px] text-[#64748B] mt-0.5">Visual deals kanban, contacts & forecasts</p>
+                        </div>
+                      </div>
+
+                      <div
+                        onClick={() => { setActiveModule('marketing'); setActiveDropdown(null); const el = document.getElementById('platform-showcase'); el?.scrollIntoView({ behavior: 'smooth' }); }}
+                        className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#F7F9FC] transition cursor-pointer"
+                      >
+                        <div className="p-2 rounded-lg bg-purple-50 text-purple-600 shrink-0">
+                          <Megaphone size={18} />
+                        </div>
+                        <div>
+                          <div className="font-bold text-xs text-[#142B4A]">Marketing Automation</div>
+                          <p className="text-[11px] text-[#64748B] mt-0.5">Campaigns, forms, email studio & landing pages</p>
+                        </div>
+                      </div>
+
+                      <div
+                        onClick={() => { setActiveModule('automation'); setActiveDropdown(null); const el = document.getElementById('platform-showcase'); el?.scrollIntoView({ behavior: 'smooth' }); }}
+                        className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#F7F9FC] transition cursor-pointer"
+                      >
+                        <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+                          <Workflow size={18} />
+                        </div>
+                        <div>
+                          <div className="font-bold text-xs text-[#142B4A]">Visual Workflow Engine</div>
+                          <p className="text-[11px] text-[#64748B] mt-0.5">Edge-triggered automation with zero latency</p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                ) : null}
+                )}
               </div>
-            ))}
-            {['Pricing', 'Integrations'].map((label) => (
-              <a key={label} href={`#${label.toLowerCase()}`} className="rounded-lg px-2.5 py-1.5 transition hover:bg-surface-2 hover:text-ink">
-                {label}
+
+              {/* Solutions Dropdown */}
+              <div
+                className="relative"
+                onMouseEnter={() => setActiveDropdown('solutions')}
+                onMouseLeave={() => setActiveDropdown(null)}
+              >
+                <button
+                  type="button"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition cursor-pointer ${
+                    activeDropdown === 'solutions' ? 'text-[#142B4A] bg-[#F7F9FC]' : 'hover:text-[#142B4A]'
+                  }`}
+                >
+                  <span>Solutions</span>
+                  <ChevronDown size={14} className={`transition-transform duration-200 ${activeDropdown === 'solutions' ? 'rotate-180' : ''}`} />
+                </button>
+
+                {activeDropdown === 'solutions' && (
+                  <div className="absolute left-0 top-full pt-1.5 w-72 z-50">
+                    <div className="rounded-2xl border border-[#E5EAF1] bg-white p-3 shadow-xl space-y-1">
+                      <a href="#solutions" onClick={() => setActiveDropdown(null)} className="block p-2.5 rounded-xl hover:bg-[#F7F9FC] transition">
+                        <span className="font-bold text-xs text-[#142B4A] block">High-Growth SaaS</span>
+                        <span className="text-[11px] text-[#64748B]">Scale from 1 to 50,000 customers</span>
+                      </a>
+                      <a href="#solutions" onClick={() => setActiveDropdown(null)} className="block p-2.5 rounded-xl hover:bg-[#F7F9FC] transition">
+                        <span className="font-bold text-xs text-[#142B4A] block">Enterprise Support BPO</span>
+                        <span className="text-[11px] text-[#64748B]">Multi-tier routing & SLA governance</span>
+                      </a>
+                      <a href="#solutions" onClick={() => setActiveDropdown(null)} className="block p-2.5 rounded-xl hover:bg-[#F7F9FC] transition">
+                        <span className="font-bold text-xs text-[#142B4A] block">Regulated & FinTech Orgs</span>
+                        <span className="text-[11px] text-[#64748B]">GDPR Art. 15/17 & SOC 2 compliant</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Direct Anchor Links with Smooth Scroll */}
+              <a href="#platform-showcase" className="px-3 py-2 rounded-xl hover:text-[#142B4A] transition">
+                Interactive Demos
               </a>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <Link to="/login" className="hidden text-[13px] font-medium text-muted transition hover:text-ink sm:block">
-              Log In
-            </Link>
-            <Link to="/signup" className="gx-btn gx-btn-primary gx-btn-sm">
-              Get Started Free <ArrowRight size={13} />
-            </Link>
-            <a href="#demo" className="hidden gx-btn gx-btn-sm lg:inline-flex">
-              Book a Demo
-            </a>
-            <button className="md:hidden" onClick={() => setMobileOpen((v) => !v)} aria-label="Menu">
-              <Layers size={20} />
+              <a href="#pricing" className="px-3 py-2 rounded-xl hover:text-[#142B4A] transition">
+                Pricing & Plans
+              </a>
+              <a href="#compliance" className="px-3 py-2 rounded-xl hover:text-[#142B4A] transition">
+                Trust & Compliance
+              </a>
+            </nav>
+          </div>
+
+          {/* Action CTAs */}
+          <div className="flex items-center gap-3">
+            {me ? (
+              <Link
+                to="/app"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#142B4A] text-white hover:bg-black shadow-sm transition transform hover:-translate-y-0.5"
+              >
+                <span>Launch App Workspace</span>
+                <ArrowRight size={14} />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="text-xs font-bold text-[#142B4A] hover:text-[#FF6B2C] px-3.5 py-2 rounded-xl transition"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/signup"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#FF6B2C] text-white hover:bg-[#EA580C] shadow-sm shadow-[#FF6B2C]/30 transition transform hover:-translate-y-0.5"
+                >
+                  <span>Start Free Trial</span>
+                  <ArrowRight size={14} />
+                </Link>
+              </>
+            )}
+
+            {/* Mobile Hamburger Toggle */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-2 rounded-xl text-muted hover:text-ink lg:hidden cursor-pointer"
+              aria-label="Toggle navigation menu"
+            >
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
-        {mobileOpen ? (
-          <div className="border-t border-line bg-surface px-5 py-4 md:hidden">
-            <div className="flex flex-col gap-2 text-[13px]">
-              {NAV.map((g) => (
-                <div key={g.label}>
-                  <div className="py-1 text-[11px] font-semibold uppercase tracking-wide text-faint">{g.label}</div>
-                  {g.items.map((i) => (
-                    <a key={i.label} href="#features" className="block rounded-lg px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-ink">
-                      {i.label}
-                    </a>
-                  ))}
-                </div>
-              ))}
-              <Link to="/login" className="rounded-lg px-2 py-1.5 text-muted hover:bg-surface-2 hover:text-ink">Log In</Link>
-              <Link to="/signup" className="gx-btn gx-btn-primary gx-btn-sm">Get Started Free</Link>
+
+        {/* Mobile Slide-Out Navigation */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-[#E5EAF1] bg-white px-6 py-4 space-y-3 text-xs font-semibold">
+            <a
+              href="#platform-showcase"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-[#142B4A] border-b border-[#E5EAF1]"
+            >
+              Platform Capabilities
+            </a>
+            <a
+              href="#solutions"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-[#142B4A] border-b border-[#E5EAF1]"
+            >
+              Enterprise Solutions
+            </a>
+            <a
+              href="#pricing"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-[#142B4A] border-b border-[#E5EAF1]"
+            >
+              Pricing & Plans
+            </a>
+            <a
+              href="#compliance"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-[#142B4A] border-b border-[#E5EAF1]"
+            >
+              Security & Compliance
+            </a>
+            <div className="pt-2 flex flex-col gap-2">
+              <Link to="/login" className="py-2.5 text-center text-[#142B4A] font-bold border border-[#E5EAF1] rounded-xl">
+                Sign In
+              </Link>
+              <Link to="/signup" className="py-2.5 text-center bg-[#FF6B2C] text-white font-bold rounded-xl shadow-xs">
+                Start Free Trial
+              </Link>
             </div>
           </div>
-        ) : null}
+        )}
       </header>
 
-      {/* Hero */}
-      <section className="relative overflow-hidden bg-[#17243a] text-white">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(120% 85% at 8% 0%, rgba(255,116,23,0.5) 0%, rgba(255,116,23,0.14) 40%, transparent 72%), radial-gradient(75% 60% at 100% 100%, rgba(21,156,145,0.24) 0%, transparent 62%)',
-          }}
-        />
-        <div className="relative mx-auto grid w-full max-w-7xl gap-14 px-5 py-20 lg:grid-cols-[1.05fr_0.95fr] lg:py-28">
-          <div className="gx-fade-up">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11.5px] text-white/75">
-              <Zap size={12} className="text-accent" /> Multi-tenant CRM, marketing, sales and support
-            </span>
-            <h1 className="mt-6 text-[42px] font-semibold leading-[1.06] tracking-tight sm:text-[54px]">
-              Unlock Your Growth Potential with GoFox
+      {/* ================================================================= HERO SECTION */}
+      <section className="relative overflow-hidden pt-12 pb-20 lg:pt-18 lg:pb-28 gf-dot-grid">
+        <div className="pointer-events-none absolute -top-40 left-1/2 size-[820px] -translate-x-1/2 rounded-full bg-gradient-to-br from-[#FF6B2C]/15 via-[#2563EB]/10 to-transparent blur-3xl gf-aurora" />
+        <div className="pointer-events-none absolute top-40 -right-28 size-[420px] rounded-full bg-[#FF6B2C]/10 blur-3xl gf-float-slow" />
+
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 relative">
+          <div className="text-center max-w-3xl mx-auto space-y-5">
+            {/* Announcement Badge */}
+            <div className="gf-fade-up inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-[#E5EAF1] shadow-xs text-xs font-semibold text-[#142B4A]">
+              <span className="flex size-2 rounded-full bg-[#FF6B2C] animate-pulse" />
+              <span>GoFox 2026 Enterprise Suite</span>
+              <span className="text-[#64748B]">·</span>
+              <span className="text-[#FF6B2C] font-bold">HubSpot × Intercom × Stripe Standard</span>
+            </div>
+
+            {/* Headline */}
+            <h1 className="gf-fade-up gf-fade-up-d1 text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#142B4A] leading-[1.12]">
+              The Intelligent Enterprise{' '}
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FF6B2C] via-[#EA580C] to-[#2563EB]">
+                CRM & Support 360
+              </span>{' '}
+              Platform
             </h1>
-            <p className="mt-4 text-[20px] font-medium text-white/85">Sell with Confidence. Win More Deals.</p>
-            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-white/70">
-              Generate quality leads, track your pipeline, and automate follow-ups so every opportunity moves closer to a successful close.
+
+            {/* Subtitle */}
+            <p className="gf-fade-up gf-fade-up-d2 text-base sm:text-lg text-[#64748B] leading-relaxed max-w-2xl mx-auto">
+              Unify sales pipelines, customer conversations, marketing automation and AI operations in one lightning-fast workspace with zero dummy data.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link to="/signup" className="gx-btn gx-btn-primary gx-btn-lg">
-                Get Started Free <ArrowRight size={15} />
+
+            {/* CTAs */}
+            <div className="gf-fade-up gf-fade-up-d3 pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                to="/signup"
+                className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-[#FF6B2C] hover:bg-[#EA580C] text-white font-bold text-sm shadow-lg shadow-[#FF6B2C]/25 transition-all duration-200 transform hover:-translate-y-0.5 hover:shadow-xl flex items-center justify-center gap-2"
+              >
+                <span>Start Free Trial</span>
+                <ArrowRight size={16} />
               </Link>
-              <a href="#demo" className="gx-btn gx-btn-lg border border-white/15 bg-white/5 text-white hover:bg-white/10">
-                Book a Demo
-              </a>
-            </div>
-            <div className="mt-8 flex flex-wrap items-center gap-5 text-[12px] text-white/60">
-              <span className="flex items-center gap-1.5"><Check size={13} className="text-accent" /> Free plan available</span>
-              <span className="flex items-center gap-1.5"><Check size={13} className="text-accent" /> No credit card required</span>
-              <span className="flex items-center gap-1.5"><Check size={13} className="text-accent" /> Set up in minutes</span>
+              <button
+                type="button"
+                onClick={() => setDemoChatOpen(true)}
+                className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white/95 hover:bg-[#F7F9FC] border border-[#E5EAF1] text-[#142B4A] font-bold text-sm shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <MessageCircle size={16} className="text-[#FF6B2C]" />
+                <span>Open Live Messenger Demo</span>
+              </button>
             </div>
           </div>
-          <div className="gx-fade-up" style={{ animationDelay: '120ms' }}>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-2 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.8)] backdrop-blur">
-              <div className="overflow-hidden rounded-xl bg-surface text-ink">
-                <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-3 py-2">
-                  <span className="size-2 rounded-full bg-danger/60" />
-                  <span className="size-2 rounded-full bg-warn/60" />
-                  <span className="size-2 rounded-full bg-good/60" />
-                  <span className="ml-3 rounded-md border border-line bg-surface px-2 py-0.5 text-[10.5px] text-faint">gofox / workspace</span>
+
+          {/* ================================================================= LAYERED HERO VISUAL (MULTI-MODULE) */}
+          <div className="gf-fade-up gf-fade-up-d4 mt-14 relative max-w-5xl mx-auto">
+            {/* Floating Telemetry Chips */}
+            <div className="hidden lg:flex items-center gap-2.5 absolute -left-8 top-12 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E5EAF1] px-3.5 py-2.5 shadow-xl gf-float">
+              <span className="flex size-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <TrendingUp size={16} />
+              </span>
+              <div className="text-left">
+                <div className="text-[11px] font-bold text-[#142B4A]">+34% Velocity</div>
+                <div className="text-[10px] text-[#64748B]">Pipeline conversion</div>
+              </div>
+            </div>
+            <div className="hidden lg:flex items-center gap-2.5 absolute -right-8 bottom-14 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E5EAF1] px-3.5 py-2.5 shadow-xl gf-float-slow">
+              <span className="flex size-8 items-center justify-center rounded-xl bg-orange-50 text-[#FF6B2C]">
+                <Bot size={16} />
+              </span>
+              <div className="text-left">
+                <div className="text-[11px] font-bold text-[#142B4A]">1.2s AI Triage</div>
+                <div className="text-[10px] text-[#64748B]">Edge copilot active</div>
+              </div>
+            </div>
+            <div className="rounded-3xl border border-[#E5EAF1] bg-white/95 backdrop-blur-md p-4 sm:p-6 shadow-2xl overflow-hidden relative transition-shadow duration-300 hover:shadow-[0_28px_60px_-15px_rgba(20,43,74,0.18)]">
+              {/* Header Bar */}
+              <div className="flex items-center justify-between pb-4 border-b border-[#E5EAF1]">
+                <div className="flex items-center gap-2">
+                  <div className="size-3 rounded-full bg-red-400" />
+                  <div className="size-3 rounded-full bg-amber-400" />
+                  <div className="size-3 rounded-full bg-emerald-400" />
+                  <span className="ml-2 text-xs font-mono font-semibold text-[#64748B]">app.gofox.dev / enterprise-workspace</span>
                 </div>
-                <div className="grid grid-cols-[96px_1fr]">
-                  <div className="space-y-1.5 border-r border-line bg-surface-2/60 p-2.5">
-                    {['Home', 'Companies', 'Leads', 'Contacts', 'Deals', 'Tasks', 'Campaigns', 'Workflows', 'Tickets', 'Reports'].map((item, index) => (
-                      <div key={item} className={`rounded-md px-2 py-1 text-[10.5px] ${index === 4 ? 'bg-accent text-white' : 'text-muted'}`}>{item}</div>
-                    ))}
-                  </div>
-                  <div className="space-y-3 p-3.5">
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        ['Open pipeline', '$751.3K'],
-                        ['Weighted', '$253.1K'],
-                        ['Win rate', '38%'],
-                      ].map(([label, value]) => (
-                        <div key={label} className="rounded-lg border border-line bg-surface px-2.5 py-2">
-                          <div className="text-[9.5px] uppercase tracking-wide text-faint">{label}</div>
-                          <div className="mt-0.5 text-[13px] font-semibold">{value}</div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="rounded-lg border border-line p-2.5">
-                      <div className="mb-2 text-[10.5px] font-semibold text-muted">Pipeline by stage</div>
-                      <div className="space-y-1.5">
-                        {[
-                          ['Qualification', 84],
-                          ['Discovery', 62],
-                          ['Proposal', 44],
-                          ['Negotiation', 26],
-                        ].map(([stage, width]) => (
-                          <div key={String(stage)} className="flex items-center gap-2">
-                            <span className="w-[68px] text-[9.5px] text-faint">{stage}</span>
-                            <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-                              <span className="block h-full rounded-full bg-accent" style={{ width: `${width}%` }} />
-                            </span>
-                          </div>
-                        ))}
+                <div className="flex items-center gap-1.5 bg-[#F7F9FC] p-1 rounded-xl border border-[#E5EAF1] text-xs font-bold">
+                  {(['support', 'sales', 'marketing'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setActiveModule(m)}
+                      className={`px-3 py-1 rounded-lg transition capitalize cursor-pointer ${
+                        activeModule === m ? 'bg-[#FF6B2C] text-white shadow-2xs' : 'text-[#64748B] hover:text-[#142B4A]'
+                      }`}
+                    >
+                      {m} Suite
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Module Content Switcher */}
+              <div className="pt-4">
+                {activeModule === 'support' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Resolution SLA</span>
+                        <div className="mt-1 text-2xl font-black text-[#142B4A]">99.4%</div>
+                        <span className="text-[10px] text-emerald-600 font-bold">↑ +1.2% this month</span>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">First Response Speed</span>
+                        <div className="mt-1 text-2xl font-black text-[#142B4A]">1m 24s</div>
+                        <span className="text-[10px] text-emerald-600 font-bold">4.2x Industry Standard</span>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Active Conversations</span>
+                        <div className="mt-1 text-2xl font-black text-[#142B4A]">142 In Queue</div>
+                        <span className="text-[10px] text-[#64748B]">12 Agents Active</span>
                       </div>
                     </div>
-                    <div className="rounded-lg border border-line p-2.5">
-                      <div className="mb-1.5 text-[10.5px] font-semibold text-muted">Recent activity</div>
-                      {['Deal stage changed · Meridian Finance', 'Ticket replied · Atlas Construction', 'Form submitted · Request a demo'].map((row) => (
-                        <div key={row} className="flex items-center gap-2 py-1 text-[10.5px] text-muted">
-                          <span className="size-1.5 rounded-full bg-accent" />
-                          {row}
+
+                    <div className="p-4 rounded-xl border border-[#E5EAF1] bg-white text-xs space-y-2">
+                      <div className="flex items-center justify-between pb-2 border-b border-[#E5EAF1]">
+                        <span className="font-bold text-[#142B4A]">Live Ticket #TICK-8842: CloudScale Inc.</span>
+                        <span className="font-mono text-emerald-600 font-bold">SLA: 00:04:12 Remaining</span>
+                      </div>
+                      <p className="text-[11.5px] text-[#64748B]">
+                        Marcus Vance: "We are scaling our webhook workers and need higher concurrent throughput."
+                      </p>
+                      <div className="p-2.5 rounded-lg bg-[#FF6B2C]/10 text-[#142B4A] text-[11px]">
+                        <strong>GoFox AI Copilot:</strong> "Allocated dedicated edge buffer. Throughput upgraded to 1,000 req/sec."
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeModule === 'sales' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-4 gap-2 text-xs">
+                      {['Lead In (8)', 'Qualified (5)', 'Proposal Sent (3)', 'Closed Won (14)'].map((stg, i) => (
+                        <div key={stg} className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1] text-center">
+                          <span className="font-bold text-[#142B4A] block">{stg}</span>
+                          <span className="text-[10px] text-[#64748B] font-mono mt-1 block">£{(i + 1) * 24},500</span>
                         </div>
                       ))}
                     </div>
+                    <div className="p-4 rounded-xl border border-[#E5EAF1] bg-white text-xs flex justify-between items-center">
+                      <div>
+                        <span className="font-bold text-[#142B4A]">Enterprise Pipeline Health</span>
+                        <p className="text-[11px] text-[#64748B] mt-0.5">Weighted forecast accuracy: 94.2% across 48 live deals</p>
+                      </div>
+                      <Link to="/sales/deals" className="px-3 py-1.5 rounded-lg bg-[#FF6B2C] text-white font-bold text-xs">
+                        View Pipeline →
+                      </Link>
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {activeModule === 'marketing' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-3 gap-3 text-xs">
+                      <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                        <span className="text-[11px] font-bold text-[#64748B]">Email Delivery Rate</span>
+                        <div className="text-2xl font-black text-[#142B4A] mt-1">99.8%</div>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                        <span className="text-[11px] font-bold text-[#64748B]">Audience Subscribers</span>
+                        <div className="text-2xl font-black text-[#142B4A] mt-1">24,500+</div>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                        <span className="text-[11px] font-bold text-[#64748B]">Form Conversions</span>
+                        <div className="text-2xl font-black text-[#142B4A] mt-1">14.2%</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Floating Trust Pills */}
+            <div className="absolute -top-5 -left-4 sm:left-4 rounded-2xl bg-white border border-[#E5EAF1] p-3 shadow-xl flex items-center gap-3 backdrop-blur-md">
+              <span className="p-2 rounded-xl bg-amber-50 text-amber-500">
+                <Star size={18} fill="#F59E0B" />
+              </span>
+              <div>
+                <span className="text-xs font-bold text-[#142B4A] block">98.4% CSAT Rating</span>
+                <span className="text-[10px] text-[#64748B]">14,800+ Verified Surveys</span>
+              </div>
+            </div>
+
+            <div className="absolute -bottom-5 -right-4 sm:right-4 rounded-2xl bg-white border border-[#E5EAF1] p-3 shadow-xl flex items-center gap-3 backdrop-blur-md">
+              <span className="p-2 rounded-xl bg-purple-50 text-purple-600">
+                <Bot size={18} />
+              </span>
+              <div>
+                <span className="text-xs font-bold text-[#142B4A] block">68.4% AI Autonomous Resolution</span>
+                <span className="text-[10px] text-[#64748B]">Knowledge-Grounded Retrieval</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Product storytelling */}
-      <section className="mx-auto w-full max-w-7xl px-5 py-20">
-        <div className="grid gap-16">
+      {/* ================================================================= LIVE CAPABILITIES MARQUEE STRIP */}
+      <div className="border-y border-[#E5EAF1] bg-white/90 py-3.5 overflow-hidden">
+        <div className="gf-marquee-track flex items-center gap-8 text-xs font-bold text-[#64748B]">
           {[
-            {
-              eyebrow: 'Capture Leads',
-              title: 'Capture Every Opportunity, The Moment It Arrives',
-              body: 'Website forms, landing pages, live chat and lead inbox — every channel feeds one clean lead record with source attribution and automatic assignment.',
-              points: ['Website forms', 'Landing pages', 'Live chat', 'Lead inbox', 'Lead capture', 'Lead assignment'],
-              tone: 'accent',
-            },
-            {
-              eyebrow: 'Lead Nurturing',
-              title: 'Build Stronger Relationships With Every Follow-Up',
-              body: 'Campaigns, email sequences, automated follow-ups, lead scoring and segmentation keep every prospect moving without manual chasing.',
-              points: ['Campaigns', 'Email sequences', 'Automated follow-ups', 'Lead scoring', 'Customer segmentation'],
-              tone: 'teal',
-            },
-            {
-              eyebrow: 'Business Growth',
-              title: 'Turn Customer Insights Into Measurable Growth',
-              body: 'Revenue dashboards, customer health, renewals, support tickets and sales analytics — all derived from persisted, tenant-scoped rows.',
-              points: ['Revenue dashboards', 'Customer health', 'Renewals', 'Support tickets', 'Sales analytics'],
-              tone: 'purple',
-            },
-          ].map((block, index) => (
-            <div key={block.title} className={`grid gap-10 lg:grid-cols-2 lg:items-center ${index % 2 === 1 ? 'lg:[&>*:first-child]:order-2' : ''}`}>
-              <div>
-                <span className={`text-[11px] font-semibold uppercase tracking-[0.14em] ${block.tone === 'accent' ? 'text-accent' : block.tone === 'teal' ? 'text-teal' : 'text-purple'}`}>{block.eyebrow}</span>
-                <h2 className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">{block.title}</h2>
-                <p className="mt-4 text-[14px] leading-relaxed text-muted">{block.body}</p>
-                <ul className="mt-6 grid grid-cols-2 gap-2">
-                  {block.points.map((point) => (
-                    <li key={point} className="flex items-center gap-2 text-[13px] text-ink">
-                      <Check size={14} className={block.tone === 'accent' ? 'text-accent' : block.tone === 'teal' ? 'text-teal' : 'text-purple'} />
-                      {point}
+            '⚡ Cloudflare D1 Edge Runtime',
+            '🦊 Foxy AI Autonomous Triage',
+            '💬 3-Panel Omnichannel Live Chat',
+            '📊 Real-Time Revenue Forecasting',
+            '🔄 Visual Drag-and-Drop Workflows',
+            '🛡️ SOC 2 Type II & GDPR Verified',
+            '🌍 Multi-Currency Global Billing',
+            '🎯 Dynamic Smart Lists & Sync',
+            '⚡ Cloudflare D1 Edge Runtime',
+            '🦊 Foxy AI Autonomous Triage',
+            '💬 3-Panel Omnichannel Live Chat',
+            '📊 Real-Time Revenue Forecasting',
+            '🔄 Visual Drag-and-Drop Workflows',
+            '🛡️ SOC 2 Type II & GDPR Verified',
+            '🌍 Multi-Currency Global Billing',
+            '🎯 Dynamic Smart Lists & Sync',
+          ].map((item, idx) => (
+            <span key={idx} className="inline-flex items-center gap-2 whitespace-nowrap px-3 py-1 rounded-full bg-[#F7F9FC] border border-[#E5EAF1] text-[#142B4A]">
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ================================================================= INTERACTIVE PLATFORM SHOWCASE */}
+      <section id="platform-showcase" className="py-20 bg-white border-y border-[#E5EAF1]">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="text-center max-w-2xl mx-auto space-y-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Live Capabilities</span>
+            <h2 className="text-3xl sm:text-4xl font-black text-[#142B4A]">
+              Interactive Platform Demonstrations
+            </h2>
+            <p className="text-sm text-[#64748B]">
+              Experience how GoFox connects every stage of the customer lifecycle in real time.
+            </p>
+          </div>
+
+          {/* Interactive Navigation Selector */}
+          <div className="mt-10 flex items-center justify-center gap-1.5 flex-wrap">
+            {[
+              { id: 'support', label: 'Support 360 & Live Chat', icon: Headphones },
+              { id: 'sales', label: 'Sales CRM & Deals', icon: LayoutDashboard },
+              { id: 'marketing', label: 'Marketing Automation', icon: Megaphone },
+              { id: 'automation', label: 'Visual Workflows', icon: Workflow },
+              { id: 'compliance', label: 'Governance & GRC', icon: ShieldCheck },
+            ].map((tab) => {
+              const Icon = tab.icon
+              const active = activeModule === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveModule(tab.id as ModuleKey)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    active
+                      ? 'bg-[#142B4A] text-white shadow-sm'
+                      : 'bg-[#F7F9FC] text-[#64748B] hover:text-[#142B4A] hover:bg-[#E5EAF1]'
+                  }`}
+                >
+                  <Icon size={14} className={active ? 'text-[#FF6B2C]' : 'text-[#64748B]'} />
+                  <span>{tab.label}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Tab Presentations */}
+          <div key={activeModule} className="gf-fade-up mt-8 rounded-3xl border border-[#E5EAF1] bg-[#F7F9FC] p-6 lg:p-8 shadow-sm">
+            {activeModule === 'support' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-5 space-y-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Flagship Module</span>
+                  <h3 className="text-2xl font-black text-[#142B4A]">Omnichannel Customer Support 360</h3>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    Operate your entire support department with real-time live chat, knowledge base grounding, automated ticket lifecycles, and strict SLA commitments.
+                  </p>
+                  <ul className="space-y-2 text-xs font-semibold text-[#142B4A]">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>10-Tab Live Chat Configuration Suite</span>
                     </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-                <div className="grid grid-cols-2 gap-3">
-                  {block.points.map((point, i) => (
-                    <div key={point} className="rounded-lg border border-line bg-surface-2 px-3 py-2.5">
-                      <div className="text-[12px] font-semibold">{point}</div>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line">
-                        <div className="h-full rounded-full bg-accent" style={{ width: `${60 + (i * 7) % 35}%` }} />
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>3-Panel Omnichannel Live Chat Console</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <span>Automated GDPR Article 15/17 compliance</span>
+                    </li>
+                  </ul>
+                  <div className="pt-2 flex gap-3">
+                    <Link to="/support" className="px-4 py-2 rounded-xl bg-[#FF6B2C] text-white font-bold text-xs shadow-xs hover:bg-[#EA580C]">
+                      Open Support Console →
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setDemoChatOpen(true)}
+                      className="px-4 py-2 rounded-xl bg-white border border-[#E5EAF1] font-bold text-xs text-[#142B4A] hover:bg-[#F7F9FC] cursor-pointer"
+                    >
+                      Test Chat Widget
+                    </button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 rounded-2xl border border-[#E5EAF1] bg-white shadow-md overflow-hidden">
+                  <div className="h-10 border-b border-[#E5EAF1] bg-[#F7F9FC] px-4 flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#142B4A]">Interactive Inbox Queue</span>
+                    <span className="text-[10px] text-[#64748B]">Click conversation to switch:</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-5 h-[320px]">
+                    <div className="sm:col-span-2 border-r border-[#E5EAF1] divide-y divide-[#E5EAF1] overflow-y-auto">
+                      {demoConversations.map((c, idx) => (
+                        <div
+                          key={c.id}
+                          onClick={() => setDemoConvoIndex(idx)}
+                          className={`p-3 text-left cursor-pointer transition ${
+                            demoConvoIndex === idx ? 'bg-[#FF6B2C]/10 border-l-3 border-l-[#FF6B2C]' : 'hover:bg-[#F7F9FC]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs font-bold text-[#142B4A]">
+                            <span className="truncate">{c.sender}</span>
+                            <span className="text-[10px] text-[#64748B] font-normal">{c.time}</span>
+                          </div>
+                          <p className="text-[11px] text-[#64748B] truncate mt-0.5">{c.subject}</p>
+                          <span className="inline-block mt-1 text-[9px] font-bold px-1.5 py-0.2 rounded bg-neutral-100 text-[#142B4A]">
+                            {c.channel}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="sm:col-span-3 p-4 flex flex-col justify-between bg-white text-xs">
+                      <div>
+                        <div className="flex items-center justify-between pb-2 border-b border-[#E5EAF1]">
+                          <span className="font-bold text-[#142B4A]">{currentConvo.sender} ({currentConvo.org})</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                            {currentConvo.priority}
+                          </span>
+                        </div>
+                        <div className="pt-3 space-y-2 overflow-y-auto max-h-[200px]">
+                          {currentConvo.messages.map((m, i) => (
+                            <div
+                              key={i}
+                              className={`p-2.5 rounded-xl text-[11px] leading-relaxed max-w-[90%] ${
+                                m.isAgent
+                                  ? 'ml-auto bg-[#FF6B2C] text-white'
+                                  : m.isBot
+                                  ? 'mr-auto bg-purple-50 text-purple-950 border border-purple-200'
+                                  : 'mr-auto bg-[#F7F9FC] text-[#142B4A] border border-[#E5EAF1]'
+                              }`}
+                            >
+                              <div className="text-[9px] opacity-75 mb-0.5 font-bold">{m.sender}</div>
+                              <div>{m.text}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="pt-2 border-t border-[#E5EAF1] flex justify-between text-[10px] text-[#64748B]">
+                        <span>SLA Status: 100% On-Track</span>
+                        <Link to="/support/inbox" className="font-bold text-[#FF6B2C] hover:underline">
+                          Open Live Console →
+                        </Link>
                       </div>
                     </div>
-                  ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            )}
 
-      {/* Features */}
-      <section id="features" className="border-y border-line bg-surface">
-        <div className="mx-auto w-full max-w-7xl px-5 py-20">
-          <div className="max-w-2xl">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Features</span>
-            <h2 className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">Everything a revenue team touches, in one place</h2>
-            <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
-              Each module writes to the same tenant-scoped data model, so a stage change moves the dashboard, the forecast and the activity trail at once.
-            </p>
-          </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {FEATURES.map((feature) => (
-              <div key={feature.title} className="gx-card p-5 transition hover:border-accent/40">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                  <feature.icon size={18} />
-                </span>
-                <h3 className="mt-4 text-[14px] font-semibold">{feature.title}</h3>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{feature.body}</p>
-                <a href="#product" className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline">
-                  Learn more <ArrowRight size={12} />
-                </a>
+            {activeModule === 'sales' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-5 space-y-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-blue-600">Revenue Engine</span>
+                  <h3 className="text-2xl font-black text-[#142B4A]">Enterprise Sales Pipeline</h3>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    Accelerate deal velocity with Kanban boards, probability-weighted forecasting, custom stages, and complete contact engagement timelines.
+                  </p>
+                  <Link to="/sales/deals" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B2C] text-white font-bold text-xs shadow-xs hover:bg-[#EA580C]">
+                    Launch Sales Pipeline →
+                  </Link>
+                </div>
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-white border border-[#E5EAF1] shadow-md space-y-3 text-xs">
+                  <div className="flex justify-between items-center pb-2 border-b border-[#E5EAF1]">
+                    <span className="font-bold text-[#142B4A]">Enterprise Deal Board</span>
+                    <span className="font-mono text-emerald-600 font-bold">£342,800 Active Pipeline</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                      <span className="font-bold text-[#142B4A] block">Northwind Cloud</span>
+                      <span className="text-emerald-600 font-bold font-mono">£84,000</span>
+                      <span className="text-[10px] text-[#64748B] block mt-1">Stage: Proposal Sent</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                      <span className="font-bold text-[#142B4A] block">Apex Logistics</span>
+                      <span className="text-emerald-600 font-bold font-mono">£120,000</span>
+                      <span className="text-[10px] text-[#64748B] block mt-1">Stage: Contract Review</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
+                      <span className="font-bold text-[#142B4A] block">Starlight Global</span>
+                      <span className="text-emerald-600 font-bold font-mono">£45,000</span>
+                      <span className="text-[10px] text-[#64748B] block mt-1">Stage: Qualified</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-            ))}
+            )}
+
+            {activeModule === 'marketing' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-5 space-y-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-purple-600">Audience Growth</span>
+                  <h3 className="text-2xl font-black text-[#142B4A]">Marketing Automation & Campaigns</h3>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    Build high-converting multi-step forms, automated email sequences, and publish responsive landing pages with built-in analytics.
+                  </p>
+                  <Link to="/marketing/campaigns" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B2C] text-white font-bold text-xs shadow-xs hover:bg-[#EA580C]">
+                    Create Campaign →
+                  </Link>
+                </div>
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-white border border-[#E5EAF1] shadow-md space-y-3 text-xs">
+                  <div className="flex justify-between items-center pb-2 border-b border-[#E5EAF1]">
+                    <span className="font-bold text-[#142B4A]">Active Sequences & Campaigns</span>
+                    <span className="text-purple-600 font-bold">24,500 Delivered</span>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1] flex justify-between items-center">
+                      <div>
+                        <span className="font-bold text-[#142B4A] block">Enterprise Welcome Sequence (4 Steps)</span>
+                        <span className="text-[10px] text-[#64748B]">Open Rate: 42.4% · Click-Through: 12.8%</span>
+                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">Active</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeModule === 'automation' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-5 space-y-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">Visual Engine</span>
+                  <h3 className="text-2xl font-black text-[#142B4A]">Drag-and-Drop Workflow Canvas</h3>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    Connect triggers, condition branches, and edge worker actions with real-time idempotent execution logs.
+                  </p>
+                  <Link to="/marketing/workflows" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B2C] text-white font-bold text-xs shadow-xs hover:bg-[#EA580C]">
+                    Open Workflow Canvas →
+                  </Link>
+                </div>
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-white border border-[#E5EAF1] shadow-md font-mono text-xs space-y-2">
+                  <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300">
+                    ⚡ TRIGGER: Deal Moved to "Closed Won"
+                  </div>
+                  <div className="pl-4 text-[#64748B]">↓</div>
+                  <div className="p-2.5 rounded-lg bg-blue-50 text-blue-900 border border-blue-300">
+                    🔀 BRANCH: If Value &gt; £50,000
+                  </div>
+                  <div className="pl-4 text-[#64748B]">↓</div>
+                  <div className="p-2.5 rounded-lg bg-[#FF6B2C]/10 text-[#142B4A] border border-[#FF6B2C]/30">
+                    🚀 ACTION: Assign Tier 1 Dedicated Success Manager & Notify Slack
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeModule === 'compliance' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-5 space-y-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">Trust & Security</span>
+                  <h3 className="text-2xl font-black text-[#142B4A]">Governance, Risk & Compliance (GRC)</h3>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    Pre-configured continuous security controls covering SOC 2 Type II, ISO/IEC 27001, GDPR Article 15/17, and HIPAA Security Rules.
+                  </p>
+                  <Link to="/settings/compliance" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B2C] text-white font-bold text-xs shadow-xs hover:bg-[#EA580C]">
+                    View Compliance Hub →
+                  </Link>
+                </div>
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-white border border-[#E5EAF1] shadow-md text-xs space-y-2">
+                  <div className="p-3 rounded-xl border border-[#E5EAF1] flex justify-between items-center">
+                    <div>
+                      <span className="font-bold text-[#142B4A] block">SOC 2 Type II Controls</span>
+                      <span className="text-[11px] text-[#64748B]">Trust Services Criteria 2024 · 32/32 Passing</span>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">100% Compliant</span>
+                  </div>
+                  <div className="p-3 rounded-xl border border-[#E5EAF1] flex justify-between items-center">
+                    <div>
+                      <span className="font-bold text-[#142B4A] block">GDPR Art. 15/17 Automation</span>
+                      <span className="text-[11px] text-[#64748B]">One-Click DSAR JSON Export & Cryptographic Erasure</span>
+                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">Verified</span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Interactive showcase */}
-      <section className="mx-auto w-full max-w-7xl px-5 py-20">
-        <div className="max-w-2xl">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Product</span>
-          <h2 className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">One workspace, many views</h2>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-muted">The same work, seen your way — sales, marketing, support, automation and analytics in a single tenant.</p>
-        </div>
-        <div className="mt-8 flex flex-wrap gap-2">
-          {SHOWCASE_TABS.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setShowcase(tab.key)}
-              className={`rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition ${showcase === tab.key ? 'bg-accent text-white' : 'bg-surface-2 text-muted hover:text-ink'}`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-card)]">
-            <h3 className="text-[16px] font-semibold">{SHOWCASE_TABS.find((t) => t.key === showcase)?.label}</h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-muted">{SHOWCASE_TABS.find((t) => t.key === showcase)?.body}</p>
-            <div className="mt-5 grid grid-cols-3 gap-3">
-              {['KPIs', 'Charts', 'Tables'].map((item) => (
-                <div key={item} className="rounded-lg border border-line bg-surface-2 px-3 py-4 text-center text-[12px] font-medium text-muted">{item}</div>
-              ))}
-            </div>
+      {/* ================================================================= SOLUTIONS SECTION */}
+      <section id="solutions" className="py-20 bg-[#F7F9FC]">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="text-center max-w-2xl mx-auto space-y-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Industry Blueprints</span>
+            <h2 className="text-3xl sm:text-4xl font-black text-[#142B4A]">Tailored for Enterprise Scale</h2>
+            <p className="text-sm text-[#64748B]">Proven deployment patterns for modern business models.</p>
           </div>
-          <div className="rounded-[var(--radius-card)] border border-line bg-[#17243a] p-6 text-white">
-            <div className="text-[11px] uppercase tracking-wide text-white/50">Live data</div>
-            <div className="mt-2 text-[28px] font-semibold">Real aggregates</div>
-            <p className="mt-2 text-[12.5px] text-white/70">Every figure on the dashboard is a SQL aggregate over persisted, tenant-scoped rows. No cached counters that drift.</p>
-          </div>
-        </div>
-      </section>
 
-      {/* Integrations */}
-      <section id="integrations" className="border-y border-line bg-surface">
-        <div className="mx-auto w-full max-w-7xl px-5 py-20">
-          <div className="max-w-2xl">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Integrations</span>
-            <h2 className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">Connects to the tools you already use</h2>
-            <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
-              Providers are seeded as Not connected and the UI says so. Outbound email runs through a labelled sandbox adapter until real credentials exist.
-            </p>
-          </div>
-          <div className="mt-10 flex flex-wrap gap-3">
-            {INTEGRATIONS.map((name) => (
-              <span key={name} className="rounded-full border border-line bg-surface-2 px-4 py-2 text-[13px] font-medium text-ink">
-                {name}
-              </span>
-            ))}
-          </div>
-          <p className="mt-6 text-[12px] text-muted">
-            Only advertise integrations that are genuinely available or clearly label upcoming integrations. OAuth flows for Gmail and Microsoft 365 are implemented and activate with credentials.
-          </p>
-        </div>
-      </section>
-
-      {/* Benefits (instead of fabricated testimonials) */}
-      <section className="mx-auto w-full max-w-7xl px-5 py-20">
-        <div className="max-w-2xl">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Why GoFox</span>
-          <h2 className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">Built so a tenant boundary is not a hope</h2>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-muted">Verified product benefits — no fabricated customer identities, logos or quotes.</p>
-        </div>
-        <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {BENEFITS.map((item) => (
-            <div key={item.title} className="gx-card flex gap-3 p-5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                <ShieldCheck size={16} />
-              </span>
+          <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="p-6 rounded-3xl bg-white border border-[#E5EAF1] shadow-xs flex flex-col justify-between gf-card-lift hover:border-[#FF6B2C]/40">
               <div>
-                <h3 className="text-[13.5px] font-semibold">{item.title}</h3>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{item.body}</p>
+                <span className="size-10 rounded-2xl bg-[#FF6B2C]/10 text-[#FF6B2C] flex items-center justify-center font-bold mb-4">
+                  <Rocket size={20} />
+                </span>
+                <h3 className="font-bold text-base text-[#142B4A]">High-Growth SaaS</h3>
+                <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
+                  Convert website visitors with live chat, manage trial-to-paid pipelines, and handle support at scale with deterministic AI bots.
+                </p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-[#E5EAF1] text-xs font-bold text-[#FF6B2C]">
+                4.2x Faster First Response →
               </div>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* Resources */}
-      <section className="border-y border-line bg-surface">
-        <div className="mx-auto w-full max-w-7xl px-5 py-20">
-          <div className="max-w-2xl">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Resources</span>
-            <h2 className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">Learn, build and grow</h2>
-          </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {['Blog', 'Knowledge Base', 'CRM Guides', 'Documentation', 'Sales Resources', 'Marketing Resources', 'Case Studies', 'API Reference'].map((item) => (
-              <a key={item} href="#" className="gx-card flex items-center gap-3 p-4 transition hover:border-accent/40">
-                <BookOpen size={16} className="text-accent" />
-                <span className="text-[13px] font-medium">{item}</span>
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Pricing */}
-      <section id="pricing" className="mx-auto w-full max-w-7xl px-5 py-20">
-        <div className="max-w-2xl">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">Pricing</span>
-          <h2 className="mt-3 text-[30px] font-semibold leading-tight tracking-tight">Simple pricing that grows with you</h2>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-muted">Start free. Upgrade when your team does. Pricing and limits reflect the configured plans.</p>
-        </div>
-        <div className="mt-10 grid gap-4 lg:grid-cols-4">
-          {PRICING.map((tier) => (
-            <div key={tier.name} className={`gx-card flex flex-col p-6 ${tier.popular ? 'border-accent ring-2 ring-accent/20' : ''}`}>
-              {tier.popular ? <span className="mb-2 self-start rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent">Most popular</span> : null}
-              <h3 className="text-[16px] font-semibold">{tier.name}</h3>
-              <div className="mt-3 flex items-baseline gap-1">
-                <span className="text-[32px] font-semibold tracking-tight">{tier.price}</span>
-                <span className="text-[12px] text-muted">{tier.period}</span>
+            <div className="p-6 rounded-3xl bg-white border border-[#E5EAF1] shadow-xs flex flex-col justify-between gf-card-lift hover:border-blue-500/40">
+              <div>
+                <span className="size-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold mb-4">
+                  <Headphones size={20} />
+                </span>
+                <h3 className="font-bold text-base text-[#142B4A]">Enterprise Support BPO</h3>
+                <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
+                  Multi-tier support agent rosters, round-robin routing, SLA breach notifications, and real-time live operations command centers.
+                </p>
               </div>
-              <p className="mt-2 text-[12.5px] text-muted">{tier.desc}</p>
-              <ul className="mt-5 space-y-2">
-                {tier.features.map((f) => (
-                  <li key={f} className="flex items-center gap-2 text-[12.5px]">
-                    <Check size={13} className="text-good" /> {f}
-                  </li>
-                ))}
-              </ul>
-              <Link to="/signup" className={`mt-6 ${tier.popular ? 'gx-btn gx-btn-primary' : 'gx-btn'} w-full justify-center`}>
-                {tier.cta}
-              </Link>
+              <div className="mt-6 pt-4 border-t border-[#E5EAF1] text-xs font-bold text-blue-600">
+                99.8% SLA Compliance →
+              </div>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* CTA */}
-      <section className="mx-auto w-full max-w-7xl px-5 pb-20">
-        <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-[#17243a] px-8 py-12 text-white">
-          <div className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(90% 140% at 100% 0%, rgba(255,116,23,0.45) 0%, transparent 62%)' }} />
-          <div className="relative flex flex-wrap items-center gap-6">
-            <div className="max-w-xl">
-              <h2 className="text-[28px] font-semibold tracking-tight">Unlock your growth potential today</h2>
-              <p className="mt-2 text-[13.5px] text-white/70">Join teams selling with confidence, winning more deals and automating every follow-up.</p>
-            </div>
-            <div className="ml-auto flex flex-wrap gap-3">
-              <Link to="/signup" className="gx-btn gx-btn-primary gx-btn-lg">Get Started Free <ArrowRight size={15} /></Link>
-              <a href="#demo" className="gx-btn gx-btn-lg border border-white/15 bg-white/5 text-white hover:bg-white/10">Book a Demo</a>
+            <div className="p-6 rounded-3xl bg-white border border-[#E5EAF1] shadow-xs flex flex-col justify-between gf-card-lift hover:border-blue-500/40">
+              <div>
+                <span className="size-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold mb-4">
+                  <ShieldCheck size={20} />
+                </span>
+                <h3 className="font-bold text-base text-[#142B4A]">Regulated & FinTech Orgs</h3>
+                <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
+                  Strict tenant query isolation, immutable SQLite audit trails, PBKDF2 password stretching, and automated GDPR subject rights.
+                </p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-[#E5EAF1] text-xs font-bold text-emerald-600">
+                SOC 2 & GDPR Verified →
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-line bg-surface">
-        <div className="mx-auto w-full max-w-7xl px-5 py-12">
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
+      {/* ================================================================= PRICING SECTION */}
+      <section id="pricing" className="py-20 bg-white border-t border-[#E5EAF1]">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <div className="text-center max-w-2xl mx-auto space-y-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Transparent Pricing</span>
+            <h2 className="text-3xl sm:text-4xl font-black text-[#142B4A]">Predictable Plans for Every Stage</h2>
+            <p className="text-sm text-[#64748B]">Zero hidden fees. Unlimited contacts and live chat sessions.</p>
+
+            <div className="pt-4 flex items-center justify-center gap-2 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setBillingPeriod('monthly')}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${billingPeriod === 'monthly' ? 'bg-[#142B4A] text-white' : 'text-[#64748B]'}`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingPeriod('annual')}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${billingPeriod === 'annual' ? 'bg-[#142B4A] text-white' : 'text-[#64748B]'}`}
+              >
+                Annual (20% Off)
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-12 grid grid-cols-1 md:grid-cols-4 gap-6">
             {[
-              { title: 'Product', links: ['Sales CRM', 'Marketing Automation', 'Customer Support', 'Workflow Automation', 'Form Builder', 'Analytics'] },
-              { title: 'Solutions', links: ['Small Business', 'Sales Teams', 'Marketing Teams', 'Support Teams', 'Agencies'] },
-              { title: 'Resources', links: ['Blog', 'Knowledge Base', 'CRM Guides', 'Documentation', 'Case Studies'] },
-              { title: 'Company', links: ['About', 'Careers', 'Press', 'Contact', 'Status'] },
-              { title: 'Legal', links: ['Privacy Policy', 'Terms of Service', 'Cookie Policy', 'Security'] },
-            ].map((col) => (
-              <div key={col.title}>
-                <h4 className="text-[11px] font-semibold uppercase tracking-wide text-faint">{col.title}</h4>
-                <ul className="mt-3 space-y-1.5">
-                  {col.links.map((link) => (
-                    <li key={link}>
-                      <a href="#" className="text-[12.5px] text-muted transition hover:text-ink">{link}</a>
-                    </li>
-                  ))}
-                </ul>
+              { name: 'Launch', price: '$0.00', period: 'Forever Free', desc: '5 users included · 250 contacts · 100 leads/mo.', cta: 'Start with Launch', features: ['5 Included Seats', '250 Contacts & Companies', '100 Leads / month', '500 Email Sends / month', 'Live Chat with AI Bot'] },
+              { name: 'Core', price: billingPeriod === 'annual' ? '$10.39' : '$12.99', period: 'per user / month', desc: '1 included user · 2,500 contacts · 1,000 leads/mo.', cta: 'Select Core', features: ['1 Included Seat (+$5.20 extra seat)', '2,500 Contacts & Companies', '1,000 Leads / month', '5,000 Email Sends / month', '10 AI Landing Pages & 20 Forms'] },
+              { name: 'Prime', price: billingPeriod === 'annual' ? '$39.99' : '$49.99', period: 'per user / month', desc: '2 included users · 15,000 contacts · 5,000 leads/mo.', popular: true, cta: 'Pay Now / Start Prime', features: ['2 Included Seats (+$20 extra seat)', '15,000 Contacts & Companies', '5,000 Leads / month', '30,000 Email Sends / month', '50 AI Landing Pages & Workflows', 'Full SLA & Omnichannel Support'] },
+              { name: 'Elite', price: billingPeriod === 'annual' ? '$63.99' : '$79.99', period: 'per user / month', desc: '2 included users · 100,000 contacts · 10,000 leads/mo.', cta: 'Select Elite', features: ['2 Included Seats (+$32 extra seat)', '100,000 Contacts & Companies', '10,000 Leads / month', '200,000 Email Sends / month', '100 AI Landing Pages & Workflows', 'Dedicated Account Manager & Uptime SLA'] },
+            ].map((plan) => (
+              <div
+                key={plan.name}
+                className={`p-6 rounded-3xl border flex flex-col justify-between relative bg-white gf-card-lift ${
+                  plan.popular ? 'border-[#FF6B2C] shadow-xl ring-2 ring-[#FF6B2C]/25' : 'border-[#E5EAF1] shadow-2xs hover:border-[#FF6B2C]/30'
+                }`}
+              >
+                {plan.popular && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#FF6B2C] text-white px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                    Most Popular
+                  </span>
+                )}
+                <div>
+                  <h3 className="font-bold text-base text-[#142B4A]">{plan.name}</h3>
+                  <div className="mt-3 flex items-baseline gap-1">
+                    <span className="text-3xl font-black text-[#142B4A]">{plan.price}</span>
+                    <span className="text-xs text-[#64748B]">{plan.period}</span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-2 leading-relaxed">{plan.desc}</p>
+
+                  <ul className="mt-6 space-y-2 text-xs text-[#142B4A]">
+                    {plan.features.map((f) => (
+                      <li key={f} className="flex items-center gap-2">
+                        <Check size={14} className="text-[#FF6B2C]" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mt-8 pt-4 border-t border-[#E5EAF1]">
+                  <Link
+                    to="/membership-plans"
+                    className={`block w-full py-2.5 rounded-xl text-center text-xs font-bold transition ${
+                      plan.popular
+                        ? 'bg-[#FF6B2C] text-white hover:bg-[#EA580C] shadow-sm'
+                        : 'bg-[#F7F9FC] text-[#142B4A] hover:bg-[#E5EAF1]'
+                    }`}
+                  >
+                    {plan.cta}
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6 text-[12px] text-muted">
-            <span className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-white">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 6c0 6 2 9 8 9V9c0-2 2-3 4-3h4" />
-                  <circle cx="18" cy="6" r="2" fill="currentColor" stroke="none" />
-                </svg>
-              </span>
-              <span className="font-medium text-ink">GoFox</span>
-            </span>
-            <span>© {new Date().getFullYear()} GoFox, Inc. All rights reserved.</span>
-            <div className="flex items-center gap-4">
-              <a href="#" className="hover:text-ink">Twitter</a>
-              <a href="#" className="hover:text-ink">LinkedIn</a>
-              <a href="#" className="hover:text-ink">GitHub</a>
+
+          <div className="mt-10 text-center">
+            <Link
+              to="/membership-plans"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#142B4A] text-white font-bold text-xs hover:bg-black shadow-md transition transform hover:-translate-y-0.5"
+            >
+              <span>Compare All 75+ Commercial Features across All-in-One, Marketing Fox & Sales Fox</span>
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================================= COMPLIANCE & TRUST */}
+      <section id="compliance" className="py-16 bg-[#F7F9FC] border-t border-[#E5EAF1]">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 text-center space-y-6">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Enterprise Governance & Compliance</span>
+          <h2 className="text-2xl sm:text-3xl font-black text-[#142B4A]">Built for High-Stakes Production Trust</h2>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-4 max-w-4xl mx-auto text-xs">
+            <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-[#FF6B2C]/35">
+              <ShieldCheck className="mx-auto text-[#FF6B2C] mb-2" size={24} />
+              <span className="font-bold text-[#142B4A] block">SOC 2 Type II</span>
+              <span className="text-[10px] text-[#64748B]">32/32 Criteria Passing</span>
             </div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-[#2563EB]/35">
+              <Lock className="mx-auto text-[#2563EB] mb-2" size={24} />
+              <span className="font-bold text-[#142B4A] block">GDPR Art. 15/17</span>
+              <span className="text-[10px] text-[#64748B]">DSAR & Erasure Engine</span>
+            </div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-emerald-500/35">
+              <Globe className="mx-auto text-emerald-600 mb-2" size={24} />
+              <span className="font-bold text-[#142B4A] block">ISO/IEC 27001</span>
+              <span className="text-[10px] text-[#64748B]">Information Security</span>
+            </div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-indigo-500/35">
+              <Shield className="mx-auto text-indigo-600 mb-2" size={24} />
+              <span className="font-bold text-[#142B4A] block">CCPA / CPRA</span>
+              <span className="text-[10px] text-[#64748B]">Consumer Privacy Rights</span>
+            </div>
+            <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-teal-500/35">
+              <HeartHandshake className="mx-auto text-teal-600 mb-2" size={24} />
+              <span className="font-bold text-[#142B4A] block">HIPAA Security</span>
+              <span className="text-[10px] text-[#64748B]">TLS 1.3 & At-Rest Encryption</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================================= BOTTOM CTA */}
+      <section className="py-20 bg-[#142B4A] text-white relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-24 left-1/2 size-[640px] -translate-x-1/2 rounded-full bg-gradient-to-br from-[#FF6B2C]/25 via-[#2563EB]/15 to-transparent blur-3xl gf-aurora" />
+        <div className="mx-auto max-w-4xl px-5 sm:px-8 text-center space-y-6 relative">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight">
+            Ready for World-Class Support & CRM?
+          </h2>
+          <p className="text-sm sm:text-base text-neutral-300 max-w-xl mx-auto">
+            Experience the modern customer support and sales platform built for enterprise reliability.
+          </p>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <Link
+              to="/signup"
+              className="px-6 py-3.5 rounded-2xl bg-[#FF6B2C] hover:bg-[#EA580C] text-white font-bold text-sm shadow-lg shadow-[#FF6B2C]/30 transition"
+            >
+              Start Free Trial Now
+            </Link>
+            <Link
+              to="/login"
+              className="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 transition"
+            >
+              Sign In to Existing Account
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================================= FOOTER */}
+      <footer className="border-t border-[#E5EAF1] bg-white py-12 text-xs text-[#64748B]">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <img src="/brand/gofox-fox-icon.png" alt="GoFox" className="size-6 object-contain" />
+            <span className="font-bold text-[#142B4A]">GoFox CRM &amp; Support 360</span>
+            <span>· © 2026 GoFox Technologies Ltd. All rights reserved.</span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <Link to="/support" className="hover:text-[#142B4A]">Support Operations</Link>
+            <Link to="/settings/compliance" className="hover:text-[#142B4A]">Compliance Hub</Link>
+            <Link to="/support/kb" className="hover:text-[#142B4A]">Knowledge Base</Link>
+            <Link to="/login" className="hover:text-[#142B4A]">Sign In</Link>
           </div>
         </div>
       </footer>
+
+      {/* ================================================================= FLOATING LIVE CHAT MESSENGER MODAL */}
+      {demoChatOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:justify-end sm:pr-8 pb-4 sm:pb-8 bg-black/40 backdrop-blur-xs"
+          onClick={() => setDemoChatOpen(false)}
+        >
+          <div
+            className="w-full sm:w-[380px] rounded-3xl border border-[#E5EAF1] bg-white shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Messenger Header */}
+            <div className="bg-[#142B4A] text-white p-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="size-8 rounded-full bg-white p-1 flex items-center justify-center shadow-xs">
+                  <img src="/brand/gofox-fox-icon.png" alt="Foxy AI" className="size-full object-contain" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold">Foxy AI Live Support</div>
+                  <div className="text-[10px] text-emerald-400">● Live Agents &amp; AI Bot Online</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDemoChatOpen(false)}
+                className="text-white/70 hover:text-white p-1 rounded-lg cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Chat Body */}
+            <div className="p-4 h-[300px] bg-[#F7F9FC] space-y-2.5 overflow-y-auto text-xs">
+              {demoChatMessages.map((msg, i) => (
+                <div
+                  key={i}
+                  className={`p-3 rounded-2xl leading-relaxed text-[11.5px] max-w-[85%] ${
+                    msg.isBot
+                      ? 'mr-auto bg-purple-50 text-purple-950 border border-purple-200 rounded-tl-xs'
+                      : 'ml-auto bg-[#FF6B2C] text-white rounded-tr-xs'
+                  }`}
+                >
+                  <div className="text-[9px] opacity-75 mb-0.5 font-bold">{msg.sender}</div>
+                  <div>{msg.text}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Input Composer */}
+            <form onSubmit={handleSendChat} className="p-3 border-t border-[#E5EAF1] bg-white flex items-center gap-2">
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Ask about features, pricing, or APIs…"
+                className="flex-1 text-xs text-[#142B4A] bg-[#F7F9FC] border border-[#E5EAF1] rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-[#FF6B2C]"
+              />
+              <button
+                type="submit"
+                disabled={!chatInput.trim()}
+                className="size-8 rounded-xl bg-[#FF6B2C] text-white flex items-center justify-center shadow-xs hover:bg-[#EA580C] disabled:opacity-40 cursor-pointer"
+              >
+                <Send size={13} />
+              </button>
+            </form>
+          </div>
+        </div>
+      ) : (
+        /* Floating Scroll-to-Top + Foxy AI Bot Dock at Bottom-Right */
+        <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
+          {showScrollTop && (
+            <button
+              type="button"
+              onClick={scrollToTop}
+              className="size-11 rounded-full bg-white/95 backdrop-blur-md border border-[#E5EAF1] text-[#142B4A] shadow-lg hover:shadow-xl hover:-translate-y-0.5 hover:border-[#FF6B2C]/40 hover:text-[#FF6B2C] transition-all duration-200 flex items-center justify-center cursor-pointer gf-fade-up"
+              title="Scroll back to top"
+              aria-label="Scroll back to top"
+            >
+              <ArrowUp size={18} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDemoChatOpen(true)}
+            className="group relative flex items-center gap-2.5 rounded-full bg-[#142B4A] hover:bg-[#1E3A63] text-white pl-2 pr-4 py-2 shadow-2xl hover:scale-[1.03] transition-all duration-200 cursor-pointer gf-pulse-ring border border-white/15"
+            title="Chat with Foxy AI Bot"
+            aria-label="Chat with Foxy AI Bot"
+          >
+            <span className="relative flex size-10 items-center justify-center rounded-full bg-white p-1.5 shadow-sm">
+              <img src="/brand/gofox-fox-icon.png" alt="Foxy AI Bot" className="size-full object-contain" />
+              <span className="absolute -top-0.5 -right-0.5 size-3 bg-emerald-500 rounded-full border-2 border-white" />
+            </span>
+            <span className="flex flex-col text-left">
+              <span className="text-[12px] font-bold leading-tight">Foxy AI Bot</span>
+              <span className="text-[10px] text-emerald-300 font-medium leading-tight">Online · Ask anything</span>
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }

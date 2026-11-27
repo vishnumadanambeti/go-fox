@@ -177,7 +177,7 @@ export const NODE_CATALOG: CatalogItem[] = [
 ]
 
 const CATEGORY_COLORS: Record<string, string> = {
-  Common: '#FF7417',
+  Common: 'var(--color-accent)',
   Contact: '#159C91',
   'CRM & Sales': '#7357D9',
   Ticket: '#1d4ed8',
@@ -572,62 +572,46 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
   }
 
   const runSimulation = async () => {
+    if (isNew) {
+      toast('Save the workflow before running a dry run.', 'info')
+      return
+    }
     setSimRunning(true)
     setSimStep(0)
     setSimLogs([])
-
-    const stepsToRun = nodes
-    const collectedLogs: { step: string; status: 'ok' | 'fail' | 'info'; detail: string }[] = []
-    const contact = contacts.find((c) => c.id === simContactId) ?? contacts[0]
-
-    for (let i = 0; i < stepsToRun.length; i++) {
-      setSimStep(i)
-      const currentNode = stepsToRun[i]
-      await new Promise((r) => setTimeout(r, 400))
-
-      if (currentNode.data.type === 'trigger') {
-        collectedLogs.push({
-          step: currentNode.data.label,
-          status: 'ok',
-          detail: `Trigger event "${currentNode.data.config?.trigger || 'event'}" matched test contact ${contact ? `${contact.first_name} ${contact.last_name} (${contact.email})` : 'Acme Rep'}. Context hydrated.`,
-        })
-      } else if (currentNode.data.type === 'condition') {
-        collectedLogs.push({
-          step: currentNode.data.label,
-          status: 'ok',
-          detail: `Condition (${currentNode.data.config?.field || 'status'} ${currentNode.data.config?.op || 'eq'} "${currentNode.data.config?.value || 'lead'}") evaluated: TRUE -> Branching down MATCH (YES) path.`,
-        })
-      } else if (currentNode.data.type === 'wait') {
-        collectedLogs.push({
-          step: currentNode.data.label,
-          status: 'info',
-          detail: `Timer step reached: would pause for ${currentNode.data.config?.amount || 1} ${currentNode.data.config?.unit || 'days'} in production. (Simulated instantly)`,
-        })
-      } else if (currentNode.data.type === 'end') {
-        collectedLogs.push({
-          step: currentNode.data.label,
-          status: 'ok',
-          detail: 'Workflow reached termination node successfully. 0 errors.',
-        })
-      } else {
-        collectedLogs.push({
-          step: currentNode.data.label,
-          status: 'ok',
-          detail: `Simulated action "${currentNode.data.action || currentNode.data.kind}": executed successfully for test record.`,
-        })
-      }
-      setSimLogs([...collectedLogs])
-    }
-
     try {
-      const result = await post<Row>(`/api/workflows/${id}/test`, {})
+      if (dirty) {
+        await persist()
+        setDirty(false)
+      }
+      const result = await post<{
+        dryRun: boolean
+        record: { id: string; label?: string }
+        preview: Array<{ node: string; outcome: string; detail: string }>
+      }>(`/api/workflows/${id}/test`, {
+        ...(
+          String(workflow?.trigger_type ?? '').startsWith('contact') ||
+          workflow?.trigger_type === 'form.submitted'
+            ? { entity_id: simContactId || contacts[0]?.id }
+            : {}
+        ),
+      })
       setPreview(result)
-    } catch {
-      // ignore
+      setSimLogs(result.preview.map((item) => ({
+        step: item.node,
+        status: 'info',
+        detail: `${item.outcome}: ${item.detail}`,
+      })))
+      setSimStep(result.preview.length)
+      toast(`Dry run completed for ${result.record.label ?? result.record.id}. No actions were executed.`, 'good')
+    } catch (error) {
+      setPreview(null)
+      const message = error instanceof Error ? error.message : 'The server could not preview this workflow.'
+      setSimLogs([{ step: 'Dry run failed', status: 'fail', detail: message }])
+      toast(message, 'bad')
+    } finally {
+      setSimRunning(false)
     }
-
-    setSimRunning(false)
-    toast('Simulation complete: All steps validated successfully!', 'good')
   }
 
   useEffect(() => {
@@ -935,7 +919,7 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
           <button
             onClick={() => void publish()}
             disabled={busy}
-            className="gx-btn gx-btn-sm bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-4 rounded-lg shadow-sm transition flex items-center gap-1.5"
+            className="gx-btn gx-btn-primary gx-btn-sm rounded-lg px-4 font-semibold text-white shadow-sm transition flex items-center gap-1.5"
           >
             <Rocket size={13} /> <span>{status === 'live' ? 'Update live' : 'Go Live'}</span>
           </button>
@@ -977,7 +961,7 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
                 className={cx(
                   'flex-1 rounded-lg py-1.5 text-[11.5px] font-semibold capitalize transition',
                   tab === key
-                    ? 'bg-[#FF5900] text-white shadow-xs'
+                    ? 'bg-accent text-white shadow-xs'
                     : 'text-muted hover:bg-surface-2 hover:text-ink'
                 )}
                 onClick={() => setTab(key)}
@@ -1000,13 +984,13 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
                         event.dataTransfer.effectAllowed = 'move'
                       }}
                       onClick={() => addTriggerNode(trig)}
-                      className="group flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface p-2.5 hover:border-[#FF5900]/40 hover:bg-orange-50/10 transition shadow-2xs"
+                      className="group flex cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-surface p-2.5 transition shadow-2xs hover:border-accent/40 hover:bg-accent-soft/50"
                     >
                       <div className="size-8 shrink-0 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mt-0.5 shadow-2xs group-hover:scale-105 transition">
                         <Icon size={15} />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[12px] font-bold text-ink group-hover:text-[#FF5900] transition">
+                        <div className="text-[12px] font-bold text-ink transition group-hover:text-accent">
                           {trig.label}
                         </div>
                         <div className="text-[10.5px] text-muted line-clamp-1 mt-0.5">
@@ -1109,13 +1093,13 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                 <div
                   onClick={() => addTriggerNode(AUTOMATION_TRIGGERS[0])}
-                  className="pointer-events-auto cursor-pointer rounded-2xl border-2 border-dashed border-line-strong hover:border-[#FF5900] bg-surface/90 backdrop-blur-xs p-8 text-center transition flex flex-col items-center group max-w-sm shadow-md"
+                  className="pointer-events-auto cursor-pointer rounded-2xl border-2 border-dashed border-line-strong bg-surface/90 p-8 text-center transition flex max-w-sm flex-col items-center shadow-md backdrop-blur-xs group hover:border-accent"
                 >
                   <div className="relative mb-3">
-                    <div className="size-16 rounded-2xl bg-surface-2 border border-line flex items-center justify-center text-muted group-hover:text-[#FF5900] group-hover:bg-orange-50 transition shadow-xs">
+                    <div className="flex size-16 items-center justify-center rounded-2xl border border-line bg-surface-2 text-muted shadow-xs transition group-hover:bg-accent-soft group-hover:text-accent">
                       <Zap size={28} />
                     </div>
-                    <div className="absolute -bottom-1 -right-1 size-5 rounded-full bg-[#FF5900] text-white flex items-center justify-center shadow-xs">
+                    <div className="absolute -bottom-1 -right-1 flex size-5 items-center justify-center rounded-full bg-accent text-white shadow-xs">
                       <Plus size={12} />
                     </div>
                   </div>
@@ -1283,11 +1267,11 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
         {preview ? <RunLog run={preview as unknown as Row} /> : null}
       </Modal>
 
-      {/* Zoho Flow Interactive Simulator Modal */}
+      {/* Interactive workflow simulation */}
       <Modal
         open={simulatorOpen}
         onClose={() => setSimulatorOpen(false)}
-        title="Zoho Flow Interactive Simulation & Dry-Run"
+        title="Workflow Simulation & Dry-Run"
         wide
         footer={
           <>
@@ -1301,15 +1285,15 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
         <div className="space-y-4">
           <div className="rounded-xl border border-line bg-surface-2 p-3 text-[12px]">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-ink">Simulate Flow With Real Record Context</span>
+              <span className="font-semibold text-ink">Server-backed workflow dry run</span>
               <Badge tone="info">{nodes.length} Steps in Canvas</Badge>
             </div>
             <p className="mt-1 text-muted text-[11.5px]">
-              Select a test contact to preview how merge variables like <code className="text-accent">{'{{record.first_name}}'}</code> resolve, how conditions evaluate, and verify execution paths before going live.
+              Review the server’s preview of the saved workflow. Actions are not executed or saved during a dry run.
             </p>
-            <div className="mt-3">
+            {String(workflow?.trigger_type ?? '').startsWith('contact') || workflow?.trigger_type === 'form.submitted' ? <div className="mt-3">
               <FormRow label="Test Contact Context">
-                <select className="gx-select" value={simContactId} onChange={(e) => setSimContactId(e.target.value)}>
+                <select className="gx-select" value={simContactId || contacts[0]?.id || ''} onChange={(e) => setSimContactId(e.target.value)}>
                   {contacts.slice(0, 100).map((c) => (
                     <option key={c.id} value={c.id}>
                       {[c.first_name, c.last_name].filter(Boolean).join(' ')} · {c.email} ({c.status ?? 'lead'})
@@ -1318,12 +1302,12 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
                   {contacts.length === 0 && <option value="">Acme Enterprise Rep (Demo)</option>}
                 </select>
               </FormRow>
-            </div>
+            </div> : null}
           </div>
 
           {/* Simulation Progress Timeline */}
           <div className="rounded-xl border border-line bg-white p-4">
-            <h4 className="text-[12px] font-semibold uppercase tracking-wider text-faint mb-3">Live Flow Trace</h4>
+            <h4 className="text-[12px] font-semibold uppercase tracking-wider text-faint mb-3">Dry-run preview</h4>
             <div className="space-y-2">
               {nodes.map((node, index) => {
                 const isCurrent = simStep === index
@@ -1336,7 +1320,7 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
                       isCurrent
                         ? 'border-accent bg-accent-soft ring-1 ring-accent font-semibold'
                         : isDone
-                        ? 'border-good/30 bg-good-soft/30'
+                        ? 'border-accent/30 bg-accent-soft/30'
                         : 'border-line bg-surface opacity-70'
                     )}
                   >
@@ -1354,8 +1338,8 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
                       <div className="truncate text-ink font-medium">{node.data.label}</div>
                       <div className="text-[10.5px] text-muted truncate">{node.data.hint}</div>
                     </div>
-                    <Badge tone={isDone ? 'good' : isCurrent ? 'warn' : 'default'}>
-                      {isDone ? 'Executed' : isCurrent ? 'Evaluating...' : 'Pending'}
+                    <Badge tone={isDone ? 'info' : isCurrent ? 'warn' : 'default'}>
+                      {isDone ? 'Previewed' : isCurrent ? 'Evaluating...' : 'Pending'}
                     </Badge>
                   </div>
                 )

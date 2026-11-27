@@ -321,7 +321,7 @@ export function WorkflowsPage({ module }: { module?: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-canvas">
       <PageHeader
-        title={module === 'sales' ? 'Sales automations' : module === 'support' ? 'Support automations' : 'Zoho Flow Automations'}
+        title={module === 'sales' ? 'Sales automations' : module === 'support' ? 'Support automations' : 'Workflow Automation'}
         subtitle="Visual event-driven journeys with conditional branching, deliverability timers, and automated actions"
       >
         <Button size="sm" onClick={() => navigate('/marketing/automations')}>
@@ -332,7 +332,7 @@ export function WorkflowsPage({ module }: { module?: string }) {
         </Button>
       </PageHeader>
 
-      {/* 4-KPI Metric Strip: Zoho Flow Caliber */}
+      {/* Workflow performance summary */}
       <div className="grid grid-cols-2 gap-3 border-b border-line bg-surface px-4 py-3 sm:px-5 lg:grid-cols-4">
         <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 p-3">
           <div className="flex size-9 items-center justify-center rounded-lg bg-good-soft text-good">
@@ -426,7 +426,7 @@ export function WorkflowsPage({ module }: { module?: string }) {
             </div>
             <h3 className="text-[16px] font-bold text-ink">No workflows match this filter</h3>
             <p className="mt-1 text-[13px] text-muted max-w-md mx-auto">
-              Automate multi-step customer journeys, sales qualification, or support escalations using our Zoho Flow visual canvas.
+              Automate customer journeys, sales qualification, or support escalations with the visual workflow builder.
             </p>
             <div className="mt-5 flex justify-center gap-2">
               <Button size="sm" variant="primary" onClick={() => setCreating(true)}>
@@ -492,7 +492,7 @@ export function WorkflowsPage({ module }: { module?: string }) {
                       {workflow.description ?? 'Triggers automated actions upon record status transitions and customer interactions.'}
                     </p>
 
-                    {/* Flow Path Preview Pills (Zoho Flow Breadcrumbs) */}
+                    {/* Workflow path preview */}
                     <div className="mt-3.5 rounded-lg border border-line bg-surface-2/70 p-2 text-[11px]">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-faint mb-1.5">Execution Blueprint:</div>
                       <div className="flex flex-wrap items-center gap-1.5 font-medium">
@@ -673,7 +673,7 @@ export function WorkflowRunsPage({ module }: { module?: string }) {
 
             <button
               onClick={() => navigate('/marketing/workflows/new?module=sales')}
-              className="gx-btn gx-btn-sm bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-4 h-9 rounded-lg shadow-sm transition flex items-center gap-1.5"
+              className="gx-btn gx-btn-primary gx-btn-sm h-9 rounded-lg px-4 font-semibold text-white shadow-sm transition flex items-center gap-1.5"
             >
               <Plus size={14} /> New automation
             </button>
@@ -685,7 +685,7 @@ export function WorkflowRunsPage({ module }: { module?: string }) {
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
             {/* Circular Flowchart Graphic with Badges */}
             <div className="relative mb-5">
-              <div className="size-24 rounded-full bg-orange-50/60 border border-orange-100 flex items-center justify-center shadow-xs">
+              <div className="flex size-24 items-center justify-center rounded-full border border-accent/10 bg-accent-soft/60 shadow-xs">
                 <WorkflowIcon size={38} className="text-slate-700" />
               </div>
 
@@ -695,7 +695,7 @@ export function WorkflowRunsPage({ module }: { module?: string }) {
               </div>
 
               {/* Orange Plus Badge at Bottom Right */}
-              <div className="absolute -bottom-1 right-2 size-6 rounded-full bg-[#FF5900] text-white flex items-center justify-center shadow-xs border-2 border-white">
+              <div className="absolute -bottom-1 right-2 flex size-6 items-center justify-center rounded-full border-2 border-white bg-accent text-white shadow-xs">
                 <Plus size={13} />
               </div>
             </div>
@@ -707,7 +707,7 @@ export function WorkflowRunsPage({ module }: { module?: string }) {
 
             <button
               onClick={() => navigate('/marketing/workflows/new?module=sales')}
-              className="gx-btn bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-5 py-2 rounded-lg shadow-sm transition flex items-center gap-2 text-[13px]"
+              className="gx-btn gx-btn-primary rounded-lg px-5 py-2 text-[13px] font-semibold text-white shadow-sm transition flex items-center gap-2"
             >
               <Plus size={15} /> New automation
             </button>

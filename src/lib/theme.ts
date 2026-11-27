@@ -1,208 +1,378 @@
-export type ThemeId =
-  | 'signature'
-  | 'gofox'
-  | 'zoho'
-  | 'salesforce'
-  | 'hubspot'
-  | 'midnight'
-  | 'graphite'
-  | 'ocean'
-  | 'emerald'
-  | 'purple'
+/**
+ * GoFox CRM — Centralized Enterprise Theme & Typography Engine
+ * Single source of truth for 8 enterprise themes, typography customization,
+ * density, radius, and display scaling.
+ */
 
+export type ThemeId =
+  | 'black_signature'
+  | 'executive_dark'
+  | 'executive_light'
+  | 'slate_professional'
+  | 'modern_minimal'
+  | 'oceanic_blue'
+  | 'emerald_finance'
+  | 'graphite_studio'
+
+export type ColorMode = 'black' | 'light' | 'system'
 export type Density = 'compact' | 'comfortable' | 'spacious'
 export type Radius = 'sm' | 'md' | 'lg' | 'xl'
-export type FontFamily = 'jakarta' | 'inter' | 'roboto' | 'system'
-export type SidebarStyle = 'light' | 'dark' | 'navy'
-export type ColorMode = 'light' | 'dark' | 'system'
+export type FontFamily = 'inter' | 'roboto' | 'manrope' | 'jakarta' | 'dmsans' | 'opensans' | 'system'
+export type FontSizeScale = 'compact' | 'small' | 'default' | 'comfortable' | 'large'
+export type FontWeightScale = 'regular' | 'medium' | 'semibold' | 'bold'
+export type LineHeightScale = 'compact' | 'normal' | 'relaxed'
+export type LetterSpacingScale = 'tight' | 'normal' | 'wide'
+export type SidebarStyle = 'match_theme' | 'dark' | 'light'
 
-export type ThemePreset = {
+export interface ThemePreset {
   id: ThemeId
   name: string
   subtitle: string
   accentColor: string
   accentHover: string
-  accentSoft: string
-  navyColor: string
-  darkDefault?: boolean
+  bgCanvas: string
+  bgSidebar: string
+  bgSurface: string
+  bgActive: string
+  borderColor: string
+  textPrimary: string
+  textSecondary: string
+  isDark: boolean
   description: string
   palette: string[]
 }
 
-export type ThemeConfig = {
+export interface ThemeConfig {
   themeId: ThemeId
   mode: ColorMode
+  displayScale: number
   density: Density
   radius: Radius
   font: FontFamily
+  fontSize: FontSizeScale
+  fontWeight: FontWeightScale
+  lineHeight: LineHeightScale
+  letterSpacing: LetterSpacingScale
   sidebar: SidebarStyle
+  customAccent?: string
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
   {
-    id: 'signature',
-    name: 'GoFox Signature',
-    subtitle: 'Original Enterprise SaaS',
-    accentColor: '#FF7417',
-    accentHover: '#F36609',
-    accentSoft: '#FFF4EB',
-    navyColor: '#152238',
-    description: 'Crisp white canvas, deep navy typography, and refined GoFox orange high-converting accents.',
-    palette: ['#FF7417', '#152238', '#FFFFFF', '#F8F9FB', '#059669'],
+    id: 'black_signature',
+    name: 'Black Signature',
+    subtitle: 'Pure Black & Charcoal Enterprise',
+    accentColor: '#FF5A1F',
+    accentHover: '#E54F17',
+    bgCanvas: '#111111',
+    bgSidebar: '#171717',
+    bgSurface: '#181818',
+    bgActive: '#303030',
+    borderColor: '#303030',
+    textPrimary: '#FFFFFF',
+    textSecondary: '#A3A3A3',
+    isDark: true,
+    description: 'Pure black canvas (#111111), charcoal sidebar (#171717), #181818 cards, and GoFox Orange primary actions.',
+    palette: ['#111111', '#171717', '#181818', '#303030', '#FF5A1F'],
   },
   {
-    id: 'zoho',
-    name: 'Zoho Inspired',
-    subtitle: 'Clean & Productive CRM',
+    id: 'executive_dark',
+    name: 'Executive Dark',
+    subtitle: 'High-Contrast Obsidian Navy',
+    accentColor: '#FF5A1F',
+    accentHover: '#E54F17',
+    bgCanvas: '#090D16',
+    bgSidebar: '#0E1422',
+    bgSurface: '#111726',
+    bgActive: '#1E293B',
+    borderColor: '#1E293B',
+    textPrimary: '#F8FAFC',
+    textSecondary: '#94A3B8',
+    isDark: true,
+    description: 'Deep obsidian navy surfaces engineered for executive clarity and extended dark-room sessions.',
+    palette: ['#090D16', '#0E1422', '#111726', '#1E293B', '#FF5A1F'],
+  },
+  {
+    id: 'executive_light',
+    name: 'Executive Light',
+    subtitle: 'Signature Enterprise Porcelain',
+    accentColor: '#FF5A1F',
+    accentHover: '#E54F17',
+    bgCanvas: '#F7F8FA',
+    bgSidebar: '#FFFFFF',
+    bgSurface: '#FFFFFF',
+    bgActive: '#FFF4ED',
+    borderColor: '#E6EAF0',
+    textPrimary: '#172033',
+    textSecondary: '#697586',
+    isDark: false,
+    description: 'Crisp porcelain canvas, pure white cards, authoritative navy text, and soft orange active highlights.',
+    palette: ['#F7F8FA', '#FFFFFF', '#E6EAF0', '#172033', '#FF5A1F'],
+  },
+  {
+    id: 'slate_professional',
+    name: 'Slate Professional',
+    subtitle: 'Financial Operations Architecture',
     accentColor: '#2563EB',
     accentHover: '#1D4ED8',
-    accentSoft: '#EFF6FF',
-    navyColor: '#1E3A8A',
-    description: 'Crisp white surfaces with subtle blue and orange accents for maximum data readability.',
-    palette: ['#2563EB', '#F97316', '#FFFFFF', '#F4F6FA', '#10B981'],
+    bgCanvas: '#F1F5F9',
+    bgSidebar: '#F8FAFC',
+    bgSurface: '#FFFFFF',
+    bgActive: '#EFF6FF',
+    borderColor: '#CBD5E1',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
+    isDark: false,
+    description: 'Cool slate canvas with crisp sapphire accents and structured borders for high-clarity data grids.',
+    palette: ['#F1F5F9', '#FFFFFF', '#CBD5E1', '#0F172A', '#2563EB'],
   },
   {
-    id: 'salesforce',
-    name: 'Salesforce Inspired',
-    subtitle: 'Lightning Enterprise',
-    accentColor: '#0176D3',
-    accentHover: '#014486',
-    accentSoft: '#EEF4FF',
-    navyColor: '#032D60',
-    description: 'Classic enterprise blue and high-contrast slate borders built for heavy CRM operations.',
-    palette: ['#0176D3', '#032D60', '#FFFFFF', '#F3F5F9', '#2E844A'],
+    id: 'modern_minimal',
+    name: 'Modern Minimal',
+    subtitle: 'Monolith Precision Workspace',
+    accentColor: '#5E6AD2',
+    accentHover: '#4B55C4',
+    bgCanvas: '#FBFBFC',
+    bgSidebar: '#F7F8F9',
+    bgSurface: '#FFFFFF',
+    bgActive: '#EEF0FD',
+    borderColor: '#E4E6EB',
+    textPrimary: '#12151C',
+    textSecondary: '#64748B',
+    isDark: false,
+    description: 'Ultra-refined hairline borders, balanced negative space, and electric indigo active markers.',
+    palette: ['#FBFBFC', '#FFFFFF', '#E4E6EB', '#12151C', '#5E6AD2'],
   },
   {
-    id: 'hubspot',
-    name: 'HubSpot Inspired',
-    subtitle: 'Marketing & Inbound',
-    accentColor: '#FF5C35',
-    accentHover: '#E04B28',
-    accentSoft: '#FFF1EE',
-    navyColor: '#2E475D',
-    description: 'Vibrant coral accents with dark navy typography and warm, welcoming card surfaces.',
-    palette: ['#FF5C35', '#2E475D', '#FFFFFF', '#F5F8FA', '#00A389'],
-  },
-  {
-    id: 'midnight',
-    name: 'Midnight Pro',
-    subtitle: 'Dark Mode Specialist',
-    accentColor: '#6366F1',
-    accentHover: '#4F46E5',
-    accentSoft: '#1E1B4B',
-    navyColor: '#0F172A',
-    darkDefault: true,
-    description: 'Deep obsidian and indigo dark workspace engineered for reduced eye strain and modern aesthetics.',
-    palette: ['#6366F1', '#0F172A', '#1E293B', '#090D16', '#38BDF8'],
-  },
-  {
-    id: 'graphite',
-    name: 'Graphite Enterprise',
-    subtitle: 'Linear-Inspired Monolith',
-    accentColor: '#A1A1AA',
-    accentHover: '#E4E4E7',
-    accentSoft: '#27272A',
-    navyColor: '#18181B',
-    darkDefault: true,
-    description: 'Sophisticated charcoal, zinc, and silver palette with ultra-refined border lines.',
-    palette: ['#E4E4E7', '#18181B', '#27272A', '#71717A', '#10B981'],
-  },
-  {
-    id: 'ocean',
-    name: 'Ocean Blue',
-    subtitle: 'Calm Strategic Intelligence',
+    id: 'oceanic_blue',
+    name: 'Oceanic Blue',
+    subtitle: 'Pacific High-Growth Marine',
     accentColor: '#0284C7',
     accentHover: '#0369A1',
-    accentSoft: '#F0F9FF',
-    navyColor: '#0C4A6E',
-    description: 'Invigorating sky and deep ocean blues designed for high-focus pipelines and deals.',
-    palette: ['#0284C7', '#0C4A6E', '#FFFFFF', '#F0F9FF', '#0D9488'],
+    bgCanvas: '#F0F9FF',
+    bgSidebar: '#F8FAFC',
+    bgSurface: '#FFFFFF',
+    bgActive: '#E0F2FE',
+    borderColor: '#BAE6FD',
+    textPrimary: '#082F49',
+    textSecondary: '#475569',
+    isDark: false,
+    description: 'Clean marine-tinted canvas paired with electric azure accents for modern cloud teams.',
+    palette: ['#F0F9FF', '#FFFFFF', '#BAE6FD', '#082F49', '#0284C7'],
   },
   {
-    id: 'emerald',
-    name: 'Emerald Workspace',
-    subtitle: 'Revenue & Growth Engine',
+    id: 'emerald_finance',
+    name: 'Emerald Finance',
+    subtitle: 'Revenue & Capital Growth',
     accentColor: '#059669',
     accentHover: '#047857',
-    accentSoft: '#ECFDF5',
-    navyColor: '#064E3B',
-    description: 'Fresh botanical emerald and mint accents symbolizing revenue milestones and conversions.',
-    palette: ['#059669', '#064E3B', '#FFFFFF', '#F2FBF7', '#3B82F6'],
+    bgCanvas: '#F0FDF4',
+    bgSidebar: '#F8FAFC',
+    bgSurface: '#FFFFFF',
+    bgActive: '#ECFDF5',
+    borderColor: '#BBF7D0',
+    textPrimary: '#064E3B',
+    textSecondary: '#475569',
+    isDark: false,
+    description: 'Fresh botanical emerald accents and crisp white surfaces built around revenue milestones.',
+    palette: ['#F0FDF4', '#FFFFFF', '#BBF7D0', '#064E3B', '#059669'],
   },
   {
-    id: 'purple',
-    name: 'Purple Innovation',
-    subtitle: 'AI & Automation Suite',
-    accentColor: '#7C3AED',
-    accentHover: '#6D28D9',
-    accentSoft: '#F5F3FF',
-    navyColor: '#4C1D95',
-    description: 'Creative violet and electric purple tailored for generative AI features and creative studios.',
-    palette: ['#7C3AED', '#4C1D95', '#FFFFFF', '#FAF5FF', '#EC4899'],
+    id: 'graphite_studio',
+    name: 'Graphite Studio',
+    subtitle: 'Industrial Matte Charcoal',
+    accentColor: '#E11D48',
+    accentHover: '#BE123C',
+    bgCanvas: '#18181B',
+    bgSidebar: '#1F1F23',
+    bgSurface: '#27272A',
+    bgActive: '#3F3F46',
+    borderColor: '#3F3F46',
+    textPrimary: '#FAFAFA',
+    textSecondary: '#A1A1AA',
+    isDark: true,
+    description: 'Matte zinc-graphite dark surfaces with crisp crimson highlights for high-velocity sales.',
+    palette: ['#18181B', '#1F1F23', '#27272A', '#3F3F46', '#E11D48'],
   },
 ]
 
+export const FONT_FAMILY_MAP: Record<FontFamily, string> = {
+  inter: "'Inter', ui-sans-serif, system-ui, sans-serif",
+  roboto: "'Roboto', ui-sans-serif, system-ui, sans-serif",
+  manrope: "'Manrope', ui-sans-serif, system-ui, sans-serif",
+  jakarta: "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
+  dmsans: "'DM Sans', ui-sans-serif, system-ui, sans-serif",
+  opensans: "'Open Sans', ui-sans-serif, system-ui, sans-serif",
+  system: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+}
+
+export const FONT_SIZE_MAP: Record<FontSizeScale, string> = {
+  compact: '12.5px',
+  small: '13px',
+  default: '14px',
+  comfortable: '15px',
+  large: '16px',
+}
+
+export const FONT_WEIGHT_MAP: Record<FontWeightScale, string> = {
+  regular: '400',
+  medium: '500',
+  semibold: '600',
+  bold: '700',
+}
+
+export const LINE_HEIGHT_MAP: Record<LineHeightScale, string> = {
+  compact: '1.35',
+  normal: '1.5',
+  relaxed: '1.65',
+}
+
+export const LETTER_SPACING_MAP: Record<LetterSpacingScale, string> = {
+  tight: '-0.02em',
+  normal: '0em',
+  wide: '0.02em',
+}
+
 export const DEFAULT_THEME_CONFIG: ThemeConfig = {
-  themeId: 'gofox',
-  mode: 'light',
+  themeId: 'black_signature',
+  mode: 'black',
+  displayScale: 100,
   density: 'comfortable',
-  radius: 'lg',
-  font: 'jakarta',
-  sidebar: 'light',
+  radius: 'md',
+  font: 'inter',
+  fontSize: 'default',
+  fontWeight: 'regular',
+  lineHeight: 'normal',
+  letterSpacing: 'normal',
+  sidebar: 'match_theme',
 }
 
 const STORAGE_KEY = 'gofox:theme_engine_config'
+const ZOOM_STORAGE_KEY = 'gofox:display_scale'
 
-export function loadSavedThemeConfig(): ThemeConfig {
+function normalizeThemeId(raw: unknown): ThemeId {
+  if (typeof raw === 'string') {
+    const found = THEME_PRESETS.find((p) => p.id === raw)
+    if (found) return found.id
+    if (raw === 'black' || raw === 'dark') return 'black_signature'
+    if (raw === 'light' || raw === 'gofox') return 'executive_light'
+  }
+  return DEFAULT_THEME_CONFIG.themeId
+}
+
+export function resolvePreset(config: ThemeConfig): ThemePreset {
+  if (config.mode === 'system' && typeof window !== 'undefined') {
+    const sysDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true
+    return THEME_PRESETS.find((p) => p.id === (sysDark ? 'black_signature' : 'executive_light')) ?? THEME_PRESETS[0]
+  }
+  return THEME_PRESETS.find((p) => p.id === config.themeId) ?? THEME_PRESETS[0]
+}
+
+export function loadSavedThemeConfig(userId?: string | null): ThemeConfig {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEFAULT_THEME_CONFIG
-    const parsed = JSON.parse(raw) as Partial<ThemeConfig>
+    const raw = (userId && localStorage.getItem(`${STORAGE_KEY}:${userId}`)) || localStorage.getItem(STORAGE_KEY)
+    const savedScale = localStorage.getItem(ZOOM_STORAGE_KEY)
+    const scaleNum = savedScale ? Number(savedScale) : 100
+
+    if (!raw) {
+      const legacy = localStorage.getItem('gofox:theme')
+      const themeId: ThemeId = legacy === 'light' ? 'executive_light' : 'black_signature'
+      return {
+        ...DEFAULT_THEME_CONFIG,
+        themeId,
+        mode: themeId === 'executive_light' ? 'light' : 'black',
+        displayScale: scaleNum || 100,
+      }
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    const themeId = normalizeThemeId(parsed.themeId)
+    const preset = THEME_PRESETS.find((p) => p.id === themeId) ?? THEME_PRESETS[0]
+    const mode: ColorMode =
+      parsed.mode === 'system' ? 'system' : preset.isDark ? 'black' : 'light'
+
     return {
-      themeId: parsed.themeId ?? DEFAULT_THEME_CONFIG.themeId,
-      mode: parsed.mode ?? DEFAULT_THEME_CONFIG.mode,
-      density: parsed.density ?? DEFAULT_THEME_CONFIG.density,
-      radius: parsed.radius ?? DEFAULT_THEME_CONFIG.radius,
-      font: parsed.font ?? DEFAULT_THEME_CONFIG.font,
-      sidebar: parsed.sidebar ?? DEFAULT_THEME_CONFIG.sidebar,
+      themeId,
+      mode,
+      displayScale: typeof parsed.displayScale === 'number' ? parsed.displayScale : scaleNum || 100,
+      density: parsed.density === 'compact' || parsed.density === 'spacious' ? parsed.density : 'comfortable',
+      radius: parsed.radius === 'sm' || parsed.radius === 'lg' || parsed.radius === 'xl' ? parsed.radius : 'md',
+      font: parsed.font && String(parsed.font) in FONT_FAMILY_MAP ? (parsed.font as FontFamily) : 'inter',
+      fontSize: parsed.fontSize && String(parsed.fontSize) in FONT_SIZE_MAP ? (parsed.fontSize as FontSizeScale) : 'default',
+      fontWeight: parsed.fontWeight && String(parsed.fontWeight) in FONT_WEIGHT_MAP ? (parsed.fontWeight as FontWeightScale) : 'regular',
+      lineHeight: parsed.lineHeight && String(parsed.lineHeight) in LINE_HEIGHT_MAP ? (parsed.lineHeight as LineHeightScale) : 'normal',
+      letterSpacing: parsed.letterSpacing && String(parsed.letterSpacing) in LETTER_SPACING_MAP ? (parsed.letterSpacing as LetterSpacingScale) : 'normal',
+      sidebar: parsed.sidebar === 'dark' || parsed.sidebar === 'light' ? parsed.sidebar : 'match_theme',
+      customAccent: typeof parsed.customAccent === 'string' ? parsed.customAccent : undefined,
     }
   } catch {
     return DEFAULT_THEME_CONFIG
   }
 }
 
-export function saveThemeConfig(config: ThemeConfig): void {
+export function saveThemeConfig(config: ThemeConfig, userId?: string | null): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config))
+    const serialized = JSON.stringify(config)
+    localStorage.setItem(STORAGE_KEY, serialized)
+    if (userId) localStorage.setItem(`${STORAGE_KEY}:${userId}`, serialized)
+    const preset = resolvePreset(config)
+    localStorage.setItem('gofox:theme', preset.isDark ? 'dark' : 'light')
+    if (config.displayScale) {
+      localStorage.setItem(ZOOM_STORAGE_KEY, config.displayScale.toString())
+    }
   } catch {
-    /* storage quota / blocked */
+    /* ignore storage quota limits */
   }
 }
 
 export function applyThemeToDom(config: ThemeConfig): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
+  const body = document.body
+  const preset = resolvePreset(config)
+  const isDark = preset.isDark
 
-  // Set data attributes
-  root.setAttribute('data-theme', config.themeId)
+  // Clear stale inline colors so CSS theme rules govern everything consistently
+  for (const prop of ['--color-canvas', '--color-surface', '--color-sidebar', '--color-navy']) {
+    root.style.removeProperty(prop)
+  }
+
+  root.setAttribute('data-theme', preset.id)
   root.setAttribute('data-density', config.density)
   root.setAttribute('data-radius', config.radius)
   root.setAttribute('data-font', config.font)
-  root.setAttribute('data-sidebar', config.sidebar)
+  root.setAttribute('data-sidebar', config.sidebar === 'match_theme' ? (isDark ? 'dark' : 'light') : config.sidebar)
+  root.classList.toggle('dark', isDark)
 
-  // Color mode resolution
-  let isDark = false
-  if (config.mode === 'dark') {
-    isDark = true
-  } else if (config.mode === 'system') {
-    isDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+  // Typography CSS tokens (global real-time application)
+  root.style.setProperty('--app-font-family', FONT_FAMILY_MAP[config.font] || FONT_FAMILY_MAP.inter)
+  root.style.setProperty('--app-font-size', FONT_SIZE_MAP[config.fontSize] || '14px')
+  root.style.setProperty('--app-font-weight', FONT_WEIGHT_MAP[config.fontWeight] || '400')
+  root.style.setProperty('--app-line-height', LINE_HEIGHT_MAP[config.lineHeight] || '1.5')
+  root.style.setProperty('--app-letter-spacing', LETTER_SPACING_MAP[config.letterSpacing] || '0em')
+
+  // Optional custom accent override
+  if (config.customAccent) {
+    root.style.setProperty('--color-accent', config.customAccent)
+    root.style.setProperty('--color-accent-hover', config.customAccent)
+    root.style.setProperty('--color-accent-soft', `${config.customAccent}20`)
   } else {
-    // If theme preset is naturally dark (midnight or graphite) and mode is light, check preset
-    const preset = THEME_PRESETS.find((p) => p.id === config.themeId)
-    if (preset?.darkDefault && config.mode !== 'light') {
-      isDark = true
-    }
+    root.style.removeProperty('--color-accent')
+    root.style.removeProperty('--color-accent-hover')
+    root.style.removeProperty('--color-accent-soft')
   }
 
-  root.classList.toggle('dark', isDark)
+  const scale = config.displayScale || 100
+  const zoomFactor = scale / 100
+  root.style.setProperty('--app-scale', zoomFactor.toString())
+  root.style.setProperty('--app-scale-percent', `${scale}%`)
+
+  if (body) {
+    if (scale === 100) {
+      body.style.zoom = ''
+      body.style.minHeight = '100%'
+    } else {
+      body.style.zoom = zoomFactor.toString()
+      body.style.minHeight = `${Math.round(100 / zoomFactor)}vh`
+    }
+  }
 }

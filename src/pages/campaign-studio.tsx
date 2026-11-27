@@ -6,6 +6,7 @@ import {
   AlignRight,
   AlignJustify,
   ArrowLeft,
+  BarChart2,
   Bold,
   Check,
   CheckCircle2,
@@ -50,6 +51,60 @@ import {
   TableSkeleton,
   cx,
 } from '../components/ui'
+
+function dateTimeInZone(value: string, timeZone: string): Date | null {
+  const [datePart, timePart] = value.split('T')
+  if (!datePart || !timePart) return null
+  const [year, month, day] = datePart.split('-').map(Number)
+  const [hour, minute] = timePart.split(':').map(Number)
+  const wanted = Date.UTC(year, month - 1, day, hour, minute)
+  let timestamp = wanted
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(new Date(timestamp))
+      const part = (type: string) => Number(parts.find((item) => item.type === type)?.value)
+      const represented = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'))
+      timestamp += wanted - represented
+    }
+    const result = new Date(timestamp)
+    const check = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(result)
+    const part = (type: string) => Number(check.find((item) => item.type === type)?.value)
+    if (part('year') !== year || part('month') !== month || part('day') !== day || part('hour') !== hour || part('minute') !== minute) return null
+    return result
+  } catch {
+    return null
+  }
+}
+
+function dateTimeInputInZone(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`
+}
 
 /* =========================================================================
    1. CAMPAIGNS HUB PAGE (Screenshots 1, 2, 11, 12)
@@ -217,7 +272,7 @@ export function CampaignsPage() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {/* Card 1: Campaigns */}
           <div className="flex items-center gap-4 rounded-xl border border-line bg-surface p-4 shadow-sm transition hover:shadow-md">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent dark:bg-accent/20 dark:text-accent">
               <Mail size={22} />
             </div>
             <div>
@@ -269,7 +324,7 @@ export function CampaignsPage() {
               className={cx(
                 'relative pb-3 pt-1 px-4 font-medium transition-colors capitalize',
                 activeTab === t
-                  ? 'border-b-2 border-orange-500 font-semibold text-orange-600 dark:text-orange-400'
+                  ? 'border-b-2 border-accent font-semibold text-accent dark:text-accent'
                   : 'text-muted hover:text-ink',
               )}
             >
@@ -289,7 +344,7 @@ export function CampaignsPage() {
                 placeholder="Search campaigns"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full rounded-lg border border-line bg-surface py-1.5 pl-8 pr-3 text-[12.5px] text-ink placeholder:text-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="w-full rounded-lg border border-line bg-surface py-1.5 pl-8 pr-3 text-[12.5px] text-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
               />
             </div>
 
@@ -331,7 +386,7 @@ export function CampaignsPage() {
           {/* Right Orange Create Campaign Button */}
           <button
             onClick={() => setCreateModalOpen(true)}
-            className="flex items-center justify-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-orange-700 active:scale-[0.98] transition"
+            className="flex items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-accent-hover active:scale-[0.98] transition"
           >
             <Plus size={15} />
             <span>Create campaign</span>
@@ -340,8 +395,8 @@ export function CampaignsPage() {
 
         {/* Bulk Action Bar */}
         {selectedIds.size > 0 ? (
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-orange-500/30 bg-orange-500/10 px-4 py-2 text-[12.5px]">
-            <span className="font-semibold text-orange-700 dark:text-orange-400">
+          <div className="mt-3 flex items-center justify-between rounded-xl border border-accent/30 bg-accent/10 px-4 py-2 text-[12.5px]">
+            <span className="font-semibold text-accent-hover dark:text-accent">
               {selectedIds.size} campaign{selectedIds.size === 1 ? '' : 's'} selected
             </span>
             <div className="flex items-center gap-2">
@@ -374,18 +429,18 @@ export function CampaignsPage() {
             /* EXACT Empty State from Screenshot 1 & 11 */
             <div className="flex flex-col items-center justify-center rounded-2xl border border-line bg-surface px-6 py-20 text-center">
               {/* Concentric rings graphic */}
-              <div className="relative mb-5 flex size-36 items-center justify-center rounded-full bg-orange-50/50 dark:bg-orange-950/20">
-                <div className="flex size-24 items-center justify-center rounded-full bg-orange-100/60 dark:bg-orange-900/30">
-                  <div className="flex size-14 items-center justify-center rounded-full bg-white dark:bg-slate-800 shadow-sm border border-orange-200/50">
-                    <Megaphone size={24} className="text-orange-500" />
+              <div className="relative mb-5 flex size-36 items-center justify-center rounded-full bg-accent-soft/50 dark:bg-accent-hover/20">
+                <div className="flex size-24 items-center justify-center rounded-full bg-accent-soft/60 dark:bg-accent-hover/30">
+                  <div className="flex size-14 items-center justify-center rounded-full bg-white dark:bg-slate-800 shadow-sm border border-accent-soft/50">
+                    <Megaphone size={24} className="text-accent" />
                   </div>
                 </div>
                 {/* Green check badge at top left */}
                 <div className="absolute left-2 top-2 flex size-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
                   <Check size={13} />
                 </div>
-                {/* Orange envelope badge at bottom right */}
-                <div className="absolute bottom-2 right-2 flex size-6 items-center justify-center rounded-full bg-orange-500 text-white shadow-sm">
+                {/* Accent envelope badge at bottom right */}
+                <div className="absolute bottom-2 right-2 flex size-6 items-center justify-center rounded-full bg-accent text-white shadow-sm">
                   <Mail size={12} />
                 </div>
               </div>
@@ -398,7 +453,7 @@ export function CampaignsPage() {
               </p>
               <button
                 onClick={() => setCreateModalOpen(true)}
-                className="mt-5 flex items-center gap-1.5 rounded-lg bg-orange-600 px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-orange-700 transition"
+                className="mt-5 flex items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-[13px] font-semibold text-white shadow-sm hover:bg-accent-hover transition"
               >
                 <Plus size={14} /> Create your first campaign
               </button>
@@ -442,7 +497,7 @@ export function CampaignsPage() {
                     const clickRate = sentCount > 0 ? ((Number(c.clicked) || 0) / sentCount) * 100 : 0
 
                     return (
-                      <tr key={c.id} className={cx('hover:bg-surface-2/40 transition-colors', isSelected && 'bg-orange-500/5')}>
+                      <tr key={c.id} className={cx('hover:bg-surface-2/40 transition-colors', isSelected && 'bg-accent/5')}>
                         <td className="px-4 py-3.5">
                           <input
                             type="checkbox"
@@ -460,7 +515,7 @@ export function CampaignsPage() {
                           <div className="flex flex-col">
                             <Link
                               to={`/marketing/campaigns/${c.id}`}
-                              className="font-semibold text-ink hover:text-orange-600 transition-colors line-clamp-1"
+                              className="font-semibold text-ink hover:text-accent transition-colors line-clamp-1"
                             >
                               {c.name}
                             </Link>
@@ -591,7 +646,7 @@ export function CampaignsPage() {
               type="button"
               disabled={creating || !newName.trim()}
               onClick={() => void handleCreateSubmit()}
-              className="rounded-lg bg-orange-600 px-5 py-2 text-[12.5px] font-semibold text-white shadow-sm hover:bg-orange-700 disabled:opacity-50 transition"
+              className="rounded-lg bg-accent px-5 py-2 text-[12.5px] font-semibold text-white shadow-sm hover:bg-accent-hover disabled:opacity-50 transition"
             >
               {creating ? 'Creating…' : 'Continue'}
             </button>
@@ -609,11 +664,11 @@ export function CampaignsPage() {
                 className={cx(
                   'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
                   newChannel === 'email'
-                    ? 'border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400 font-semibold ring-1 ring-orange-500'
+                    ? 'border-accent bg-accent/10 text-accent dark:text-accent font-semibold ring-1 ring-accent'
                     : 'border-line bg-surface text-ink hover:bg-surface-2',
                 )}
               >
-                <span className="flex size-7 items-center justify-center rounded-lg bg-orange-500 text-white">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-white">
                   <Mail size={14} />
                 </span>
                 <span className="text-[13px]">Email</span>
@@ -625,7 +680,7 @@ export function CampaignsPage() {
                 className={cx(
                   'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
                   newChannel === 'sms'
-                    ? 'border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400 font-semibold ring-1 ring-orange-500'
+                    ? 'border-accent bg-accent/10 text-accent dark:text-accent font-semibold ring-1 ring-accent'
                     : 'border-line bg-surface text-ink hover:bg-surface-2',
                 )}
               >
@@ -641,7 +696,7 @@ export function CampaignsPage() {
                 className={cx(
                   'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
                   newChannel === 'whatsapp'
-                    ? 'border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400 font-semibold ring-1 ring-orange-500'
+                    ? 'border-accent bg-accent/10 text-accent dark:text-accent font-semibold ring-1 ring-accent'
                     : 'border-line bg-surface text-ink hover:bg-surface-2',
                 )}
               >
@@ -663,11 +718,11 @@ export function CampaignsPage() {
                 className={cx(
                   'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
                   newType === 'regular'
-                    ? 'border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400 font-semibold ring-1 ring-orange-500'
+                    ? 'border-accent bg-accent/10 text-accent dark:text-accent font-semibold ring-1 ring-accent'
                     : 'border-line bg-surface text-ink hover:bg-surface-2',
                 )}
               >
-                <span className="flex size-7 items-center justify-center rounded-lg bg-orange-500 text-white">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-white">
                   <Mail size={14} />
                 </span>
                 <span className="text-[13px]">Regular</span>
@@ -679,7 +734,7 @@ export function CampaignsPage() {
                 className={cx(
                   'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
                   newType === 'ab'
-                    ? 'border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400 font-semibold ring-1 ring-orange-500'
+                    ? 'border-accent bg-accent/10 text-accent dark:text-accent font-semibold ring-1 ring-accent'
                     : 'border-line bg-surface text-ink hover:bg-surface-2',
                 )}
               >
@@ -695,7 +750,7 @@ export function CampaignsPage() {
                 className={cx(
                   'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
                   newType === 'rss'
-                    ? 'border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400 font-semibold ring-1 ring-orange-500'
+                    ? 'border-accent bg-accent/10 text-accent dark:text-accent font-semibold ring-1 ring-accent'
                     : 'border-line bg-surface text-ink hover:bg-surface-2',
                 )}
               >
@@ -717,7 +772,7 @@ export function CampaignsPage() {
               placeholder="e.g. April product update"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink placeholder:text-muted focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             />
             <p className="mt-1 text-[11px] text-muted">Internal only — your recipients won't see this.</p>
           </div>
@@ -728,7 +783,7 @@ export function CampaignsPage() {
             <select
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value)}
-              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
             >
               <option value="Marketing">Marketing</option>
               <option value="Product">Product</option>
@@ -757,12 +812,14 @@ const WIZARD_STEP_TITLES = [
 ]
 
 export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {}) {
-  const { me, meta, toast } = useApp()
+  const { me, meta, toast, refreshMeta } = useApp()
   const navigate = useNavigate()
+  const emailTemplates = useFetch<{ data: Row[] }>('/api/resources/email_templates?limit=100')
 
   // Read step from URL query param ?step=1..5
   const [currentStep, setCurrentStep] = useState(1)
   const [busy, setBusy] = useState(false)
+  const [editorView, setEditorView] = useState<'preview' | 'source'>('preview')
   const [launchNotification, setLaunchNotification] = useState<string | null>(null)
   const [completeNotification, setCompleteNotification] = useState<string | null>(null)
 
@@ -777,13 +834,16 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
     reply_to: '',
     tracking_enabled: true,
     list_id: '',
+    include_all_contacts: false,
     selected_lists: [] as string[],
+    selected_contacts: [] as string[],
     subject: 'hi',
     preview_text: '',
     content: '<p>Write your email message...</p>',
     template_id: '',
     // Step 5 controls
     send_timing: 'now', // now | schedule
+    scheduled_at: '',
     timezone: 'Asia/Calcutta',
     send_days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
     auto_increment: false,
@@ -801,6 +861,17 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
       setForm((prev) => ({
         ...prev,
         ...rec,
+        send_days: Array.isArray(rec.send_days)
+          ? rec.send_days
+          : typeof rec.send_days === 'string'
+            ? (() => {
+                try {
+                  return JSON.parse(rec.send_days)
+                } catch {
+                  return prev.send_days
+                }
+              })()
+            : prev.send_days,
         from_name: prev.from_name || (rec.sender?.split('<')[0]?.trim() ?? 'Vishnu'),
         from_email: prev.from_email || (rec.sender?.match(/<([^>]+)>/)?.[1] ?? me?.email ?? 'vishnu.m0827@gmail.com'),
       }))
@@ -854,27 +925,104 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
     }
   }, [connectedEmailAccounts, me?.name])
 
-  // Audience list fetching from real database
-  const lists = meta?.lists ?? []
-  const selectedListObj = useMemo(() => {
-    if (form.list_id === 'all-contacts' || !form.list_id) {
-      return { id: 'all-contacts', name: 'All Workspace Contacts', contact_count: meta?.contacts?.length || 0 }
-    }
-    return lists.find((l) => l.id === form.list_id) || { id: form.list_id, name: 'Contact List', contact_count: 0 }
-  }, [form.list_id, lists, meta?.contacts])
+  // Live Audience Synchronization from real D1 database
+  const [audienceSearch, setAudienceSearch] = useState('')
+  const [listSearch, setListSearch] = useState('')
+  const [inlineListName, setInlineListName] = useState('')
+  const [inlineListBusy, setInlineListBusy] = useState(false)
+  const audienceSources = useFetch<{
+    lists: Row[]
+    contacts: Row[]
+    total_contacts: number
+    eligible_contacts: number
+  }>(`/api/campaigns/audience-sources?search=${encodeURIComponent(audienceSearch)}&limit=100`)
 
-  const audienceCount = useMemo(() => {
-    if (form.list_id === 'all-contacts' || !form.list_id) {
-      return meta?.contacts?.length || 0
+  const [audiencePreview, setAudiencePreview] = useState<{
+    selected_count: number
+    unique_count: number
+    eligible_count: number
+    excluded_count: number
+    exclusions: { duplicates: number; invalid_email: number; opted_out: number; unsubscribed: number }
+    preview: Row[]
+  } | null>(null)
+  const [previewBusy, setPreviewBusy] = useState(false)
+
+  const lists = audienceSources.data?.lists ?? meta?.lists ?? []
+  const liveContacts = audienceSources.data?.contacts ?? []
+  const totalContactsCount = audienceSources.data?.total_contacts ?? (meta?.contacts?.length ?? 0)
+
+  const effectiveListIds: string[] = useMemo(() => {
+    const arr = Array.isArray(form.selected_lists) ? [...form.selected_lists] : []
+    if (form.list_id && form.list_id !== 'all-contacts' && !arr.includes(String(form.list_id))) {
+      arr.push(String(form.list_id))
     }
-    const found = lists.find((l) => l.id === form.list_id)
-    return found ? Number(found.contact_count || 0) : (meta?.contacts?.length || 0)
-  }, [form.list_id, lists, meta?.contacts])
+    return arr
+  }, [form.selected_lists, form.list_id])
+
+  const includeAll = Boolean(form.include_all_contacts || form.list_id === 'all-contacts')
+
+  useEffect(() => {
+    const contactIds = Array.isArray(form.selected_contacts) ? form.selected_contacts : []
+    if (!includeAll && effectiveListIds.length === 0 && contactIds.length === 0) {
+      setAudiencePreview(null)
+      return
+    }
+    let alive = true
+    setPreviewBusy(true)
+    post<{
+      selected_count: number
+      unique_count: number
+      eligible_count: number
+      excluded_count: number
+      exclusions: { duplicates: number; invalid_email: number; opted_out: number; unsubscribed: number }
+      preview: Row[]
+    }>('/api/campaigns/audience-preview', {
+      include_all: includeAll,
+      list_ids: effectiveListIds,
+      contact_ids: contactIds,
+    })
+      .then((res) => {
+        if (alive) setAudiencePreview(res)
+      })
+      .catch(() => {
+        if (alive) setAudiencePreview(null)
+      })
+      .finally(() => {
+        if (alive) setPreviewBusy(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [includeAll, effectiveListIds, form.selected_contacts])
+
+  const selectedListObj = useMemo(() => {
+    if (includeAll) {
+      return { id: 'all-contacts', name: 'All Workspace Contacts', contact_count: totalContactsCount }
+    }
+    if (effectiveListIds.length === 1) {
+      return lists.find((l) => l.id === effectiveListIds[0]) || { id: effectiveListIds[0], name: 'Contact List', contact_count: audiencePreview?.eligible_count ?? 0 }
+    }
+    if (effectiveListIds.length > 1) {
+      return { id: effectiveListIds[0], name: `${effectiveListIds.length} Selected Lists`, contact_count: audiencePreview?.eligible_count ?? 0 }
+    }
+    return { id: '', name: 'Selected Audience', contact_count: audiencePreview?.eligible_count ?? 0 }
+  }, [includeAll, effectiveListIds, lists, totalContactsCount, audiencePreview?.eligible_count])
+
+  const audienceCount = audiencePreview?.eligible_count ?? (includeAll ? (audienceSources.data?.eligible_contacts ?? totalContactsCount) : 0)
 
   // Handle Launch Campaign (Step 5)
   const handleLaunchCampaign = async () => {
     setBusy(true)
     try {
+      if (form.send_timing === 'schedule') {
+        const scheduledAt = dateTimeInZone(String(form.scheduled_at || ''), String(form.timezone || 'UTC'))
+        if (!scheduledAt || scheduledAt.getTime() <= Date.now()) {
+          throw new Error('Choose a future date and time to schedule this campaign.')
+        }
+        if (!Array.isArray(form.send_days) || form.send_days.length === 0) {
+          throw new Error('Select at least one sending day.')
+        }
+      }
       // 1. Ensure campaign record is saved
       let targetId = form.id || campaignId
       const payload: Row = {
@@ -884,7 +1032,15 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
         sender: `${form.from_name} <${form.from_email}>`,
         subject: form.subject,
         content: form.content,
-        list_id: form.list_id || (lists.length > 0 ? lists[0].id : 'all-contacts'),
+        template_id: form.template_id || null,
+        timezone: form.timezone,
+        send_days: form.send_days,
+        list_id: includeAll ? 'all-contacts' : (effectiveListIds[0] || (lists.length > 0 ? lists[0].id : 'all-contacts')),
+        audience_config: JSON.stringify({
+          include_all: includeAll,
+          list_ids: effectiveListIds,
+          contact_ids: Array.isArray(form.selected_contacts) ? form.selected_contacts : [],
+        }),
         status: 'draft',
         deleted_at: null,
       }
@@ -896,14 +1052,24 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
         setForm((prev) => ({ ...prev, id: targetId }))
       }
 
+      if (form.send_timing === 'schedule') {
+        await post(`/api/campaigns/${targetId}/schedule`, {
+          scheduled_at: dateTimeInZone(String(form.scheduled_at), String(form.timezone || 'UTC'))?.toISOString(),
+          timezone: form.timezone,
+        })
+        toast(`Campaign scheduled for ${form.scheduled_at} (${form.timezone}).`, 'good')
+        navigate(`/marketing/campaigns/${targetId}`)
+        return
+      }
+
       // 2. Dispatch the campaign
-      const sendRes = await post<{ audience: number; suppressed: number }>(`/api/campaigns/${targetId}/send`)
+      const sendRes = await post<{ audience: number; suppressed: number; delivered?: number; failed?: number }>(`/api/campaigns/${targetId}/send`)
 
       // 3. Show Chrome-style notification toasts (Screenshot 11)
-      setLaunchNotification(`Campaign launched\n${form.name}: Sending today's limit (${sendRes.audience || 1} email)`)
+      setLaunchNotification(`Campaign launched\n${form.name}: ${sendRes.delivered ?? sendRes.audience} delivered`)
       setTimeout(() => {
         setLaunchNotification(null)
-        setCompleteNotification(`Campaign completed\n${form.name}: All recipients finished`)
+        setCompleteNotification(`Campaign dispatch complete\n${form.name}: ${sendRes.delivered ?? 0} delivered, ${sendRes.failed ?? 0} failed`)
       }, 1500)
 
       setTimeout(() => {
@@ -921,7 +1087,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
       <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2.5">
         {launchNotification ? (
           <div className="pointer-events-auto flex w-80 items-start gap-3 rounded-xl border border-slate-700 bg-slate-900 p-4 text-white shadow-2xl animate-in slide-in-from-bottom">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-orange-600 text-white font-bold text-[11px]">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-white font-bold text-[11px]">
               GF
             </div>
             <div className="flex-1">
@@ -962,7 +1128,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/marketing/campaigns')}
-              className="flex size-8 items-center justify-center rounded-lg bg-orange-600 text-white shadow-sm hover:bg-orange-700 transition"
+              className="flex size-8 items-center justify-center rounded-lg bg-accent text-white shadow-sm hover:bg-accent-hover transition"
               title="Back to Campaigns"
             >
               <ArrowLeft size={16} />
@@ -988,7 +1154,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/marketing/campaigns')}
-              className="rounded-lg bg-orange-600 px-4 py-1.5 text-[12px] font-semibold text-white shadow-sm hover:bg-orange-700 transition"
+              className="rounded-lg bg-accent px-4 py-1.5 text-[12px] font-semibold text-white shadow-sm hover:bg-accent-hover transition"
             >
               Exit
             </button>
@@ -1024,7 +1190,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                 className={cx(
                   'flex items-center gap-3 rounded-xl border p-3 text-left transition',
                   isActive
-                    ? 'border-orange-500 bg-orange-500/10 shadow-sm ring-1 ring-orange-500'
+                    ? 'border-accent bg-accent/10 shadow-sm ring-1 ring-accent'
                     : isCompleted
                     ? 'border-line bg-surface text-ink hover:bg-surface-2'
                     : 'border-line/60 bg-surface-2/40 text-muted opacity-80',
@@ -1034,7 +1200,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   className={cx(
                     'flex size-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold',
                     isActive
-                      ? 'bg-orange-600 text-white'
+                      ? 'bg-accent text-white'
                       : isCompleted
                       ? 'bg-emerald-500 text-white'
                       : 'bg-surface-3 text-muted',
@@ -1043,7 +1209,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   {isCompleted ? <Check size={14} /> : item.step}
                 </span>
                 <div className="min-w-0">
-                  <div className={cx('text-[12.5px] font-semibold truncate', isActive ? 'text-orange-600 dark:text-orange-400' : 'text-ink')}>
+                  <div className={cx('text-[12.5px] font-semibold truncate', isActive ? 'text-accent dark:text-accent' : 'text-ink')}>
                     {item.step}. {item.title} {isActive ? '·' : ''}
                   </div>
                   <div className="text-[10.5px] text-muted truncate">
@@ -1076,7 +1242,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                     value={form.name}
                     onChange={(e) => setField('name', e.target.value)}
                     placeholder="e.g. Followup Campaign"
-                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   />
                 </div>
 
@@ -1085,7 +1251,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   <select
                     value={form.category}
                     onChange={(e) => setField('category', e.target.value)}
-                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   >
                     <option value="Marketing">Marketing</option>
                     <option value="Product">Product</option>
@@ -1106,7 +1272,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                     value={form.from_name}
                     onChange={(e) => setField('from_name', e.target.value)}
                     placeholder="Sender name (e.g. Vishnu)"
-                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   />
                 </div>
 
@@ -1117,7 +1283,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   <select
                     value={form.from_email}
                     onChange={(e) => setField('from_email', e.target.value)}
-                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                   >
                     {connectedEmailAccounts.map((opt) => (
                       <option key={opt.email} value={opt.email}>
@@ -1140,7 +1306,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   value={form.reply_to}
                   onChange={(e) => setField('reply_to', e.target.value)}
                   placeholder="Replies go here (optional)"
-                  className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
@@ -1191,7 +1357,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                     <button
                       type="button"
                       onClick={() => setField('list_id', '')}
-                      className="text-[11.5px] font-medium text-orange-600 hover:underline"
+                      className="text-[11.5px] font-medium text-accent hover:underline"
                     >
                       Clear
                     </button>
@@ -1208,57 +1374,223 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                     <p className="mt-1 text-[11px] text-muted">No lead buckets yet. You can still pick a contact list.</p>
                   </div>
 
-                  {/* CONTACT LISTS (Screenshot 5) */}
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted">
-                      Contact Lists
-                    </label>
-                    <select
-                      value={form.list_id}
-                      onChange={(e) => setField('list_id', e.target.value)}
-                      className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[12.5px] text-ink focus:border-orange-500 focus:outline-none"
-                    >
-                      <option value="">Select contact lists...</option>
-                      <option value="all-contacts">All Workspace Contacts ({meta?.contacts?.length ?? 0} contacts)</option>
-                      {lists.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.name} ({l.contact_count ?? 0} {Number(l.contact_count) === 1 ? 'contact' : 'contacts'})
-                        </option>
-                      ))}
-                    </select>
-                    {lists.length === 0 ? (
-                      <div className="mt-2 rounded-xl border border-dashed border-orange-500/30 bg-orange-500/5 p-3 text-[12px] text-muted leading-relaxed">
-                        No custom lists found. You can target <strong>All Workspace Contacts</strong> ({meta?.contacts?.length ?? 0} contacts) or create segments in{' '}
-                        <a href="/lists" className="font-semibold text-orange-600 hover:underline">
-                          Marketing › Lists
-                        </a>.
-                      </div>
-                    ) : null}
-                  </div>
+                  {/* CONTACT & SMART LISTS (Live Synchronized) */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted">
+                        Lists &amp; Smart Segments ({lists.length})
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => audienceSources.reload()}
+                        className="text-[11px] font-medium text-accent hover:underline"
+                      >
+                        Refresh audience
+                      </button>
+                    </div>
 
-                  {/* Inline Add List */}
-                  <div className="flex items-center gap-2 pt-2">
+                    <label className="flex items-center justify-between rounded-xl border border-line bg-surface px-3 py-2 text-[12.5px] cursor-pointer hover:border-line-strong">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={includeAll}
+                          onChange={(e) => {
+                            setField('include_all_contacts', e.target.checked)
+                            if (e.target.checked) setField('list_id', 'all-contacts')
+                            else if (form.list_id === 'all-contacts') setField('list_id', '')
+                          }}
+                          className="accent-[var(--color-accent)]"
+                        />
+                        <span className="font-medium text-ink">All Workspace Contacts</span>
+                      </div>
+                      <span className="text-[11px] text-muted tabular-nums">{totalContactsCount} total</span>
+                    </label>
+
                     <input
                       type="text"
-                      placeholder="New list name"
-                      className="flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-[12.5px] text-ink placeholder:text-muted focus:border-orange-500 focus:outline-none"
+                      value={listSearch}
+                      onChange={(e) => setListSearch(e.target.value)}
+                      placeholder="Search Static & Smart Lists..."
+                      className="gx-input text-[12px] h-8"
+                    />
+
+                    <div className="max-h-40 overflow-y-auto gx-scroll space-y-1.5 rounded-xl border border-line bg-surface p-2">
+                      {audienceSources.loading && !audienceSources.data ? (
+                        <div className="py-4 text-center text-[12px] text-muted">Loading lists...</div>
+                      ) : lists.filter((l) => !listSearch.trim() || String(l.name).toLowerCase().includes(listSearch.toLowerCase())).length === 0 ? (
+                        <div className="py-3 text-center text-[12px] text-muted">
+                          No matching lists. Create one below or in <a href="/lists" className="text-accent underline">Lists</a>.
+                        </div>
+                      ) : (
+                        lists
+                          .filter((l) => !listSearch.trim() || String(l.name).toLowerCase().includes(listSearch.toLowerCase()))
+                          .map((l) => {
+                            const checked = effectiveListIds.includes(String(l.id))
+                            const isSmart = l.type === 'dynamic' || l.type === 'smart'
+                            return (
+                              <label
+                                key={String(l.id)}
+                                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[12px] hover:bg-surface-2 cursor-pointer"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) => {
+                                      const next = e.target.checked
+                                        ? [...new Set([...effectiveListIds, String(l.id)])]
+                                        : effectiveListIds.filter((id) => id !== String(l.id))
+                                      setField('selected_lists', next)
+                                      setField('list_id', next[0] || (includeAll ? 'all-contacts' : ''))
+                                    }}
+                                    className="accent-[var(--color-accent)] shrink-0"
+                                  />
+                                  <span className="truncate font-medium text-ink">{String(l.name)}</span>
+                                  <span className="rounded bg-surface-2 px-1.5 py-0.2 text-[10px] text-muted shrink-0">
+                                    {isSmart ? 'Smart' : 'Static'}
+                                  </span>
+                                </div>
+                                <span className="text-[11px] text-muted tabular-nums shrink-0">
+                                  {Number(l.contact_count ?? 0)}
+                                </span>
+                              </label>
+                            )
+                          })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* INDIVIDUAL CONTACTS (Live Searchable) */}
+                  <div className="space-y-2">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted">
+                      Individual Contacts ({Array.isArray(form.selected_contacts) ? form.selected_contacts.length : 0} selected)
+                    </label>
+                    <input
+                      type="text"
+                      value={audienceSearch}
+                      onChange={(e) => setAudienceSearch(e.target.value)}
+                      placeholder="Search contacts by name, email, or company..."
+                      className="gx-input text-[12px] h-8"
+                    />
+                    <div className="max-h-36 overflow-y-auto gx-scroll space-y-1 rounded-xl border border-line bg-surface p-2">
+                      {liveContacts.length === 0 ? (
+                        <div className="py-3 text-center text-[12px] text-muted">No contacts found.</div>
+                      ) : (
+                        liveContacts.slice(0, 30).map((c) => {
+                          const selectedIds: string[] = Array.isArray(form.selected_contacts) ? form.selected_contacts : []
+                          const checked = selectedIds.includes(String(c.id))
+                          return (
+                            <label key={String(c.id)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-[12px] hover:bg-surface-2 cursor-pointer">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    const next = e.target.checked
+                                      ? [...new Set([...selectedIds, String(c.id)])]
+                                      : selectedIds.filter((id) => id !== String(c.id))
+                                    setField('selected_contacts', next)
+                                  }}
+                                  className="accent-[var(--color-accent)] shrink-0"
+                                />
+                                <span className="truncate font-medium text-ink">
+                                  {`${c.first_name ?? ''} ${c.last_name ?? ''}`.trim() || String(c.email)}
+                                </span>
+                              </div>
+                              <span className="truncate text-[11px] text-faint">{String(c.email ?? 'No email')}</span>
+                            </label>
+                          )
+                        })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Inline Add Static List (Persisted to D1) */}
+                  <div className="flex items-center gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={inlineListName}
+                      onChange={(e) => setInlineListName(e.target.value)}
+                      placeholder="Create new static list..."
+                      className="gx-input flex-1 text-[12px] h-8"
                     />
                     <button
                       type="button"
-                      className="rounded-xl bg-orange-600 px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-orange-700"
+                      disabled={inlineListBusy || !inlineListName.trim()}
+                      onClick={async () => {
+                        setInlineListBusy(true)
+                        try {
+                          const created = await post<{ record: Row }>('/api/resources/lists', {
+                            name: inlineListName.trim(),
+                            type: 'static',
+                            category: 'Marketing',
+                          })
+                          setInlineListName('')
+                          await audienceSources.reload()
+                          await refreshMeta()
+                          if (created?.record?.id) {
+                            setField('selected_lists', [...effectiveListIds, String(created.record.id)])
+                          }
+                          toast('Static list created.', 'good')
+                        } catch (err: any) {
+                          toast(err?.message ?? 'Could not create list.', 'bad')
+                        } finally {
+                          setInlineListBusy(false)
+                        }
+                      }}
+                      className="gx-btn gx-btn-primary gx-btn-sm disabled:opacity-50"
                     >
                       Add list
                     </button>
                   </div>
                 </div>
 
-                {/* Right Column: Don't send to & Safeguards */}
+                {/* Right Column: Live Audience Eligibility Preview & Safeguards */}
                 <div className="space-y-4">
-                  <div>
-                    <label className="mb-1 block text-[13px] font-semibold text-ink">Don't send to</label>
-                    <select className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[12.5px] text-muted">
-                      <option>Add a list to skip</option>
-                    </select>
+                  <div className="rounded-xl border border-line bg-surface p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[12px] font-semibold text-ink">Live Audience Resolution</span>
+                      {previewBusy ? <span className="text-[11px] text-muted">Calculating...</span> : null}
+                    </div>
+                    {audiencePreview ? (
+                      <>
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                          <div className="rounded-lg bg-surface-2 p-2">
+                            <div className="text-[10.5px] text-muted">Selected</div>
+                            <div className="text-base font-bold text-ink tabular-nums">{audiencePreview.unique_count}</div>
+                          </div>
+                          <div className="rounded-lg bg-emerald-500/10 p-2">
+                            <div className="text-[10.5px] text-emerald-500">Eligible</div>
+                            <div className="text-base font-bold text-emerald-500 tabular-nums">{audiencePreview.eligible_count}</div>
+                          </div>
+                          <div className="rounded-lg bg-rose-500/10 p-2">
+                            <div className="text-[10.5px] text-rose-500">Excluded</div>
+                            <div className="text-base font-bold text-rose-500 tabular-nums">{audiencePreview.excluded_count}</div>
+                          </div>
+                        </div>
+                        {audiencePreview.excluded_count > 0 && (
+                          <div className="text-[11px] text-muted">
+                            Excluded reasons: {audiencePreview.exclusions.opted_out} opted out · {audiencePreview.exclusions.unsubscribed} unsubscribed · {audiencePreview.exclusions.invalid_email} missing/invalid email
+                          </div>
+                        )}
+                        {audiencePreview.preview.length > 0 && (
+                          <div className="max-h-32 overflow-y-auto gx-scroll divide-y divide-line border-t border-line pt-2">
+                            {audiencePreview.preview.slice(0, 8).map((r) => (
+                              <div key={String(r.id)} className="flex items-center justify-between py-1 text-[11.5px]">
+                                <span className="truncate font-medium text-ink">
+                                  {`${r.first_name ?? ''} ${r.last_name ?? ''}`.trim() || String(r.email)}
+                                </span>
+                                <span className="truncate text-faint ml-2">{String(r.email)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-[12px] text-muted">
+                        Select All Workspace Contacts, a Static/Smart List, or individual Contacts to preview eligible recipients.
+                      </p>
+                    )}
                   </div>
 
                   {/* Deliverability Safeguards Box (Screenshot 4) */}
@@ -1323,12 +1655,12 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                     value={form.subject}
                     onChange={(e) => setField('subject', e.target.value)}
                     placeholder="Hey {{firstName}} {{lastName}}"
-                    className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-orange-500 focus:outline-none"
+                    className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-accent focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setField('subject', `${form.subject || ''} {{firstName}}`)}
-                    className="flex items-center gap-1 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[12px] font-medium text-ink hover:border-orange-500 hover:text-orange-600"
+                    className="flex items-center gap-1 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[12px] font-medium text-ink hover:border-accent hover:text-accent"
                   >
                     <Plus size={13} /> Personalize <ChevronDown size={12} />
                   </button>
@@ -1344,12 +1676,12 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                     value={form.preview_text}
                     onChange={(e) => setField('preview_text', e.target.value)}
                     placeholder="Summarize your email message..."
-                    className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-orange-500 focus:outline-none"
+                    className="flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink focus:border-accent focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setField('preview_text', `${form.preview_text || ''} {{company}}`)}
-                    className="flex items-center gap-1 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[12px] font-medium text-ink hover:border-orange-500 hover:text-orange-600"
+                    className="flex items-center gap-1 rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-[12px] font-medium text-ink hover:border-accent hover:text-accent"
                   >
                     <Plus size={13} /> Personalize <ChevronDown size={12} />
                   </button>
@@ -1364,7 +1696,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   <button
                     type="button"
                     onClick={() => navigate('/marketing/emails')}
-                    className="text-[12px] font-medium text-orange-600 hover:underline"
+                    className="text-[12px] font-medium text-accent hover:underline"
                   >
                     Change template
                   </button>
@@ -1373,26 +1705,31 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                 {/* Top formatting modes and action buttons */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 text-[12px]">
                   <div className="flex items-center gap-2">
-                    <select className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-ink">
-                      <option>Rich text</option>
-                      <option>HTML Code</option>
+                    <select
+                      value={editorView}
+                      onChange={(event) => setEditorView(event.target.value as 'preview' | 'source')}
+                      aria-label="Email content view"
+                      className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-ink"
+                    >
+                      <option value="preview">HTML Preview</option>
+                      <option value="source">HTML Code</option>
                     </select>
                     <select
                       value={form.template_id}
                       onChange={(e) => {
                         setField('template_id', e.target.value)
-                        const t = meta?.templates?.find((tmp) => tmp.id === e.target.value)
+                        const t = (emailTemplates.data?.data ?? meta?.templates ?? []).find((tmp) => tmp.id === e.target.value)
                         if (t) {
-                          setField('subject', String(t.subject || t.name))
-                          setField('content', String(t.html || t.body || form.content))
+                          setField('subject', String(t.subject || t.name || form.subject))
+                          setField('content', String(t.html || t.body || t.content || form.content))
                         }
                       }}
                       className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-ink"
                     >
                       <option value="">Choose published template...</option>
-                      {meta?.templates?.map((tmp) => (
+                      {(emailTemplates.data?.data ?? meta?.templates ?? []).map((tmp) => (
                         <option key={tmp.id} value={tmp.id}>
-                          {tmp.name}
+                          {tmp.name}{tmp.status ? ` · ${tmp.status}` : ''}
                         </option>
                       ))}
                     </select>
@@ -1402,12 +1739,13 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                     <button
                       type="button"
                       onClick={() => navigate('/marketing/emails')}
-                      className="rounded-lg bg-orange-600 px-3.5 py-1 text-[12px] font-semibold text-white hover:bg-orange-700"
+                      className="rounded-lg bg-accent px-3.5 py-1 text-[12px] font-semibold text-white hover:bg-accent-hover"
                     >
                       Design email
                     </button>
                     <button
                       type="button"
+                      onClick={() => setEditorView('source')}
                       className="rounded-lg border border-line px-3 py-1 text-[12px] font-medium text-ink hover:bg-surface-2"
                     >
                       Write HTML
@@ -1455,13 +1793,23 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
 
                 {/* Editor Content Area */}
                 <div className="p-4">
-                  <textarea
-                    rows={8}
-                    value={form.content}
-                    onChange={(e) => setField('content', e.target.value)}
-                    placeholder="Write your email message..."
-                    className="w-full resize-y rounded-lg border-0 bg-transparent text-[13px] text-ink placeholder:text-muted focus:outline-none"
-                  />
+                  {editorView === 'preview' ? (
+                    <iframe
+                      title="Rendered email preview"
+                      sandbox=""
+                      srcDoc={String(form.content || '')}
+                      className="min-h-[320px] w-full rounded-lg border border-line bg-white"
+                    />
+                  ) : (
+                    <textarea
+                      rows={14}
+                      value={form.content}
+                      onChange={(e) => setField('content', e.target.value)}
+                      placeholder="Write your email HTML..."
+                      spellCheck={false}
+                      className="w-full resize-y rounded-lg border border-line bg-surface-2 p-3 font-mono text-[12px] text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                    />
+                  )}
                 </div>
 
                 {/* Editor Footer */}
@@ -1487,7 +1835,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                 {/* 1. From */}
                 <div className="flex items-center justify-between p-4">
                   <div className="flex items-start gap-3">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-orange-600 text-white">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-white">
                       <Check size={13} />
                     </span>
                     <div>
@@ -1500,7 +1848,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   <button
                     type="button"
                     onClick={() => setStepParam(1)}
-                    className="text-[12px] font-semibold text-orange-600 hover:underline"
+                    className="text-[12px] font-semibold text-accent hover:underline"
                   >
                     Change
                   </button>
@@ -1509,7 +1857,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                 {/* 2. Subject */}
                 <div className="flex items-center justify-between p-4">
                   <div className="flex items-start gap-3">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-orange-600 text-white">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-white">
                       <Check size={13} />
                     </span>
                     <div>
@@ -1520,7 +1868,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   <button
                     type="button"
                     onClick={() => setStepParam(3)}
-                    className="text-[12px] font-semibold text-orange-600 hover:underline"
+                    className="text-[12px] font-semibold text-accent hover:underline"
                   >
                     Change
                   </button>
@@ -1529,7 +1877,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                 {/* 3. Recipients */}
                 <div className="flex items-center justify-between p-4">
                   <div className="flex items-start gap-3">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-orange-600 text-white">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-white">
                       <Check size={13} />
                     </span>
                     <div>
@@ -1542,7 +1890,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   <button
                     type="button"
                     onClick={() => setStepParam(2)}
-                    className="text-[12px] font-semibold text-orange-600 hover:underline"
+                    className="text-[12px] font-semibold text-accent hover:underline"
                   >
                     Change
                   </button>
@@ -1551,7 +1899,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                 {/* 4. Email */}
                 <div className="flex items-center justify-between p-4">
                   <div className="flex items-start gap-3">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-orange-600 text-white">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-white">
                       <Check size={13} />
                     </span>
                     <div>
@@ -1562,7 +1910,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   <button
                     type="button"
                     onClick={() => setStepParam(3)}
-                    className="text-[12px] font-semibold text-orange-600 hover:underline"
+                    className="text-[12px] font-semibold text-accent hover:underline"
                   >
                     Change
                   </button>
@@ -1631,7 +1979,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                         <span className="font-semibold text-ink">0 / 100 sent</span>
                       </div>
                       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
-                        <div className="h-full w-0 bg-orange-600 rounded-full" />
+                        <div className="h-full w-0 bg-accent rounded-full" />
                       </div>
                       <div className="mt-1.5 text-[10.5px] text-muted">Remaining today: 100 emails</div>
                     </div>
@@ -1654,24 +2002,24 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   </div>
 
                   {/* Warmup Stage Banner */}
-                  <div className="flex flex-col gap-2 rounded-xl bg-orange-500/10 p-3.5 sm:flex-row sm:items-center sm:justify-between border border-orange-500/20">
+                  <div className="flex flex-col gap-2 rounded-xl bg-accent/10 p-3.5 sm:flex-row sm:items-center sm:justify-between border border-accent/20">
                     <div>
-                      <div className="flex items-center gap-1.5 text-[12.5px] font-bold text-orange-600 dark:text-orange-400">
-                        <span className="size-2 rounded-full bg-orange-600" />
+                      <div className="flex items-center gap-1.5 text-[12.5px] font-bold text-accent dark:text-accent">
+                        <span className="size-2 rounded-full bg-accent" />
                         WARM-UP STAGE 1 - 100 emails/day
                       </div>
                       <div className="text-[11px] text-muted">
                         Next potential limit: 200 emails/day. Your sending limit may increase automatically based on your sending reputation and account performance.
                       </div>
                     </div>
-                    <button className="rounded-lg border border-orange-500/30 bg-surface px-3 py-1 text-[11px] font-semibold text-orange-600 hover:bg-orange-500/10">
+                    <button className="rounded-lg border border-accent/30 bg-surface px-3 py-1 text-[11px] font-semibold text-accent hover:bg-accent/10">
                       Manage in Email Deliverability
                     </button>
                   </div>
 
                   <div className="text-[12px] font-medium text-ink">
                     Eligible recipients after unsubscribe and suppression filters:{' '}
-                    <span className="font-bold text-orange-600">{audienceCount}</span>
+                    <span className="font-bold text-accent">{audienceCount}</span>
                   </div>
 
                   {/* Warning Box */}
@@ -1687,7 +2035,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                         </div>
                       </div>
                     </div>
-                    <button className="rounded-lg bg-orange-600 px-3.5 py-1.5 text-[12px] font-semibold text-white shadow-sm hover:bg-orange-700 shrink-0">
+                    <button className="rounded-lg bg-accent px-3.5 py-1.5 text-[12px] font-semibold text-white shadow-sm hover:bg-accent-hover shrink-0">
                       Set Up Now
                     </button>
                   </div>
@@ -1703,7 +2051,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                       className={cx(
                         'flex items-center gap-2 rounded-xl border p-3 text-left transition',
                         form.send_timing === 'now'
-                          ? 'border-orange-500 bg-orange-500/10 text-orange-600 font-semibold ring-1 ring-orange-500'
+                          ? 'border-accent bg-accent/10 text-accent font-semibold ring-1 ring-accent'
                           : 'border-line bg-surface text-ink hover:bg-surface-2',
                       )}
                     >
@@ -1716,7 +2064,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                       className={cx(
                         'flex items-center gap-2 rounded-xl border p-3 text-left transition',
                         form.send_timing === 'schedule'
-                          ? 'border-orange-500 bg-orange-500/10 text-orange-600 font-semibold ring-1 ring-orange-500'
+                          ? 'border-accent bg-accent/10 text-accent font-semibold ring-1 ring-accent'
                           : 'border-line bg-surface text-ink hover:bg-surface-2',
                       )}
                     >
@@ -1724,6 +2072,21 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                       <span className="text-[13px]">Schedule for later</span>
                     </button>
                   </div>
+                  {form.send_timing === 'schedule' ? (
+                    <div className="mt-3 max-w-md">
+                      <label className="mb-1 block text-[12px] font-medium text-muted" htmlFor="campaign-scheduled-at">
+                        Date and time ({form.timezone})
+                      </label>
+                      <input
+                        id="campaign-scheduled-at"
+                        type="datetime-local"
+                        min={dateTimeInputInZone(new Date(Date.now() + 60_000), form.timezone)}
+                        value={form.scheduled_at}
+                        onChange={(event) => setField('scheduled_at', event.target.value)}
+                        className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-[12.5px] text-ink"
+                      />
+                    </div>
+                  ) : null}
                 </div>
 
                 {/* Pace the send (optional) (Screenshot 10) */}
@@ -1746,7 +2109,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                   <div>
                     <div className="mb-1.5 flex items-center justify-between max-w-md">
                       <label className="text-[12px] font-medium text-muted">Send on these days</label>
-                      <div className="space-x-2 text-[11px] font-semibold text-orange-600">
+                      <div className="space-x-2 text-[11px] font-semibold text-accent">
                         <button type="button" onClick={() => setField('send_days', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])} className="hover:underline">Any day</button>
                         <button type="button" onClick={() => setField('send_days', ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'])} className="hover:underline">Weekdays</button>
                       </div>
@@ -1766,7 +2129,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                             className={cx(
                               'size-9 rounded-lg text-[12px] font-semibold transition',
                               active
-                                ? 'bg-orange-600 text-white shadow-sm'
+                                ? 'bg-accent text-white shadow-sm'
                                 : 'border border-line bg-surface text-muted hover:bg-surface-2',
                             )}
                           >
@@ -1799,7 +2162,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                       <button
                         type="button"
                         onClick={() => toast(`Test sent to ${form.test_email || 'recipient'}`, 'good')}
-                        className="rounded-xl bg-orange-600 px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-orange-700"
+                        className="rounded-xl bg-accent px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-accent-hover"
                       >
                         Send test
                       </button>
@@ -1830,7 +2193,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
               <button
                 type="button"
                 onClick={() => setStepParam(currentStep + 1)}
-                className="flex items-center gap-1 rounded-xl bg-orange-600 px-5 py-2 text-[12.5px] font-semibold text-white shadow-sm hover:bg-orange-700 transition"
+                className="flex items-center gap-1 rounded-xl bg-accent px-5 py-2 text-[12.5px] font-semibold text-white shadow-sm hover:bg-accent-hover transition"
               >
                 <span>Next</span>
                 <ChevronDown size={14} className="-rotate-90" />
@@ -1840,7 +2203,7 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
               <button
                 type="button"
                 onClick={() => setStepParam(5)}
-                className="flex items-center gap-1 rounded-xl bg-orange-600 px-5 py-2 text-[12.5px] font-semibold text-white shadow-sm hover:bg-orange-700 transition"
+                className="flex items-center gap-1 rounded-xl bg-accent px-5 py-2 text-[12.5px] font-semibold text-white shadow-sm hover:bg-accent-hover transition"
               >
                 <span>Continue to send</span>
                 <ChevronDown size={14} className="-rotate-90" />
@@ -1851,10 +2214,10 @@ export function CampaignWizardPage({ campaignId }: { campaignId?: string } = {})
                 type="button"
                 disabled={busy}
                 onClick={() => void handleLaunchCampaign()}
-                className="flex items-center gap-2 rounded-xl bg-orange-600 px-6 py-2.5 text-[13px] font-semibold text-white shadow-md hover:bg-orange-700 disabled:opacity-50 transition"
+                className="flex items-center gap-2 rounded-xl bg-accent px-6 py-2.5 text-[13px] font-semibold text-white shadow-md hover:bg-accent-hover disabled:opacity-50 transition"
               >
                 <Send size={14} />
-                <span>{busy ? 'Launching batch…' : 'Send now'}</span>
+                <span>{busy ? (form.send_timing === 'schedule' ? 'Scheduling…' : 'Launching batch…') : form.send_timing === 'schedule' ? 'Schedule campaign' : 'Send now'}</span>
               </button>
             )}
           </div>
@@ -1883,10 +2246,16 @@ export function CampaignDetailPage({ id }: { id: string }) {
   }>(`/api/resources/campaigns/${id}`)
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      void reload()
-    }, 3000)
-    return () => clearInterval(timer)
+    if (document.visibilityState === 'visible') void reload()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void reload()
+    }
+    const timer = window.setInterval(onVisible, 15000)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [reload])
 
   if (loading) return <Spinner label="Loading campaign analytics…" />
@@ -1895,27 +2264,27 @@ export function CampaignDetailPage({ id }: { id: string }) {
   const c = data.record
   const recipients = data.recipients ?? []
 
-  // Metrics computation matching Screenshot 13
+  // Metrics computation matching real database records
   const sent = Number(c.sent_count) || (c.status === 'sent' ? 1 : 0)
-  const delivered = Number(c.delivered) || sent
+  const delivered = Number(c.delivered) || (c.status === 'sent' ? sent : 0)
   const opened = Number(c.opened) || 0
   const clicked = Number(c.clicked) || 0
   const replied = 0
-  const openRate = sent > 0 ? ((opened / sent) * 100).toFixed(1) : '0.0'
-  const clickRate = sent > 0 ? ((clicked / sent) * 100).toFixed(1) : '0.0'
+  const openRate = delivered > 0 ? ((opened / delivered) * 100).toFixed(1) : '0.0'
+  const clickRate = delivered > 0 ? ((clicked / delivered) * 100).toFixed(1) : '0.0'
   const replyRate = '0.0'
   const ctor = opened > 0 ? ((clicked / opened) * 100).toFixed(1) : 'NA'
   const audience = Number(c.audience_count) || sent || 1
-  const hardBounced = 0
-  const softBounced = 0
-  const failed = 0
-  const unsubscribed = 0
-  const skipped = 0
-  const spamComplaints = 0
+  const hardBounced = Number(c.hard_bounced || 0)
+  const softBounced = Number(c.soft_bounced || (Number(c.bounced || 0) - hardBounced > 0 ? Number(c.bounced) - hardBounced : 0))
+  const failed = Number(c.failed_count) || 0
+  const unsubscribed = Number(c.unsubscribed || 0)
+  const skipped = Number(c.suppressed_count || 0)
+  const spamComplaints = Number(c.spam_complaints || 0)
 
   // 16 Metric Card Definitions matching Screenshot 13
   const metricCards = [
-    { label: 'SENT', value: sent, color: 'text-orange-600 bg-orange-500/10 border-orange-500/20' },
+    { label: 'SENT', value: sent, color: 'text-accent bg-accent/10 border-accent/20' },
     { label: 'DELIVERED', value: delivered, color: 'text-blue-600 bg-blue-500/10 border-blue-500/20' },
     { label: 'OPENED', value: opened, color: 'text-rose-600 bg-rose-500/10 border-rose-500/20' },
     { label: 'CLICKED LINK', value: clicked, color: 'text-emerald-600 bg-emerald-500/10 border-emerald-500/20' },
@@ -1967,6 +2336,14 @@ export function CampaignDetailPage({ id }: { id: string }) {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/marketing/email-analytics"
+              className="flex items-center gap-1.5 rounded-lg border border-accent/30 bg-accent/10 px-3 py-1.5 text-[12px] font-bold text-accent hover:bg-accent/20 transition"
+              title="Global Email Analytics"
+            >
+              <BarChart2 size={13} />
+              <span>Email Analytics</span>
+            </Link>
             <button
               onClick={() => reload()}
               className="flex size-8 items-center justify-center rounded-lg border border-line text-muted hover:bg-surface-2 hover:text-ink"
@@ -2023,7 +2400,7 @@ export function CampaignDetailPage({ id }: { id: string }) {
             className={cx(
               'pb-2.5 px-3 font-semibold transition border-b-2',
               activeMetricTab === 'delivered'
-                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                ? 'border-accent text-accent dark:text-accent'
                 : 'border-transparent text-muted hover:text-ink',
             )}
           >
@@ -2034,7 +2411,7 @@ export function CampaignDetailPage({ id }: { id: string }) {
             className={cx(
               'pb-2.5 px-3 font-medium transition border-b-2',
               activeMetricTab === 'opened'
-                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                ? 'border-accent text-accent dark:text-accent'
                 : 'border-transparent text-muted hover:text-ink',
             )}
           >
@@ -2045,7 +2422,7 @@ export function CampaignDetailPage({ id }: { id: string }) {
             className={cx(
               'pb-2.5 px-3 font-medium transition border-b-2',
               activeMetricTab === 'clicked'
-                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                ? 'border-accent text-accent dark:text-accent'
                 : 'border-transparent text-muted hover:text-ink',
             )}
           >
@@ -2077,7 +2454,7 @@ export function CampaignDetailPage({ id }: { id: string }) {
             className={cx(
               'pb-2.5 px-3 font-medium transition border-b-2',
               activeMetricTab === 'sent'
-                ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                ? 'border-accent text-accent dark:text-accent'
                 : 'border-transparent text-muted hover:text-ink',
             )}
           >
@@ -2096,7 +2473,7 @@ export function CampaignDetailPage({ id }: { id: string }) {
             placeholder="Search name or email..."
             value={searchRecipients}
             onChange={(e) => setSearchRecipients(e.target.value)}
-            className="w-full rounded-xl border border-line bg-surface py-2 pl-9 pr-3 text-[12.5px] text-ink placeholder:text-muted focus:border-orange-500 focus:outline-none"
+            className="w-full rounded-xl border border-line bg-surface py-2 pl-9 pr-3 text-[12.5px] text-ink placeholder:text-muted focus:border-accent focus:outline-none"
           />
         </div>
 
@@ -2130,7 +2507,7 @@ export function CampaignDetailPage({ id }: { id: string }) {
                     </td>
                     <td className="px-4 py-3.5 font-medium text-ink">
                       <div className="flex items-center gap-2.5">
-                        <span className="flex size-7 items-center justify-center rounded-full bg-orange-500/15 text-[11px] font-bold text-orange-600 dark:text-orange-400 uppercase">
+                        <span className="flex size-7 items-center justify-center rounded-full bg-accent/15 text-[11px] font-bold text-accent dark:text-accent uppercase">
                           {String(r.contact_name || r.email || 'C').slice(0, 2)}
                         </span>
                         <span>{r.contact_name || 'Contact'}</span>
@@ -2159,7 +2536,8 @@ export function CampaignDetailPage({ id }: { id: string }) {
                           <button
                             onClick={async () => {
                               try {
-                                await fetch(`/api/public/campaigns/open/${id}/${r.id}`)
+                                const response = await fetch(`/api/public/campaigns/open/${id}/${r.id}`, { cache: 'no-store' })
+                                if (!response.ok) throw new Error('Open tracking endpoint failed')
                                 toast('Recorded open event for ' + r.email, 'good')
                                 await reload()
                               } catch {
@@ -2175,7 +2553,8 @@ export function CampaignDetailPage({ id }: { id: string }) {
                           <button
                             onClick={async () => {
                               try {
-                                await fetch(`/api/public/campaigns/click/${id}/${r.id}?url=https://gofox.io`)
+                                const response = await fetch(`/api/public/campaigns/click/${id}/${r.id}?url=${encodeURIComponent(window.location.origin)}`, { redirect: 'manual', cache: 'no-store' })
+                                if (!response.ok && response.type !== 'opaqueredirect') throw new Error('Click tracking endpoint failed')
                                 toast('Recorded click event for ' + r.email, 'good')
                                 await reload()
                               } catch {

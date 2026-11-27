@@ -1,47 +1,67 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
+  BarChart3,
   Bell,
   Clock,
   BookOpen,
   Building2,
   Calendar,
+  CalendarDays,
+  ChartNoAxesCombined,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   CircleUser,
+  ClipboardList,
+  CreditCard,
+  FileInput,
   FileSignature,
   FileText,
   Folder,
   Gauge,
+  GitBranch,
   Globe,
   Handshake,
   Headphones,
+  Headset,
   HelpCircle,
   Home,
   Inbox,
   Layers,
   LayoutDashboard,
-  Library,
   List,
+  ListChecks,
+  ListFilter,
   LogOut,
   Mail,
   Maximize2,
   Megaphone,
   Menu,
   MessageCircle,
+  MessageSquare,
+  MessagesSquare,
+  Mic,
+  MicOff,
   Moon,
   PanelLeftClose,
+  PanelsTopLeft,
   Package,
   Phone,
   PieChart,
+  Pin,
+  PinOff,
   Plug,
   Plus,
   Receipt,
+  ReceiptText,
   Search,
   Send,
   Settings,
-  Star,
   Share2,
+  SlidersHorizontal,
+  Star,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -51,9 +71,11 @@ import {
   Trash2,
   UserCog,
   Users,
+  Volume2,
   Wallet,
   Workflow,
   X,
+  Zap,
 } from 'lucide-react'
 import { Link, useNavigate, usePath } from '../lib/router'
 import { useApp, useFetch, type Me } from '../lib/app-context'
@@ -62,94 +84,98 @@ import { initials, timeAgo, titleCase } from '../lib/format'
 import { LANGUAGES } from '../lib/i18n'
 import { Avatar, Badge, Card, Dropdown, IconButton, MenuItem, Modal, StatusBadge, cx } from './ui'
 import { RecordFormDrawer } from './resource'
+import { CopilotMessageView } from './copilot-view'
 
 type NavItem = { label: string; to: string; icon: ReactNode; badge?: string }
-type NavGroup = { title: string; expandable?: boolean; items: NavItem[] }
+type NavGroup = { title: string; icon: ReactNode; items: NavItem[] }
 
 const NAV: NavGroup[] = [
   {
-    title: 'Core',
-    expandable: false,
+    title: 'Workspace',
+    icon: <LayoutDashboard size={18} />,
     items: [
-      { label: 'Home', to: '/', icon: <Home size={16} /> },
-      { label: 'Companies', to: '/companies', icon: <Building2 size={16} /> },
-      { label: 'Leads', to: '/leads', icon: <Target size={16} /> },
-      { label: 'Contacts', to: '/contacts', icon: <Users size={16} /> },
-      { label: 'Lists', to: '/lists', icon: <List size={16} /> },
+      { label: 'Home', to: '/app', icon: <LayoutDashboard size={18} /> },
+      { label: 'Companies', to: '/companies', icon: <Building2 size={18} /> },
+      { label: 'Leads', to: '/leads', icon: <Target size={18} /> },
+      { label: 'Contacts', to: '/contacts', icon: <Users size={18} /> },
+      { label: 'Lists', to: '/lists', icon: <ListFilter size={18} /> },
     ],
   },
   {
     title: 'Marketing',
-    expandable: true,
+    icon: <Megaphone size={18} />,
     items: [
-      { label: 'Dashboard', to: '/marketing', icon: <Gauge size={15} /> },
-      { label: 'Forms', to: '/marketing/forms', icon: <Layers size={15} /> },
-      { label: 'Landing Pages', to: '/marketing/landing-pages', icon: <LayoutDashboard size={15} /> },
-      { label: 'Email Templates', to: '/marketing/emails', icon: <Mail size={15} /> },
-      { label: 'Campaigns', to: '/marketing/campaigns', icon: <Megaphone size={15} /> },
-      { label: 'Email Sequences', to: '/marketing/sequences', icon: <Send size={15} /> },
-      { label: 'WhatsApp', to: '/marketing/whatsapp', icon: <MessageCircle size={15} /> },
-      { label: 'Social Media Posts', to: '/marketing/social', icon: <Share2 size={15} /> },
-      { label: 'Social Media Ads', to: '/marketing/ads', icon: <PieChart size={15} /> },
-      { label: 'Content Hub', to: '/marketing/content', icon: <Library size={15} /> },
-      { label: 'Automations', to: '/marketing/automations', icon: <Sparkles size={15} /> },
-      { label: 'Workflows', to: '/marketing/workflows', icon: <Workflow size={15} /> },
-      { label: 'Web Analytics', to: '/marketing/analytics', icon: <PieChart size={15} /> },
-      { label: 'Activities', to: '/marketing/activities', icon: <Activity size={15} /> },
-      { label: 'Files Repository', to: '/files', icon: <Folder size={15} /> },
-      { label: 'Trash', to: '/trash', icon: <Trash2 size={15} /> },
+      { label: 'Dashboard', to: '/marketing', icon: <Gauge size={18} /> },
+      { label: 'Forms', to: '/marketing/forms', icon: <FileInput size={18} /> },
+      { label: 'Landing Pages', to: '/marketing/landing-pages', icon: <PanelsTopLeft size={18} /> },
+      { label: 'Email Templates', to: '/marketing/emails', icon: <Mail size={18} /> },
+      { label: 'Campaigns', to: '/marketing/campaigns', icon: <Send size={18} /> },
+      { label: 'Email Sequences', to: '/marketing/sequences', icon: <Workflow size={18} /> },
+      { label: 'WhatsApp', to: '/marketing/whatsapp', icon: <MessageCircle size={18} /> },
+      { label: 'Social Media Posts', to: '/marketing/social', icon: <Share2 size={18} /> },
+      { label: 'Social Media Ads', to: '/marketing/ads', icon: <Megaphone size={18} /> },
+      { label: 'Content Hub', to: '/marketing/content', icon: <FileText size={18} /> },
+      { label: 'Automations', to: '/marketing/automations', icon: <Zap size={18} /> },
+      { label: 'Workflows', to: '/marketing/workflows', icon: <GitBranch size={18} /> },
+      { label: 'Web Analytics', to: '/marketing/analytics', icon: <ChartNoAxesCombined size={18} /> },
+      { label: 'Activities', to: '/marketing/activities', icon: <Activity size={18} /> },
+      { label: 'Files Repository', to: '/files', icon: <Folder size={18} /> },
+      { label: 'Trash', to: '/trash', icon: <Trash2 size={18} /> },
     ],
   },
   {
     title: 'Sales',
-    expandable: true,
+    icon: <Handshake size={18} />,
     items: [
-      { label: 'Dashboard', to: '/sales', icon: <Gauge size={15} /> },
-      { label: 'Deals', to: '/sales/deals', icon: <Handshake size={15} /> },
-      { label: 'Tasks', to: '/sales/tasks', icon: <Target size={15} /> },
-      { label: 'Calendar', to: '/sales/calendar', icon: <Calendar size={15} /> },
-      { label: 'Inbox', to: '/sales/inbox', icon: <Inbox size={15} /> },
-      { label: 'Automations', to: '/sales/automations', icon: <Sparkles size={15} /> },
-      { label: 'Proposals', to: '/sales/proposals', icon: <FileSignature size={15} /> },
-      { label: 'Quotes', to: '/sales/quotes', icon: <FileText size={15} /> },
-      { label: 'Invoices', to: '/sales/invoices', icon: <Receipt size={15} /> },
-      { label: 'Products', to: '/sales/products', icon: <Package size={15} /> },
+      { label: 'Dashboard', to: '/sales', icon: <Gauge size={18} /> },
+      { label: 'Deals', to: '/sales/deals', icon: <Handshake size={18} /> },
+      { label: 'Tasks', to: '/sales/tasks', icon: <ListChecks size={18} /> },
+      { label: 'Calendar', to: '/sales/calendar', icon: <CalendarDays size={18} /> },
+      { label: 'Inbox', to: '/sales/inbox', icon: <Inbox size={18} /> },
+      { label: 'Automations', to: '/sales/automations', icon: <Zap size={18} /> },
+      { label: 'Proposals', to: '/sales/proposals', icon: <FileText size={18} /> },
+      { label: 'Quotes', to: '/sales/quotes', icon: <Receipt size={18} /> },
+      { label: 'Invoices', to: '/sales/invoices', icon: <ReceiptText size={18} /> },
+      { label: 'Products', to: '/sales/products', icon: <Package size={18} /> },
+      { label: 'Files Repository', to: '/files', icon: <Folder size={18} /> },
     ],
   },
   {
     title: 'Support',
-    expandable: true,
+    icon: <Headset size={18} />,
     items: [
-      { label: 'Dashboard', to: '/support', icon: <Gauge size={15} /> },
-      { label: 'Tickets', to: '/support/tickets', icon: <Ticket size={15} /> },
-      { label: 'Automations', to: '/support/automations', icon: <Sparkles size={15} /> },
-      { label: 'Live Chat', to: '/support/live-chat', icon: <Headphones size={15} /> },
-      { label: 'Knowledge Base', to: '/support/kb', icon: <BookOpen size={15} /> },
-      { label: 'Activities', to: '/support/activities', icon: <Activity size={15} /> },
-      { label: 'SLA Policies', to: '/support/sla', icon: <Timer size={15} /> },
+      { label: 'Dashboard', to: '/support', icon: <Gauge size={18} /> },
+      { label: 'Tickets', to: '/support/tickets', icon: <Ticket size={18} /> },
+      { label: 'Automations', to: '/support/automations', icon: <Zap size={18} /> },
+      { label: 'Live Chat', to: '/support/live-chat', icon: <MessagesSquare size={18} /> },
+      { label: 'Knowledge Base', to: '/support/kb', icon: <BookOpen size={18} /> },
+      { label: 'Activities', to: '/support/activities', icon: <Activity size={18} /> },
+      { label: 'SLA Policies', to: '/support/sla', icon: <Clock size={18} /> },
     ],
   },
   {
     title: 'Reports',
-    expandable: true,
-    items: [{ label: 'Reports', to: '/reports', icon: <PieChart size={15} /> }],
-  },
-  {
-    title: 'Settings',
-    expandable: true,
+    icon: <ClipboardList size={18} />,
     items: [
-      { label: 'Theme Gallery', to: '/settings/themes', icon: <Sparkles size={15} /> },
-      { label: 'Language & Region', to: '/settings/language', icon: <Globe size={15} /> },
-      { label: 'Roles & Permissions', to: '/settings/roles', icon: <ShieldCheck size={15} /> },
-      { label: 'Account & Users', to: '/settings/account', icon: <UserCog size={15} /> },
-      { label: 'Profile Settings', to: '/settings/profile', icon: <CircleUser size={15} /> },
-      { label: 'Email accounts', to: '/general-settings/email-accounts', icon: <Mail size={15} /> },
-      { label: 'Financial', to: '/settings/financial', icon: <Wallet size={15} /> },
-      { label: 'Connected Apps', to: '/settings/apps', icon: <Plug size={15} /> },
-      { label: 'Audit Log', to: '/settings/audit', icon: <Activity size={15} /> },
+      { label: 'Sales Reports', to: '/reports', icon: <ClipboardList size={18} /> },
+      { label: 'Marketing Reports', to: '/marketing/email-analytics', icon: <ChartNoAxesCombined size={18} /> },
+      { label: 'Support Reports', to: '/support/reports', icon: <BarChart3 size={18} /> },
     ],
   },
 ]
+
+function getNavGroupForPath(path: string): string {
+  if (path === '/reports' || path === '/marketing/email-analytics' || path === '/support/reports') return 'Reports'
+  if (path.startsWith('/support')) return 'Support'
+  if (path.startsWith('/sales')) return 'Sales'
+  if (path.startsWith('/marketing') || path.startsWith('/landing-editor') || path === '/trash') return 'Marketing'
+  return 'Workspace'
+}
+
+function isNavItemActive(path: string, to: string): boolean {
+  if (to === '/' || to === '/marketing' || to === '/sales' || to === '/support') return path === to
+  return path === to || path.startsWith(`${to}/`)
+}
 
 export function entityHref(type: string | null | undefined, id: string | null | undefined): string | null {
   if (!type) return null
@@ -182,40 +208,98 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { me } = useApp()
   const path = usePath()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('gofox:sidebar') === 'collapsed')
+  const [pinned, setPinned] = useState(() => localStorage.getItem('gofox:sidebar_pinned') !== 'false')
+  const [hovered, setHovered] = useState(false)
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const mainRef = useRef<HTMLElement>(null)
+
+  const isExpanded = pinned || hovered
 
   useEffect(() => {
     setMobileOpen(false)
+    if (mainRef.current) mainRef.current.scrollTop = 0
   }, [path])
 
   if (!me) return null
 
-  const toggleCollapse = () => {
-    const next = !collapsed
-    setCollapsed(next)
-    localStorage.setItem('gofox:sidebar', next ? 'collapsed' : 'expanded')
+  const handleMouseEnter = () => {
+    if (pinned) return
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current)
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHovered(true)
+    }, 60)
+  }
+
+  const handleMouseLeave = () => {
+    if (pinned) return
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current)
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHovered(false)
+    }, 180)
+  }
+
+  const togglePin = () => {
+    const nextPinned = !pinned
+    setPinned(nextPinned)
+    if (nextPinned) setHovered(false)
+    localStorage.setItem('gofox:sidebar_pinned', nextPinned ? 'true' : 'false')
   }
 
   return (
     <div className="flex h-dvh overflow-hidden bg-canvas">
+      {/* Desktop Krea-Inspired Dual Sidebar: Primary Icon Rail + Secondary Navigation */}
       <aside
-        className={cx('gx-sidebar hidden shrink-0 flex-col md:flex', collapsed ? 'w-[70px]' : 'w-[236px]')}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        className={cx(
+          'gx-sidebar hidden shrink-0 flex-col md:flex transition-all duration-200 border-r border-line relative z-40',
+          pinned ? 'w-[264px]' : 'w-[56px]'
+        )}
       >
-        <SidebarContent collapsed={collapsed} onCollapse={toggleCollapse} />
+        <div
+          className={cx(
+            'absolute inset-y-0 left-0 border-r border-line transition-all duration-200 ease-in-out flex flex-col',
+            isExpanded ? (pinned ? 'w-[264px] shadow-none' : 'w-[264px] shadow-2xl') : 'w-[56px] shadow-none'
+          )}
+        >
+          <SidebarContent
+            expanded={isExpanded}
+            pinned={pinned}
+            onTogglePin={togglePin}
+            onCollapse={() => {
+              setPinned(false)
+              setHovered(false)
+              localStorage.setItem('gofox:sidebar_pinned', 'false')
+            }}
+          />
+        </div>
       </aside>
 
       {mobileOpen ? (
         <>
           <div className="gx-scrim md:hidden" onClick={() => setMobileOpen(false)} />
-          <aside className="gx-sidebar fixed inset-y-0 left-0 z-[61] flex w-[252px] flex-col md:hidden">
-            <SidebarContent collapsed={false} onCollapse={() => setMobileOpen(false)} />
+          <aside className="gx-sidebar fixed inset-y-0 left-0 z-[61] flex w-[268px] max-w-[88vw] flex-col md:hidden shadow-2xl border-r border-line bg-surface">
+            <SidebarContent
+              expanded={true}
+              pinned={true}
+              onCollapse={() => setMobileOpen(false)}
+              mobile
+            />
           </aside>
         </>
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenu={() => setMobileOpen(true)} />
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto gx-scroll gx-fade pb-[62px] md:pb-0">{children}</main>
+        <main
+          ref={mainRef}
+          className={cx(
+            'flex min-h-0 flex-1 flex-col gx-scroll gx-fade overflow-y-auto overflow-x-hidden pb-[68px] md:pb-6',
+            path.startsWith('/contacts') ? 'p-0' : 'p-3 sm:p-5 lg:p-6'
+          )}
+        >
+          {children}
+        </main>
         <MobileTabs onMore={() => setMobileOpen(true)} />
       </div>
     </div>
@@ -257,168 +341,262 @@ function MobileTabs({ onMore }: { onMore: () => void }) {
   )
 }
 
-function SidebarContent({ collapsed, onCollapse }: { collapsed: boolean; onCollapse: () => void }) {
-  const { me } = useApp()
+function SidebarContent({
+  expanded,
+  pinned = true,
+  onTogglePin,
+  onCollapse,
+  mobile = false,
+}: {
+  expanded: boolean
+  pinned?: boolean
+  onTogglePin?: () => void
+  onCollapse: () => void
+  mobile?: boolean
+}) {
+  const { me, dark, toggleTheme, unread } = useApp()
   const path = usePath()
-  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => ({
-    Marketing: path.startsWith('/marketing') || path === '/files' || path === '/trash',
-    Sales: path.startsWith('/sales'),
-    Support: path.startsWith('/support'),
-    Reports: path.startsWith('/reports'),
-    Settings: path.startsWith('/settings') || path.startsWith('/general-settings'),
+  const navigate = useNavigate()
+  const activeGroup = getNavGroupForPath(path)
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({
+    Workspace: true,
+    Marketing: activeGroup === 'Marketing',
+    Sales: activeGroup === 'Sales',
+    Support: activeGroup === 'Support',
+    Reports: activeGroup === 'Reports',
   }))
 
   useEffect(() => {
-    if (path.startsWith('/marketing') || path === '/files' || path === '/trash') {
-      setExpanded((prev) => ({ ...prev, Marketing: true }))
-    } else if (path.startsWith('/sales')) {
-      setExpanded((prev) => ({ ...prev, Sales: true }))
-    } else if (path.startsWith('/support')) {
-      setExpanded((prev) => ({ ...prev, Support: true }))
-    } else if (path.startsWith('/reports')) {
-      setExpanded((prev) => ({ ...prev, Reports: true }))
-    } else if (path.startsWith('/settings') || path.startsWith('/general-settings')) {
-      setExpanded((prev) => ({ ...prev, Settings: true }))
-    }
-  }, [path])
+    setOpenSections((prev) => ({ ...prev, [activeGroup]: true }))
+  }, [activeGroup])
 
-  const toggleGroup = (title: string) => {
-    setExpanded((prev) => ({ ...prev, [title]: !prev[title] }))
+  const toggleSection = (title: string) => {
+    setOpenSections((prev) => ({ ...prev, [title]: !prev[title] }))
   }
 
-  const item = (navItem: NavItem) => {
-    const active = navItem.to === '/' ? path === '/' : path.startsWith(navItem.to)
-    return (
-      <Link
-        key={navItem.to}
-        to={navItem.to}
-        className={cx(
-          'gx-nav-item flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors',
-          active
-            ? 'bg-accent/10 text-accent font-semibold dark:bg-accent/15 dark:text-accent shadow-xs'
-            : 'text-muted hover:bg-surface-2 hover:text-ink',
-        )}
-        title={collapsed ? navItem.label : undefined}
-        aria-label={navItem.label}
-      >
-        <span className={cx('shrink-0', active ? 'text-accent' : 'text-faint')}>{navItem.icon}</span>
-        {!collapsed ? <span className="truncate">{navItem.label}</span> : null}
-      </Link>
-    )
+  const railModules = [
+    { title: 'Workspace', to: '/app', icon: <LayoutDashboard size={18} /> },
+    { title: 'Marketing', to: '/marketing', icon: <Megaphone size={18} /> },
+    { title: 'Sales', to: '/sales', icon: <Handshake size={18} /> },
+    { title: 'Support', to: '/support', icon: <Headset size={18} /> },
+    { title: 'Reports', to: '/reports', icon: <ClipboardList size={18} /> },
+  ]
+
+  const badgeCountForRoute = (to: string): number => {
+    if (to === '/sales/inbox' && unread > 0) return unread
+    return 0
   }
 
   return (
-    <div className="flex h-full flex-col bg-surface border-r border-line text-ink">
-      {/* Brand Header */}
-      <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-line px-3.5">
-        <Link to="/" className="flex min-w-0 items-center gap-2">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-white shadow-sm">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 6c0 6 2 9 8 9V9c0-2 2-3 4-3h4" />
-              <circle cx="18" cy="6" r="2" fill="currentColor" stroke="none" />
-            </svg>
-          </span>
-          {!collapsed ? (
-            <span className="flex items-center gap-1 font-bold text-[19px] tracking-tight text-ink">
-              <span>go</span>
-              <span className="text-accent">fox</span>
-            </span>
-          ) : null}
-        </Link>
-        <button
-          className="flex size-7 items-center justify-center rounded-md text-faint hover:bg-surface-2 hover:text-ink transition-colors"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          onClick={onCollapse}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? <ChevronRight size={15} /> : <PanelLeftClose size={15} />}
-        </button>
-      </div>
+    <div className="flex h-full w-full select-none overflow-hidden">
+      {/* Primary Icon Rail */}
+      <div
+        className="flex h-full w-[56px] shrink-0 flex-col items-center justify-between border-r border-line py-3 transition-colors duration-200"
+        style={{ backgroundColor: 'var(--color-sidebar)' }}
+      >
+        <div className="flex w-full flex-col items-center gap-2">
+          <Link
+            to="/app"
+            className="flex size-9 items-center justify-center rounded-xl bg-white/95 p-1 shadow-xs border border-black/10 transition-transform duration-150 hover:scale-105"
+            aria-label="GoFox CRM"
+            title="GoFox CRM"
+          >
+            <img src="/brand/gofox-fox-icon.png" alt="GoFox CRM" className="size-full object-contain" />
+          </Link>
 
-      {/* Navigation List */}
-      <nav className="min-h-0 flex-1 overflow-y-auto gx-scroll px-2 py-3 space-y-1">
-        {NAV.map((group) => {
-          if (!group.expandable) {
-            return (
-              <div key={group.title} className="space-y-0.5">
-                {group.items.map(item)}
-              </div>
-            )
-          }
-
-          const isGroupOpen = expanded[group.title]
-          const filteredItems = group.items
-
-          const isGroupActive = group.items.some((i) => (i.to === '/' ? path === '/' : path.startsWith(i.to)))
-
-          return (
-            <div key={group.title} className="pt-0.5">
-              {!collapsed ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.title)}
-                    className={cx(
-                      'flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors',
-                      isGroupActive ? 'text-accent font-semibold' : 'text-muted hover:bg-surface-2 hover:text-ink',
-                    )}
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <span className={cx(isGroupActive ? 'text-accent' : 'text-faint')}>
-                        {group.title === 'Marketing' && <Megaphone size={16} />}
-                        {group.title === 'Sales' && <Handshake size={16} />}
-                        {group.title === 'Support' && <Headphones size={16} />}
-                        {group.title === 'Reports' && <PieChart size={16} />}
-                        {group.title === 'Settings' && <Settings size={16} />}
-                      </span>
-                      <span>{group.title}</span>
-                    </span>
-                    <ChevronDown
-                      size={14}
-                      className={cx('text-faint transition-transform duration-150', !isGroupOpen && '-rotate-90')}
-                    />
-                  </button>
-                  {isGroupOpen ? (
-                    <div className="ml-4 mt-0.5 space-y-0.5 border-l border-line pl-1.5">
-                      {filteredItems.map(item)}
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <div className="space-y-0.5 border-t border-line pt-1 mt-1">
-                  {filteredItems.map(item)}
-                </div>
+          {onTogglePin && (
+            <button
+              type="button"
+              onClick={onTogglePin}
+              className={cx(
+                'flex size-8 items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer',
+                pinned ? 'text-ink bg-[var(--color-nav-active)]' : 'text-faint hover:bg-[var(--color-hover)] hover:text-ink'
               )}
-            </div>
-          )
-        })}
-      </nav>
+              title={pinned ? 'Collapse sidebar' : 'Pin sidebar open'}
+              aria-label={pinned ? 'Collapse sidebar' : 'Pin sidebar open'}
+            >
+              <PanelLeftClose size={16} />
+            </button>
+          )}
 
-      {/* Sidebar Footer */}
-      <div className="shrink-0 border-t border-line p-2.5">
-        {!collapsed ? (
-          <div className="flex items-center gap-2 rounded-lg bg-surface-2 p-2 border border-line">
-            <Avatar name={me?.name} hue={me?.avatar_hue} size={30} src={me?.avatar_url || me?.photo_url} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[12px] font-semibold text-ink">{me?.name}</div>
-              <div className="truncate text-[10.5px] capitalize text-muted">{me?.role} · {me?.org_name}</div>
-            </div>
-            <Link to="/settings/profile" className="gx-icon-btn" aria-label="Profile settings">
-              <Settings size={14} />
-            </Link>
-          </div>
-        ) : (
-          <Link to="/settings/profile" className="flex justify-center py-1" aria-label="Profile settings">
+          <div className="my-1 h-px w-6 bg-line" />
+
+          <nav className="flex flex-col items-center gap-1.5" aria-label="Module Navigation">
+            {railModules.map((mod) => {
+              const isActive = activeGroup === mod.title
+              return (
+                <button
+                  key={mod.title}
+                  type="button"
+                  onClick={() => {
+                    setOpenSections((prev) => ({ ...prev, [mod.title]: true }))
+                    navigate(mod.to)
+                  }}
+                  title={mod.title}
+                  aria-label={mod.title}
+                  className={cx(
+                    'group relative flex size-9 items-center justify-center rounded-xl transition-all duration-150 cursor-pointer',
+                    isActive
+                      ? 'bg-[var(--color-nav-active)] text-ink'
+                      : 'text-faint hover:bg-[var(--color-hover)] hover:text-ink'
+                  )}
+                >
+                  {mod.icon}
+                  {!expanded && (
+                    <span className="pointer-events-none absolute left-full ml-2 hidden whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink shadow-lg md:group-hover:inline-block z-50 transition-opacity duration-150">
+                      {mod.title}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </nav>
+        </div>
+
+        <div className="flex flex-col items-center gap-2">
+          <Link
+            to="/settings/themes"
+            className={cx(
+              'flex size-8 items-center justify-center rounded-lg transition-colors duration-150',
+              path.startsWith('/settings')
+                ? 'bg-[var(--color-nav-active)] text-ink'
+                : 'text-faint hover:bg-[var(--color-hover)] hover:text-ink'
+            )}
+            title="Themes & Settings"
+          >
+            <Settings size={16} />
+          </Link>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex size-8 items-center justify-center rounded-lg text-faint hover:bg-[var(--color-hover)] hover:text-ink transition-colors duration-150 cursor-pointer"
+            title={dark ? 'Switch to Light Theme' : 'Switch to Black Theme'}
+            aria-label="Toggle theme"
+          >
+            {dark ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+          <Link
+            to="/settings/profile"
+            className="flex size-8 items-center justify-center rounded-full border border-line bg-[var(--color-nav-active)] text-ink transition hover:border-muted"
+            title={`${me?.name} (${me?.role})`}
+          >
             <Avatar name={me?.name} hue={me?.avatar_hue} size={28} src={me?.avatar_url || me?.photo_url} />
           </Link>
-        )}
+        </div>
       </div>
+
+      {/* Secondary Navigation Panel */}
+      {expanded && (
+        <div
+          className="flex h-full min-w-0 flex-1 flex-col transition-all duration-200"
+          style={{ backgroundColor: 'var(--color-sidebar-2)' }}
+        >
+          <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-line px-3.5">
+            <div className="min-w-0">
+              <div className="truncate text-[14px] font-semibold tracking-tight text-ink">
+                {me?.org_name || 'GoFox CRM'}
+              </div>
+              <div className="truncate text-[11px] text-faint">
+                {me?.subscription_tier ? `${titleCase(me.subscription_tier)} Workspace` : 'Enterprise CRM'}
+              </div>
+            </div>
+            {mobile && (
+              <button
+                type="button"
+                onClick={onCollapse}
+                className="flex size-7 items-center justify-center rounded-lg text-muted hover:bg-[var(--color-hover)] hover:text-ink"
+                aria-label="Close navigation"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto gx-scroll px-2.5 py-3 space-y-2">
+            {NAV.map((group, idx) => {
+              const isWorkspace = group.title === 'Workspace'
+              const isOpen = isWorkspace ? true : (openSections[group.title] ?? false)
+              return (
+                <div key={group.title} className={cx(idx > 0 && 'pt-2 border-t border-line')}>
+                  {isWorkspace ? (
+                    <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                      Workspace
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(group.title)}
+                      className="flex w-full items-center justify-between px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint hover:text-ink transition-colors duration-150 cursor-pointer"
+                    >
+                      <span>{group.title}</span>
+                      <ChevronDown
+                        size={13}
+                        className={cx('transition-transform duration-200', isOpen && 'rotate-180')}
+                      />
+                    </button>
+                  )}
+
+                  {isOpen && (
+                    <div className="mt-1 space-y-0.5 gx-fade">
+                      {group.items.map((navItem) => {
+                        const active = isNavItemActive(path, navItem.to)
+                        const badgeCount = badgeCountForRoute(navItem.to)
+                        return (
+                          <Link
+                            key={`${group.title}-${navItem.to}-${navItem.label}`}
+                            to={navItem.to}
+                            data-active={active ? 'true' : undefined}
+                            aria-current={active ? 'page' : undefined}
+                            className={cx(
+                              'group flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-all duration-150',
+                              active
+                                ? 'bg-[var(--color-nav-active)] font-medium text-ink'
+                                : 'text-muted hover:bg-[var(--color-hover)] hover:text-ink'
+                            )}
+                          >
+                            <span
+                              className={cx(
+                                'shrink-0 transition-colors duration-150',
+                                active ? 'text-accent' : 'text-faint group-hover:text-ink'
+                              )}
+                            >
+                              {navItem.icon}
+                            </span>
+                            <span className="truncate flex-1">{navItem.label}</span>
+                            {badgeCount > 0 ? (
+                              <span className="rounded-full bg-accent px-1.5 py-0.2 text-[10px] font-semibold text-white">
+                                {badgeCount}
+                              </span>
+                            ) : active ? (
+                              <span className="size-1.5 rounded-full bg-accent shrink-0" />
+                            ) : null}
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="shrink-0 border-t border-line px-3 py-2.5">
+            <Link
+              to="/settings/themes"
+              className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[12.5px] text-muted hover:bg-[var(--color-hover)] hover:text-ink transition-colors duration-150"
+            >
+              <Settings size={16} className="text-faint shrink-0" />
+              <span className="truncate">Themes &amp; Settings</span>
+            </Link>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
 function Topbar({ onMenu }: { onMenu: () => void }) {
-  const { me, dark, toggleTheme, notifications, unread, markRead, logout, toast, locale, updateLocale } = useApp()
+  const { me, meta, dark, toggleTheme, notifications, unread, markRead, logout, toast, locale, updateLocale, displayScale, zoomIn, zoomOut, resetZoom } = useApp()
   const navigate = useNavigate()
   const [searchOpen, setSearchOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
@@ -426,7 +604,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const [helpOpen, setHelpOpen] = useState(false)
   const [referOpen, setReferOpen] = useState(false)
   const [quickEntity, setQuickEntity] = useState<string | null>(null)
-  const [notifOpen, setNotifOpen] = useState(false)
+  const [timeframe, setTimeframe] = useState('Sep 1 – Nov 30, 2026')
 
   useEffect(() => {
     const handler = () => setDialOpen(true)
@@ -440,328 +618,294 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         event.preventDefault()
         setSearchOpen(true)
       }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'j') {
+        event.preventDefault()
+        setAiOpen((v) => !v)
+      }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [])
 
+  const teamUsers = useMemo(() => {
+    return (meta?.users ?? []).slice(0, 3)
+  }, [meta?.users])
+
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-[58px] shrink-0 items-center gap-2 border-b border-line bg-surface px-3 backdrop-blur-md sm:px-4">
-        <IconButton label="Open navigation" className="md:hidden" onClick={onMenu}>
-          <Menu size={17} />
-        </IconButton>
+      <header className="sticky top-0 z-30 flex h-[58px] shrink-0 items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur-md sm:px-6">
+        <div className="flex items-center gap-3 min-w-0">
+          <IconButton label="Open navigation" className="md:hidden" onClick={onMenu}>
+            <Menu size={18} />
+          </IconButton>
 
-        {/* Global Search Bar matching competitor reference */}
-        <button
-          className="group flex h-9 flex-1 items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-3 text-left text-[12.5px] text-muted transition hover:border-[#ff7417] hover:bg-surface md:max-w-[420px]"
-          onClick={() => setSearchOpen(true)}
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <Search size={14} className="text-[#98a2b3] group-hover:text-[#ff7417]" />
-            <span className="truncate text-[#667085]">Search name, email, phone, company…</span>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="gx-kbd text-[10px] text-[#667085]">⌘ +</span>
-          </div>
-        </button>
+          <Link to="/app" className="flex shrink-0 items-center gap-2 md:hidden" aria-label="GoFox CRM home">
+            <span className="flex size-8 items-center justify-center rounded-xl bg-white/95 p-1 shadow-xs border border-black/10">
+              <img src="/brand/gofox-fox-icon.png" alt="GoFox CRM" className="size-full object-contain" />
+            </span>
+            <span className="text-[14px] font-semibold tracking-tight text-ink sm:inline">GoFox</span>
+          </Link>
 
-        {/* Quick Create Button matching competitor reference */}
-        <Dropdown
-          align="left"
-          trigger={({ toggle }) => (
-            <button
-              onClick={toggle}
-              className="flex size-8 items-center justify-center rounded-lg border border-line bg-surface-2 text-[#475467] hover:border-[#ff7417] hover:text-[#ff7417] transition-colors"
-              title="Quick create"
-              aria-label="Quick create"
-            >
-              <Plus size={16} />
-            </button>
-          )}
-        >
-          {(close) => (
-            <div className="w-[200px] py-1">
-              <div className="px-3 py-1 text-[11px] font-semibold text-[#98a2b3] uppercase tracking-wider">Quick Create</div>
-              <MenuItem
-                onClick={() => {
-                  close()
-                  setQuickEntity('contacts')
-                }}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span>Contacts</span>
-                  <Plus size={13} className="text-[#ff7417]" />
-                </div>
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close()
-                  setQuickEntity('deals')
-                }}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span>Pipeline</span>
-                  <Plus size={13} className="text-[#ff7417]" />
-                </div>
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close()
-                  setQuickEntity('tasks')
-                }}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span>Activities</span>
-                  <Plus size={13} className="text-[#ff7417]" />
-                </div>
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close()
-                  navigate('/reports')
-                }}
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span>Reports</span>
-                  <ChevronRight size={13} className="text-[#98a2b3]" />
-                </div>
-              </MenuItem>
+          {/* Clean Global Search Pill */}
+          <button
+            className="group flex h-9 w-48 sm:w-64 md:w-80 lg:w-96 items-center justify-between gap-2 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input)] px-3 text-left text-[12.5px] text-muted transition hover:border-muted"
+            onClick={() => setSearchOpen(true)}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Search size={14} className="text-faint group-hover:text-ink transition-colors shrink-0" />
+              <span className="truncate text-faint">Search insights, contacts, deals…</span>
             </div>
-          )}
-        </Dropdown>
-
-        {/* Right Toolbar Action Icons */}
-        <div className="ml-auto flex items-center gap-1.5">
-          {/* Dial Pad Button */}
-          <button
-            onClick={() => setDialOpen((v) => !v)}
-            className="flex size-8 items-center justify-center rounded-lg bg-[#f4f3ff] text-[#7f56d9] hover:bg-[#ebe9fe] border border-[#e9d7fe] transition-colors"
-            title="Dial Pad"
-            aria-label="Dial Pad"
-          >
-            <Phone size={15} />
+            <span className="flex items-center justify-center rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium text-faint border border-line shrink-0">
+              ⌘K
+            </span>
           </button>
+        </div>
 
-          {/* AI Assistant Button */}
-          <button
-            onClick={() => setAiOpen((v) => !v)}
-            className="flex size-8 items-center justify-center rounded-lg bg-[#f4f3ff] text-[#7f56d9] hover:bg-[#ebe9fe] border border-[#e9d7fe] transition-colors"
-            title="GoFox Assistant"
-            aria-label="GoFox Assistant"
-          >
-            <Sparkles size={15} />
-          </button>
-
-          {/* Full Screen */}
-          <IconButton
-            label="Full screen"
-            onClick={() => {
-              if (document.fullscreenElement) void document.exitFullscreen()
-              else void document.documentElement.requestFullscreen?.()
-            }}
-          >
-            <Maximize2 size={15} />
-          </IconButton>
-
-          {/* Theme Toggle */}
-          <IconButton label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => void toggleTheme()}>
-            {dark ? <Sun size={15} /> : <Moon size={15} />}
-          </IconButton>
-
-          {/* Language Selector */}
+        {/* Streamlined Right Toolbar Controls (Uncluttered, No Overlapping) */}
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          {/* Notifications Bell */}
           <Dropdown
             align="right"
             trigger={({ toggle }) => (
-              <IconButton label="Language" onClick={toggle}>
-                <Globe size={15} />
-              </IconButton>
+              <button
+                onClick={() => {
+                  toggle()
+                  if (unread > 0) void markRead()
+                }}
+                className="relative flex size-9 items-center justify-center rounded-xl border border-line bg-surface text-muted transition hover:border-accent hover:text-accent cursor-pointer"
+                title="Notifications"
+                aria-label="Notifications"
+              >
+                <Bell size={15} />
+                {unread > 0 ? (
+                  <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-accent text-[9.5px] font-bold text-white shadow-sm">
+                    {unread > 9 ? '9+' : unread}
+                  </span>
+                ) : null}
+              </button>
             )}
           >
             {(close) => (
-              <div className="p-2 w-52">
-                <div className="mb-1.5 px-2 text-[11px] font-semibold uppercase tracking-wide text-faint">Language & Region</div>
-                <div className="space-y-0.5 max-h-60 overflow-y-auto gx-scroll">
-                  {LANGUAGES.map((lang) => {
-                    const isSelected = (locale ?? me?.locale ?? 'en') === lang.code
-                    return (
-                      <button
-                        key={lang.code}
-                        type="button"
-                        className={cx(
-                          'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-[12.5px] text-left transition',
-                          isSelected ? 'bg-accent-soft text-accent font-semibold' : 'text-ink hover:bg-surface-2',
-                        )}
-                        onClick={async () => {
-                          updateLocale(lang.code)
-                          toast(`Language set to ${lang.name}.`, 'good')
+              <div className="w-80 p-2">
+                <div className="flex items-center justify-between border-b border-line px-2 pb-2">
+                  <span className="text-[12px] font-bold text-ink">Notifications</span>
+                  {notifications.length > 0 ? (
+                    <button
+                      onClick={() => {
+                        void markRead()
+                        close()
+                      }}
+                      className="text-[11px] font-medium text-accent hover:underline"
+                    >
+                      Mark all as read
+                    </button>
+                  ) : null}
+                </div>
+                <div className="mt-2 max-h-64 overflow-y-auto gx-scroll space-y-1">
+                  {notifications.length === 0 ? (
+                    <p className="py-6 text-center text-[12px] text-muted">No new notifications.</p>
+                  ) : (
+                    notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        onClick={() => {
                           close()
-                          patch('/api/auth/profile', { locale: lang.code }).catch(() => undefined)
+                          const href = entityHref(n.entity_type, n.entity_id)
+                          if (href) navigate(href)
                         }}
+                        className="rounded-lg p-2 text-[12px] hover:bg-surface-2 transition-colors cursor-pointer"
                       >
-                        <span className="flex items-center gap-2">
-                          <span>{lang.flag}</span>
-                          <span>{lang.name}</span>
-                        </span>
-                        {isSelected ? <span className="size-2 rounded-full bg-accent" /> : <span className="text-[10.5px] text-muted">{lang.nativeName}</span>}
-                      </button>
-                    )
-                  })}
+                        <div className="font-semibold text-ink">{n.title || n.message}</div>
+                        <div className="text-[10.5px] text-muted mt-0.5">{timeAgo(n.created_at)}</div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             )}
           </Dropdown>
 
-          {/* Help Button */}
-          <IconButton label="Help" onClick={() => setHelpOpen(true)}>
-            <HelpCircle size={15} />
-          </IconButton>
-
-          {/* Notification Bell */}
-          <div className="relative">
-            <IconButton label={`Notifications (${unread} unread)`} onClick={() => setNotifOpen((v) => !v)}>
-              <Bell size={15} />
-              {unread > 0 ? (
-                <span className="absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-[#ff7417] text-[9px] font-bold text-white shadow-sm">
-                  {unread > 9 ? '9+' : unread}
-                </span>
-              ) : null}
-            </IconButton>
-            {notifOpen ? (
-              <>
-                <div className="fixed inset-0 z-[49]" onClick={() => setNotifOpen(false)} />
-                <div className="gx-card absolute right-0 z-50 mt-1.5 w-[340px] overflow-hidden p-0 shadow-[var(--shadow-pop)] border border-line bg-surface">
-                  <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5 bg-surface-2">
-                    <span className="text-[13px] font-semibold text-ink">Notifications</span>
-                    <button className="text-[11px] font-medium text-[#ff7417] hover:underline" onClick={() => void markRead()}>
-                      Mark all read
-                    </button>
-                  </div>
-                  <div className="max-h-[320px] overflow-y-auto gx-scroll">
-                    {notifications.length === 0 ? (
-                      <p className="px-3 py-6 text-center text-[12px] text-muted">Nothing yet. Deal, task and ticket events land here.</p>
-                    ) : (
-                      notifications.map((item) => (
-                        <button
-                          key={item.id}
-                          className={cx(
-                            'flex w-full gap-2.5 border-b border-line px-3.5 py-2.5 text-left last:border-0 hover:bg-surface-2 transition-colors',
-                            !item.read_at && 'bg-[#fff9f5]',
-                          )}
-                          onClick={async () => {
-                            await markRead(item.id)
-                            setNotifOpen(false)
-                            const href = entityHref(item.entity_type, item.entity_id)
-                            if (href) navigate(href)
-                          }}
-                        >
-                          <span className={cx('mt-1 size-1.5 shrink-0 rounded-full', item.read_at ? 'bg-transparent' : 'bg-[#ff7417]')} />
-                          <span className="min-w-0">
-                            <span className="block truncate text-[12.5px] font-medium text-ink">{item.title}</span>
-                            <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">{item.body}</span>
-                            <span className="mt-0.5 block text-[10.5px] text-faint">{timeAgo(item.created_at)}</span>
-                          </span>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                  <div className="border-t border-line p-2 bg-surface">
-                    <button
-                      className="w-full rounded-lg bg-[#ff7417] py-2 text-center text-[12px] font-medium text-white hover:bg-[#e7680c] transition-colors"
-                      onClick={() => {
-                        setNotifOpen(false)
-                        navigate('/marketing/activities')
-                      }}
-                    >
-                      View All Notifications
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          {/* User Profile Avatar Popover matching Page 6 top */}
+          {/* Round Accent Quick Create Button */}
           <Dropdown
             align="right"
             trigger={({ toggle }) => (
               <button
-                className="ml-1 flex size-8 items-center justify-center rounded-full bg-[#ff7417] text-white font-semibold text-[13px] shadow-sm hover:opacity-90 transition-opacity overflow-hidden"
                 onClick={toggle}
-                aria-label="Profile menu"
+                className="flex size-8.5 items-center justify-center rounded-lg bg-accent text-white transition-all hover:bg-[var(--color-accent-hover)] active:scale-95 cursor-pointer"
+                title="Quick Create"
+                aria-label="Quick Create"
               >
-                {me?.avatar_url || me?.photo_url ? (
-                  <img src={me.avatar_url || me.photo_url || ''} alt="" className="size-full object-cover" />
-                ) : (
-                  (me?.name ?? 'V').charAt(0).toUpperCase()
-                )}
+                <Plus size={16} strokeWidth={2.5} />
               </button>
             )}
           >
             {(close) => (
-              <div className="w-56 py-1">
-                <div className="border-b border-line px-3 py-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex size-9 items-center justify-center rounded-full bg-[#ff7417] text-white font-bold text-[14px] overflow-hidden shrink-0">
-                      {me?.avatar_url || me?.photo_url ? (
-                        <img src={me.avatar_url || me.photo_url || ''} alt="" className="size-full object-cover" />
-                      ) : (
-                        (me?.name ?? 'V').charAt(0).toUpperCase()
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-semibold text-ink">{me?.name}</div>
-                      <div className="truncate text-[11px] text-muted">{me?.email}</div>
-                      <div className="mt-1">
-                        <span className="inline-block rounded bg-[#e0f2fe] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#0369a1]">
-                          {me?.role ?? 'Admin'}
-                        </span>
-                      </div>
-                    </div>
+              <div className="w-[210px] py-1">
+                <div className="px-3 py-1.5 text-[10.5px] font-bold text-faint uppercase tracking-wider">Quick Create</div>
+                <MenuItem
+                  onClick={() => {
+                    close()
+                    setQuickEntity('contacts')
+                  }}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span>New Contact</span>
+                    <Plus size={13} className="text-accent" />
+                  </div>
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    close()
+                    setQuickEntity('deals')
+                  }}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span>New Deal</span>
+                    <Plus size={13} className="text-accent" />
+                  </div>
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    close()
+                    setQuickEntity('tasks')
+                  }}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span>New Task</span>
+                    <Plus size={13} className="text-accent" />
+                  </div>
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    close()
+                    navigate('/reports')
+                  }}
+                >
+                  <div className="flex items-center justify-between w-full">
+                    <span>View Reports</span>
+                    <ChevronRight size={13} className="text-muted" />
+                  </div>
+                </MenuItem>
+              </div>
+            )}
+          </Dropdown>
+
+          {/* User Profile Menu */}
+          <Dropdown
+            align="right"
+            trigger={({ toggle }) => (
+              <button
+                onClick={toggle}
+                className="flex items-center gap-1.5 rounded-full p-0.5 hover:ring-2 hover:ring-accent/40 transition"
+                aria-label="User menu"
+              >
+                <Avatar name={me?.name} hue={me?.avatar_hue} size={32} src={me?.avatar_url || me?.photo_url} />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="w-60 py-1">
+                <div className="border-b border-line px-3.5 py-2.5 bg-surface-2/40">
+                  <div className="font-bold text-[13px] text-ink">{me?.name}</div>
+                  <div className="text-[11px] text-muted truncate">{me?.email}</div>
+                  <div className="mt-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent capitalize">
+                    {me?.role}
                   </div>
                 </div>
-                <div className="pt-1">
+                <div className="py-1 border-b border-line/60">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted px-3 py-1">Workspaces & Portals</div>
+                  {(me?.role === 'owner' || me?.role === 'platform_admin') && (
+                    <MenuItem
+                      onClick={() => {
+                        close()
+                        navigate('/platform')
+                      }}
+                    >
+                      <ShieldCheck size={14} className="text-purple-600" /> Super Admin Platform
+                    </MenuItem>
+                  )}
+                  <MenuItem
+                    onClick={() => {
+                      close()
+                      navigate('/membership-plans')
+                    }}
+                  >
+                    <CreditCard size={14} className="text-emerald-600" /> Membership & Plans
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      close()
+                      window.open('/welcome', '_blank')
+                    }}
+                  >
+                    <Globe size={14} className="text-orange-500" /> Public Website ↗
+                  </MenuItem>
+                </div>
+                <div className="py-1 border-b border-line/60">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted px-3 py-1">Preferences & Tools</div>
+                  <MenuItem
+                    onClick={() => {
+                      void toggleTheme()
+                    }}
+                  >
+                    {dark ? <Sun size={14} className="text-amber-500" /> : <Moon size={14} className="text-indigo-500" />}
+                    <span>{dark ? 'Light Mode' : 'Dark Mode'}</span>
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      setDialOpen(true)
+                      close()
+                    }}
+                  >
+                    <Phone size={14} className="text-emerald-500" /> Dial Pad
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      if (document.fullscreenElement) void document.exitFullscreen()
+                      else void document.documentElement.requestFullscreen?.()
+                      close()
+                    }}
+                  >
+                    <Maximize2 size={14} className="text-blue-500" /> Fullscreen
+                  </MenuItem>
+                </div>
+                <div className="py-1 border-b border-line/60">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted px-3 py-1">Settings</div>
+                  <MenuItem
+                    onClick={() => {
+                      close()
+                      navigate('/settings/profile')
+                    }}
+                  >
+                    <CircleUser size={14} /> Profile Settings
+                  </MenuItem>
                   <MenuItem
                     onClick={() => {
                       close()
                       navigate('/settings/account')
                     }}
                   >
-                    <Settings size={14} className="text-[#667085]" /> Settings
+                    <UserCog size={14} /> Account & Team
                   </MenuItem>
                   <MenuItem
                     onClick={() => {
                       close()
-                      setReferOpen(true)
+                      navigate('/settings/themes')
                     }}
                   >
-                    <Star size={14} className="text-[#667085]" /> Refer & Earn
+                    <Sparkles size={14} /> Theme Gallery
                   </MenuItem>
+                </div>
+                <div className="py-1">
                   <MenuItem
-                    onClick={() => {
+                    onClick={async () => {
                       close()
-                      navigate('/')
+                      await logout()
+                      navigate('/login', { replace: true })
                     }}
-                  >
-                    <Target size={14} className="text-[#667085]" /> Get Started
-                  </MenuItem>
-                  <MenuItem
-                    onClick={() => {
-                      close()
-                      navigate('/support/kb')
-                    }}
-                  >
-                    <BookOpen size={14} className="text-[#667085]" /> Knowledge Base
-                  </MenuItem>
-                  <div className="my-1 border-t border-line" />
-                  <MenuItem
                     tone="danger"
-                    onClick={() => {
-                      close()
-                      void logout()
-                    }}
                   >
-                    <LogOut size={14} /> Sign Out
+                    <LogOut size={14} /> Sign out
                   </MenuItem>
                 </div>
               </div>
@@ -792,7 +936,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
             <div className="flex items-center justify-between gap-2 bg-surface p-2 rounded border border-line text-[12px] font-mono select-all">
               <span>https://gofox.io/ref/{me?.id ?? 'partner'}</span>
               <button
-                className="text-[#ff7417] text-[11px] font-medium hover:underline shrink-0"
+                className="text-accent text-[11px] font-medium hover:underline shrink-0"
                 onClick={() => {
                   navigator.clipboard?.writeText(`https://gofox.io/ref/${me?.id ?? 'partner'}`)
                   toast('Referral link copied to clipboard.', 'good')
@@ -923,6 +1067,7 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
     { label: 'Create Visual Workflow', path: '/marketing/workflows', icon: Workflow, category: 'Automations' },
     { label: 'Theme Gallery & Appearance', path: '/settings/themes', icon: Sparkles, category: 'Personalization' },
     { label: 'Language & Regional Settings', path: '/settings/language', icon: Globe, category: 'Personalization' },
+    { label: 'Compliance & Enterprise GRC (SOC 2, GDPR, CCPA)', path: '/settings/compliance', icon: ShieldAlert, category: 'Administration' },
   ]
 
   if (!open) return null
@@ -1110,33 +1255,166 @@ function AIPanel({ open, onClose, onQuickDeal }: { open: boolean; onClose: () =>
   const { toast } = useApp()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [messages, setMessages] = useState<{ role: string; body: string; sources?: { label: string; href: string }[] }[]>([])
+  const [messages, setMessages] = useState<{ role: string; body: string; sources?: { label: string; href: string }[]; action?: any }[]>([])
+  const [panelWidth, setPanelWidth] = useState<number>(560)
+  const [isListening, setIsListening] = useState(false)
+  const isDraggingRef = useRef(false)
+  const startXRef = useRef(0)
+  const startWidthRef = useRef(560)
+  const recognitionRef = useRef<any>(null)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!open) return
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [open, onClose])
 
   useEffect(() => {
     if (!open) return
     get<{ messages: Row[] }>('/api/ai/messages')
       .then((data) =>
         setMessages(
-          data.messages.map((row) => ({
-            role: String(row.role),
-            body: String(row.body),
-            sources: row.sources ? JSON.parse(String(row.sources)) : [],
-          })),
+          (data.messages || []).map((row) => {
+            let sources: { label: string; href: string }[] = []
+            let action: any = null
+            try {
+              if (row.sources) {
+                const parsed = typeof row.sources === 'string' ? JSON.parse(row.sources) : row.sources
+                if (Array.isArray(parsed)) {
+                  sources = parsed
+                } else if (parsed && typeof parsed === 'object') {
+                  sources = parsed.sources || []
+                  action = parsed.action || null
+                }
+              }
+            } catch {
+              // ignore parse errors
+            }
+            return {
+              role: String(row.role),
+              body: String(row.body),
+              sources,
+              action,
+            }
+          }),
         ),
       )
       .catch(() => setMessages([]))
   }, [open])
 
+  // Drag to resize left handle
+  const handleResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault()
+    isDraggingRef.current = true
+    startXRef.current = e.clientX
+    startWidthRef.current = panelWidth
+
+    const onMouseMove = (ev: MouseEvent) => {
+      if (!isDraggingRef.current) return
+      const delta = startXRef.current - ev.clientX
+      const next = Math.max(380, Math.min(940, startWidthRef.current + delta))
+      setPanelWidth(next)
+    }
+
+    const onMouseUp = () => {
+      isDraggingRef.current = false
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
+  }
+
+  // Audio Transcript (Web Speech API)
+  const toggleSpeechRecognition = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      toast('Speech Recognition is not natively supported in this browser. You can type commands directly.', 'bad')
+      return
+    }
+
+    if (isListening) {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop()
+      }
+      setIsListening(false)
+      return
+    }
+
+    try {
+      const recognition = new SpeechRecognition()
+      recognition.continuous = true
+      recognition.interimResults = true
+      recognition.lang = 'en-US'
+
+      recognition.onstart = () => {
+        setIsListening(true)
+        toast('🎙️ Listening... Speak your request to GoFox AI', 'good')
+      }
+
+      recognition.onresult = (event: any) => {
+        let transcript = ''
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript
+        }
+        if (transcript) {
+          setMessage(transcript)
+        }
+      }
+
+      recognition.onerror = (e: any) => {
+        setIsListening(false)
+        if (e.error !== 'no-speech') {
+          toast(`Voice input error: ${e.error || 'Check microphone permission'}`, 'bad')
+        }
+      }
+
+      recognition.onend = () => {
+        setIsListening(false)
+      }
+
+      recognitionRef.current = recognition
+      recognition.start()
+    } catch (err: any) {
+      setIsListening(false)
+      toast('Microphone access denied or unavailable.', 'bad')
+    }
+  }
+
   const send = async (text?: string) => {
     const content = (text ?? message).trim()
     if (!content || busy) return
+
+    // Stop audio transcription if active
+    if (isListening && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop()
+      } catch {}
+      setIsListening(false)
+    }
+
     setMessages((current) => [...current, { role: 'user', body: content }])
     setMessage('')
     setBusy(true)
+
     try {
-      const reply = await post<{ reply: string; sources: { label: string; href: string }[] }>('/api/ai/chat', { message: content })
-      setMessages((current) => [...current, { role: 'assistant', body: reply.reply, sources: reply.sources }])
+      const reply = await post<{ reply: string; sources: { label: string; href: string }[]; action?: any }>('/api/ai/chat', { message: content })
+      
+      // If mutation action occurred, broadcast live event
+      if (reply.action) {
+        window.dispatchEvent(new CustomEvent('gofox:copilot-mutation', { detail: reply.action }))
+        toast(`✨ ${reply.action.entity?.toUpperCase() || 'CRM'} ${reply.action.type?.toUpperCase() || 'UPDATED'}`, 'good')
+      }
+
+      setMessages((current) => [
+        ...current,
+        { role: 'assistant', body: reply.reply, sources: reply.sources, action: reply.action },
+      ])
     } catch (error: any) {
       toast(error?.message ?? 'The assistant could not answer.', 'bad')
     } finally {
@@ -1148,141 +1426,234 @@ function AIPanel({ open, onClose, onQuickDeal }: { open: boolean; onClose: () =>
 
   return (
     <>
-      <div className="gx-scrim" onClick={onClose} />
-      <div className="fixed inset-y-0 right-0 z-[61] flex w-[min(460px,100vw)] flex-col bg-surface shadow-[var(--shadow-pop)] border-l border-line animate-in slide-in-from-right duration-200">
+      <div className="gx-scrim transition-opacity duration-300 backdrop-blur-xs" onClick={onClose} style={{ zIndex: 88 }} />
+      <div
+        className="fixed inset-y-0 right-0 z-[89] flex flex-col bg-surface shadow-[var(--shadow-pop)] border-l border-line transition-[width] duration-200 ease-out"
+        style={{ width: `min(${panelWidth}px, 100vw)` }}
+      >
+        {/* Left Drag Resize Handle */}
+        <div
+          onMouseDown={handleResizeStart}
+          className="absolute inset-y-0 -left-2.5 w-5 cursor-col-resize z-50 flex items-center justify-center group"
+          title="Drag left/right to resize Copilot drawer"
+        >
+          <div className="h-10 w-1.5 rounded-full bg-line-strong group-hover:bg-indigo-600 group-hover:scale-y-125 transition-all shadow-xs" />
+        </div>
+
         {/* Header */}
-        <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-line px-4 bg-surface">
+        <div className="flex h-[60px] shrink-0 items-center justify-between border-b border-line px-4 bg-surface">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#ff7417] text-white">
-              <Sparkles size={15} />
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white shadow-xs">
+              <Sparkles size={16} className="animate-spin-slow" />
             </span>
             <div className="min-w-0">
-              <div className="text-[13.5px] font-semibold text-ink leading-tight">GoFox Assistant</div>
-              <div className="truncate text-[11px] text-[#667085]">Ready to help with CRM data, how-tos, and tickets</div>
+              <div className="flex items-center gap-2">
+                <span className="text-[13.5px] font-bold text-ink leading-tight">GoFox AI Copilot</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.2 text-[9.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="size-1 rounded-full bg-emerald-500 animate-pulse" />
+                  Live Sync
+                </span>
+              </div>
+              <div className="truncate text-[11px] text-muted">Direct CRUD Actions, Telemetry & Voice</div>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="flex size-7 items-center justify-center rounded-md text-[#667085] hover:bg-surface-2 hover:text-ink"
-            aria-label="Close assistant"
-          >
-            <X size={16} />
-          </button>
+
+          <div className="flex items-center gap-1.5">
+            {/* Slider Width Presets */}
+            <div className="hidden sm:flex items-center rounded-xl border border-line bg-surface-2/60 p-0.5 text-[10px] font-semibold text-muted">
+              <button
+                type="button"
+                onClick={() => setPanelWidth(440)}
+                className={cx('px-2 py-0.5 rounded-lg transition', panelWidth <= 460 ? 'bg-surface text-ink shadow-2xs font-bold' : 'hover:text-ink')}
+                title="Compact view (440px)"
+              >
+                Compact
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanelWidth(580)}
+                className={cx('px-2 py-0.5 rounded-lg transition', panelWidth > 460 && panelWidth <= 650 ? 'bg-surface text-ink shadow-2xs font-bold' : 'hover:text-ink')}
+                title="Standard view (580px)"
+              >
+                Standard
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanelWidth(780)}
+                className={cx('px-2 py-0.5 rounded-lg transition', panelWidth > 650 ? 'bg-surface text-ink shadow-2xs font-bold' : 'hover:text-ink')}
+                title="Wide Canvas view (780px)"
+              >
+                Wide
+              </button>
+            </div>
+
+            {messages.length > 0 && (
+              <button
+                onClick={() => setMessages([])}
+                className="text-[11px] font-semibold text-muted hover:text-ink px-2 py-1 rounded-lg hover:bg-surface-2 transition cursor-pointer"
+                title="Reset conversation"
+              >
+                Clear
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="flex size-7 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink transition cursor-pointer"
+              aria-label="Close assistant"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto gx-scroll p-4 space-y-4">
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-8 text-center">
-              <div className="flex size-14 items-center justify-center rounded-full bg-[#fff4eb] text-[#ff7417] mb-3 shadow-sm">
-                <Sparkles size={26} />
+            <div className="flex flex-col items-center justify-center py-6 text-center animate-in fade-in-50 duration-300">
+              <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-500/20 via-purple-500/20 to-pink-500/20 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 shadow-sm">
+                <Sparkles size={28} />
               </div>
-              <h3 className="text-[16px] font-semibold text-ink mb-1">How can I help you today?</h3>
-              <p className="max-w-xs text-[12px] text-[#667085] leading-relaxed mb-6">
-                Ask how-tos with in-app steps, or look up live CRM and marketing data — deals, contacts, tickets, lists, landing pages, and more.
+              <h3 className="text-[17px] font-bold text-ink mb-1">GoFox Executive AI Copilot</h3>
+              <p className="max-w-xs text-[12px] text-muted leading-relaxed mb-5">
+                Execute actions directly, query live pipeline metrics, draft executive client emails, or speak with voice transcript.
               </p>
 
-              {/* Competitor Chips */}
-              <div className="flex flex-wrap justify-center gap-2 max-w-sm">
+              {/* Quick Prompt Cards */}
+              <div className="grid grid-cols-2 gap-2 w-full max-w-md">
                 <button
                   type="button"
-                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-[#344054] hover:border-[#ff7417] hover:text-[#ff7417] transition-colors shadow-sm"
-                  onClick={() => {
-                    onClose()
-                    navigate('/marketing/social')
-                  }}
+                  className="flex flex-col text-left p-3 rounded-xl border border-line bg-surface hover:border-indigo-500/50 hover:bg-surface-2 transition shadow-2xs group cursor-pointer"
+                  onClick={() => send('Create task Follow up with Acme tomorrow priority urgent')}
                 >
-                  Social posting
+                  <span className="text-[12px] font-bold text-ink group-hover:text-indigo-600 flex items-center gap-1.5">
+                    ⚡ Create Priority Task
+                  </span>
+                  <span className="text-[10.5px] text-muted mt-0.5">Direct workspace mutation</span>
                 </button>
                 <button
                   type="button"
-                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-[#344054] hover:border-[#ff7417] hover:text-[#ff7417] transition-colors shadow-sm"
-                  onClick={() => {
-                    onClose()
-                    navigate('/lists')
-                  }}
+                  className="flex flex-col text-left p-3 rounded-xl border border-line bg-surface hover:border-indigo-500/50 hover:bg-surface-2 transition shadow-2xs group cursor-pointer"
+                  onClick={() => send('Create contact Sarah Vance sarah@vance.io VP Sales')}
                 >
-                  Show lists
+                  <span className="text-[12px] font-bold text-ink group-hover:text-indigo-600 flex items-center gap-1.5">
+                    👤 Add New Contact
+                  </span>
+                  <span className="text-[10.5px] text-muted mt-0.5">Directory ingestion & sync</span>
                 </button>
                 <button
                   type="button"
-                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-[#ff7417] border-[#ff7417]/40 bg-[#fff4eb]/50 hover:bg-[#fff4eb] transition-colors shadow-sm"
-                  onClick={() => {
-                    onClose()
-                    onQuickDeal?.()
-                  }}
+                  className="flex flex-col text-left p-3 rounded-xl border border-line bg-surface hover:border-indigo-500/50 hover:bg-surface-2 transition shadow-2xs group cursor-pointer"
+                  onClick={() => send('How is our sales pipeline and revenue looking?')}
                 >
-                  + Create a deal
+                  <span className="text-[12px] font-bold text-ink group-hover:text-indigo-600 flex items-center gap-1.5">
+                    📊 Pipeline & Revenue
+                  </span>
+                  <span className="text-[10.5px] text-muted mt-0.5">Stages, volume & forecast</span>
                 </button>
                 <button
                   type="button"
-                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-[#344054] hover:border-[#ff7417] hover:text-[#ff7417] transition-colors shadow-sm"
-                  onClick={() => {
-                    onClose()
-                    navigate('/marketing/landing-pages')
-                  }}
+                  className="flex flex-col text-left p-3 rounded-xl border border-line bg-surface hover:border-indigo-500/50 hover:bg-surface-2 transition shadow-2xs group cursor-pointer"
+                  onClick={() => send('Draft an executive follow-up email')}
                 >
-                  Landing pages
-                </button>
-                <button
-                  type="button"
-                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-[#344054] hover:border-[#ff7417] hover:text-[#ff7417] transition-colors shadow-sm"
-                  onClick={() => {
-                    onClose()
-                    navigate('/support/tickets')
-                  }}
-                >
-                  Open tickets
+                  <span className="text-[12px] font-bold text-ink group-hover:text-indigo-600 flex items-center gap-1.5">
+                    ✉️ Follow-Up Draft
+                  </span>
+                  <span className="text-[10.5px] text-muted mt-0.5">High-converting outreach</span>
                 </button>
               </div>
             </div>
           ) : null}
 
           {messages.map((item, index) => (
-            <div key={index} className={cx('flex', item.role === 'user' ? 'justify-end' : 'justify-start')}>
-              <div
-                className={cx(
-                  'max-w-[88%] whitespace-pre-wrap rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-sm',
-                  item.role === 'user' ? 'bg-[#ff7417] text-white' : 'border border-line bg-surface-2 text-ink',
-                )}
-              >
-                {item.body}
-                {item.sources?.length ? (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-line/60 pt-2">
-                    {item.sources.map((source) => (
-                      <button
-                        key={source.href}
-                        className="rounded-md border border-line bg-surface px-2 py-0.5 text-[11px] font-medium text-[#ff7417] hover:border-[#ff7417]"
-                        onClick={() => {
-                          onClose()
-                          navigate(source.href)
-                        }}
-                      >
-                        {source.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            </div>
+            <CopilotMessageView
+              key={index}
+              message={item}
+              onNavigate={(href) => {
+                onClose()
+                navigate(href)
+              }}
+              onFollowUp={(prompt) => void send(prompt)}
+            />
           ))}
           {busy ? (
-            <div className="flex items-center gap-2 text-[12px] text-muted">
-              <span className="size-2 rounded-full bg-[#ff7417] animate-ping" />
-              <span>Analyzing CRM records…</span>
+            <div className="flex items-center gap-2 text-[12px] text-muted pl-2 animate-pulse">
+              <span className="size-2 rounded-full bg-indigo-600 animate-ping" />
+              <span>Executing intelligence & live CRM operations…</span>
             </div>
           ) : null}
         </div>
 
+        {/* Quick Suggestions Bar */}
+        <div className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar border-t border-line bg-surface-2/40 text-[11px]">
+          <button
+            type="button"
+            onClick={() => send('Create task Call priority client tomorrow')}
+            className="shrink-0 px-2.5 py-1 rounded-full border border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-100 transition shadow-2xs cursor-pointer"
+          >
+            ⚡ Create Task
+          </button>
+          <button
+            type="button"
+            onClick={() => send('Executive briefing')}
+            className="shrink-0 px-2.5 py-1 rounded-full border border-line bg-surface hover:border-indigo-500 text-ink font-semibold transition shadow-2xs cursor-pointer"
+          >
+            📈 Briefing
+          </button>
+          <button
+            type="button"
+            onClick={() => send('How is our pipeline looking?')}
+            className="shrink-0 px-2.5 py-1 rounded-full border border-line bg-surface hover:border-indigo-500 text-ink font-semibold transition shadow-2xs cursor-pointer"
+          >
+            📊 Pipeline
+          </button>
+          <button
+            type="button"
+            onClick={() => send('Who is our top seller?')}
+            className="shrink-0 px-2.5 py-1 rounded-full border border-line bg-surface hover:border-indigo-500 text-ink font-semibold transition shadow-2xs cursor-pointer"
+          >
+            🏆 Top Rep
+          </button>
+          <button
+            type="button"
+            onClick={() => send('What are my tasks?')}
+            className="shrink-0 px-2.5 py-1 rounded-full border border-line bg-surface hover:border-indigo-500 text-ink font-semibold transition shadow-2xs cursor-pointer"
+          >
+            ⚡ Tasks
+          </button>
+          <button
+            type="button"
+            onClick={() => send('Draft a follow up email')}
+            className="shrink-0 px-2.5 py-1 rounded-full border border-line bg-surface hover:border-indigo-500 text-ink font-semibold transition shadow-2xs cursor-pointer"
+          >
+            ✉️ Draft Email
+          </button>
+        </div>
+
         {/* Input Bar */}
         <div className="border-t border-line p-3 bg-surface">
-          <div className="relative rounded-xl border border-line bg-surface-2 p-1.5 focus-within:border-[#ff7417] focus-within:ring-2 focus-within:ring-[#ff7417]/10 transition-all">
+          {/* Audio Transcript Active Banner */}
+          {isListening && (
+            <div className="mb-2 flex items-center justify-between rounded-xl border border-rose-500/30 bg-rose-50/60 dark:bg-rose-950/40 px-3 py-1.5 text-[11.5px] font-semibold text-rose-700 dark:text-rose-300 animate-pulse">
+              <div className="flex items-center gap-2">
+                <span className="size-2 rounded-full bg-rose-600 animate-ping" />
+                <span>Audio Transcript Active · Listening to your voice…</span>
+              </div>
+              <div className="flex items-end gap-0.5 h-3">
+                <span className="w-1 bg-rose-600 rounded-full h-full animate-[bounce_0.6s_infinite_100ms]" />
+                <span className="w-1 bg-rose-600 rounded-full h-2/3 animate-[bounce_0.6s_infinite_200ms]" />
+                <span className="w-1 bg-rose-600 rounded-full h-full animate-[bounce_0.6s_infinite_300ms]" />
+                <span className="w-1 bg-rose-600 rounded-full h-1/2 animate-[bounce_0.6s_infinite_150ms]" />
+              </div>
+            </div>
+          )}
+
+          <div className="relative rounded-2xl border border-line bg-surface-2 p-1.5 transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/10">
             <textarea
-              className="w-full bg-transparent px-2.5 py-1.5 text-[13px] text-ink outline-none resize-none placeholder:text-[#98a2b3]"
+              className="w-full bg-transparent px-3 py-1.5 text-[13px] text-ink outline-none resize-none placeholder:text-muted"
               rows={2}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
-              placeholder="Ask about deals, tickets, contacts, or how-tos…"
+              placeholder="Ask anything or command: 'Create task Call Acme tomorrow', 'Mark task Acme as completed'…"
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey) {
                   event.preventDefault()
@@ -1290,16 +1661,33 @@ function AIPanel({ open, onClose, onQuickDeal }: { open: boolean; onClose: () =>
                 }
               }}
             />
-            <div className="flex items-center justify-between px-2 pt-1 border-t border-line/40 text-[11px] text-[#98a2b3]">
-              <span>Enter to send · Shift+Enter for a new line</span>
+            <div className="flex items-center justify-between px-2 pt-1 border-t border-line/40 text-[11px] text-muted">
+              <div className="flex items-center gap-1.5">
+                {/* Voice Transcript Toggle Button */}
+                <button
+                  type="button"
+                  onClick={toggleSpeechRecognition}
+                  className={cx(
+                    'flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition cursor-pointer',
+                    isListening
+                      ? 'bg-rose-600 text-white animate-pulse shadow-2xs'
+                      : 'border border-line bg-surface text-ink hover:border-indigo-500 hover:text-indigo-600',
+                  )}
+                  title={isListening ? 'Stop voice recording' : 'Speak via Audio Transcript (Speech-to-Text)'}
+                >
+                  {isListening ? <MicOff size={12} /> : <Mic size={12} />}
+                  <span>{isListening ? 'Listening…' : 'Voice'}</span>
+                </button>
+                <span>Enter to send · Shift+Enter for new line</span>
+              </div>
+
               <button
                 type="button"
-                onClick={() => void send()}
+                onClick={() => send()}
                 disabled={!message.trim() || busy}
-                className="flex size-7 items-center justify-center rounded-full bg-[#ff7417] text-white hover:bg-[#e7680c] disabled:opacity-40 transition-colors"
-                aria-label="Send message"
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1 text-[11.5px] font-bold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-40 transition cursor-pointer"
               >
-                <Send size={13} />
+                <Sparkles size={12} /> Send
               </button>
             </div>
           </div>

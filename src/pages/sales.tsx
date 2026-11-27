@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowLeft,
   Building2,
   Calendar as CalendarIcon,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -20,12 +21,19 @@ import {
   Receipt,
   Target,
   TrendingUp,
+  GripVertical,
+  Kanban,
+  List,
+  Table,
 } from 'lucide-react'
 import { patch, post, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { Link, useNavigate } from '../lib/router'
 import { formatDate, formatDateTime, money, number, titleCase } from '../lib/format'
+import { DragDropProvider, DragOverlay, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/react'
 import {
+  AnimatedCheckbox,
+  Avatar,
   Badge,
   Button,
   Card,
@@ -41,7 +49,7 @@ import {
   MenuItem,
   Modal,
   PageHeader,
-  Skeleton,
+  SearchableSelect,
   Spinner,
   StatusBadge,
   TableSkeleton,
@@ -49,259 +57,522 @@ import {
 } from '../components/ui'
 import { BarChart, Funnel, LineChart } from '../components/charts'
 import { RecordDetailPage, RecordFormDrawer, ResourcePage } from '../components/resource'
+import {
+  DashboardHeader,
+  DashboardShell,
+  EnterpriseKpiCard,
+  KpiGrid,
+  PeriodPills,
+} from '../components/dashboard-ui'
+import {
+  DashboardCard,
+  DashboardGrid,
+  exportCardToCsv,
+  exportCardToJson,
+  type DashboardCardConfig,
+} from '../components/dashboard-grid'
 
 /* --------------------------------------------------------------- dashboard */
-export function SalesDashboardPage() {
-  const { me } = useApp()
-  const [range, setRange] = useState<'30' | '90' | 'quarter' | 'all'>('30')
-  const { data, loading, error, reload } = useFetch<any>('/api/dashboards/sales')
-  const currency = me?.currency ?? 'USD'
 
-  if (loading) return <div className="space-y-4 p-5">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>
-  if (error || !data) return <ErrorState message={error?.message ?? 'Sales dashboard unavailable'} onRetry={reload} />
+export function SalesDashboardPage() {
+  const { me, meta } = useApp()
+  const navigate = useNavigate()
+  const [range, setRange] = useState<'30' | '90' | 'quarter' | 'all'>('30')
+  const { data, loading, error, reload } = useFetch<any>(`/api/dashboards/sales?range=${range}`)
+  const currency = me?.currency ?? meta?.currentUser.currency ?? 'USD'
+
+  if (loading && !data) {
+    return (
+      <DashboardShell>
+        <div className="h-16 animate-pulse rounded-xl bg-surface-2" />
+        <KpiGrid>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-28 animate-pulse rounded-xl bg-surface-2" />
+          ))}
+        </KpiGrid>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="h-64 animate-pulse rounded-xl bg-surface-2" />
+          <div className="h-64 animate-pulse rounded-xl bg-surface-2" />
+        </div>
+      </DashboardShell>
+    )
+  }
+
+  if (error || !data) {
+    return <ErrorState message={error?.message ?? 'Sales dashboard unavailable'} onRetry={reload} />
+  }
 
   const totals = data.totals ?? {}
   const wonCount = Number(totals.won_count || 0)
   const lostCount = Number(totals.lost_count || 0)
+  const openDeals = Number(totals.open_deals || 0)
   const totalDecided = wonCount + lostCount
-  const winRate = totalDecided > 0 ? (wonCount / totalDecided) * 100 : 68.5
+  const winRate = totalDecided > 0 ? Math.round((wonCount / totalDecided) * 1000) / 10 : 0
   const wonVal = Number(totals.won_value || 0)
-  const avgDealSize = wonCount > 0 ? wonVal / wonCount : 24500
+  const openVal = Number(totals.open_value || 0)
+  const weightedVal = Number(totals.weighted_value || 0)
+
+  const stages: Row[] = data.byStage ?? []
+  const maxStageVal = Math.max(1, ...stages.map((s) => Number(s.value || 0)))
+  const leaders: Row[] = (data.byOwner ?? []).slice().sort((a: Row, b: Row) => Number(b.won_value || b.value || 0) - Number(a.won_value || a.value || 0))
+  const trend: Row[] = data.trend ?? []
+  const closingSoon: Row[] = data.closesSoon ?? []
+  const docs: Row[] = data.docs ?? []
+
+  const salesCards: DashboardCardConfig[] = [
+    {
+      id: 'revenue_velocity',
+      title: 'Revenue & Deal Velocity',
+      subtitle: 'Monthly opportunity creation pace',
+      defaultSpan: 2,
+      defaultHeight: 'normal',
+      category: 'sales',
+      exportData: () => trend,
+    },
+    {
+      id: 'sales_funnel',
+      title: 'Sales Pipeline Funnel',
+      subtitle: 'Active deal value across pipeline stages',
+      defaultSpan: 2,
+      defaultHeight: 'normal',
+      category: 'sales',
+      exportData: () => stages,
+    },
+    {
+      id: 'sales_performance',
+      title: 'Sales Representative Performance',
+      subtitle: 'Closed-won revenue and open pipeline by owner',
+      defaultSpan: 2,
+      defaultHeight: 'normal',
+      category: 'team',
+      exportData: () => leaders,
+    },
+    {
+      id: 'upcoming_closures',
+      title: 'Upcoming Deal Closures',
+      subtitle: 'Opportunities scheduled to close soon',
+      defaultSpan: 2,
+      defaultHeight: 'normal',
+      category: 'sales',
+      exportData: () => closingSoon,
+    },
+    {
+      id: 'commercial_docs',
+      title: 'Commercial Documents & Telephony',
+      subtitle: 'Quotes issued, paid invoices, and logged calls',
+      defaultSpan: 4,
+      defaultHeight: 'compact',
+      category: 'operations',
+      exportData: () => docs,
+    },
+  ]
 
   return (
-    <div className="space-y-5 p-5">
-      <PageHeader title="Sales Dashboard" subtitle="Pipeline progression, quotas, revenue forecast and sales team leaderboard">
-        <div className="flex items-center gap-1 rounded-lg border border-line bg-surface p-0.5 text-[11.5px]">
-          {(['30', '90', 'quarter', 'all'] as const).map((r) => (
-            <button
-              key={r}
-              className={cx('rounded-md px-2.5 py-1 font-medium capitalize transition-colors', range === r ? 'bg-accent-soft text-accent font-semibold' : 'text-muted hover:text-ink')}
-              onClick={() => setRange(r)}
-            >
-              {r === 'quarter' ? 'This Quarter' : r === 'all' ? 'All Time' : `${r} Days`}
+    <DashboardShell>
+      <DashboardHeader
+        meta={<span>Revenue Operations</span>}
+        title="Sales Dashboard"
+        subtitle="Pipeline velocity, closed-won revenue, and rep performance."
+        onRefresh={reload}
+        refreshing={loading}
+        actions={
+          <>
+            <PeriodPills
+              options={[
+                { id: '30', label: '30D' },
+                { id: '90', label: '90D' },
+                { id: 'quarter', label: 'Quarter' },
+                { id: 'all', label: 'All' },
+              ]}
+              value={range}
+              onChange={setRange}
+            />
+            <button type="button" onClick={() => navigate('/sales/deals')} className="gx-btn gx-btn-primary gx-btn-sm">
+              <Plus size={14} /> Open Pipeline
             </button>
-          ))}
-        </div>
-        <Link to="/sales/deals" className="gx-btn gx-btn-primary gx-btn-sm">
-          <Plus size={14} /> New Deal
-        </Link>
-      </PageHeader>
+          </>
+        }
+      />
 
-      {/* Competitor PDF Page 37 - 6-KPI Ribbon */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="Open Pipeline" value={money(totals.open_value, currency, true)} hint={`${totals.open_deals ?? 0} active deals`} icon={<Target size={15} />} />
-        <Kpi label="Weighted Forecast" value={money(totals.weighted_value, currency, true)} hint="Probability adjusted" icon={<TrendingUp size={15} />} tone="info" />
-        <Kpi label="Closed Won Revenue" value={money(totals.won_value, currency, true)} hint={`${wonCount} won contracts`} icon={<Handshake size={15} />} tone="good" />
-        <Kpi label="Win Rate" value={`${winRate.toFixed(1)}%`} hint={`${wonCount} won of ${totalDecided || wonCount} closed`} icon={<CheckCircle2 size={15} />} tone="good" />
-        <Kpi label="Avg Deal Size" value={money(avgDealSize, currency, true)} hint="Per closed contract" icon={<Package size={15} />} tone="accent" />
-        <Kpi label="Overdue Tasks" value={totals.overdue_tasks ?? 0} hint={`${totals.open_tasks ?? 0} open in workspace`} icon={<Clock size={15} />} tone={Number(totals.overdue_tasks) ? 'danger' : 'good'} />
-      </div>
+      <KpiGrid>
+        <EnterpriseKpiCard
+          label="Total Revenue"
+          value={money(wonVal, currency, true)}
+          hint={`${number(wonCount)} closed-won deals`}
+          trend={wonVal > 0 ? 'up' : 'neutral'}
+          icon={<TrendingUp size={15} />}
+          to="/sales/deals"
+        />
+        <EnterpriseKpiCard
+          label="Open Opportunities"
+          value={number(openDeals)}
+          hint={`${number(totals.total_deals ?? 0)} total deals`}
+          icon={<Handshake size={15} />}
+          to="/sales/deals"
+        />
+        <EnterpriseKpiCard
+          label="Pipeline Value"
+          value={money(openVal, currency, true)}
+          hint={`Weighted ${money(weightedVal, currency, true)}`}
+          icon={<Target size={15} />}
+          to="/sales/deals"
+        />
+        <EnterpriseKpiCard
+          label="Win Rate"
+          value={`${winRate}%`}
+          hint={`${wonCount} won · ${lostCount} lost`}
+          trend={winRate >= 25 ? 'up' : 'neutral'}
+          icon={<CheckCircle2 size={15} />}
+          to="/reports"
+        />
+      </KpiGrid>
 
-      {/* Competitor PDF Page 37 - Pipeline by Stage & Leaderboard */}
-      <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
-        <Card>
-          <CardHeader
-            title="Pipeline Funnel by Stage"
-            subtitle="Deal progression across active stages"
-            action={<Link to="/sales/deals" className="text-[12px] font-medium text-accent hover:underline">Open Kanban Board →</Link>}
-          />
-          <div className="space-y-3.5 p-4">
-            {data.byStage.map((stage: Row) => {
-              const maxVal = Math.max(1, Number(totals.open_value || 1))
-              const stageVal = Number(stage.value || 0)
-              const pct = Math.min(100, Math.max(3, (stageVal / maxVal) * 100))
-              return (
-                <div key={stage.id}>
-                  <div className="mb-1 flex items-center justify-between text-[12px]">
-                    <span className="font-semibold text-ink">{stage.name}</span>
-                    <span className="font-medium text-ink">
-                      {money(stage.value, currency, true)}{' '}
-                      <span className="text-[11px] text-muted">({stage.deal_count} deals · {stage.probability ?? 50}%)</span>
-                    </span>
+      <DashboardGrid
+        dashboardId="sales"
+        dashboardLabel="Sales"
+        cards={salesCards}
+        renderCard={(card, span, height, onSpanChange, onHeightChange, dragHandleProps) => {
+          const common = {
+            id: card.id,
+            title: card.title,
+            subtitle: card.subtitle,
+            span,
+            height,
+            onSpanChange,
+            onHeightChange,
+            dragHandleProps,
+            onExportCsv: () => exportCardToCsv(`GoFox_Sales_${card.id}`, card.exportData?.() || []),
+            onExportJson: () => exportCardToJson(`GoFox_Sales_${card.id}`, card.exportData?.() || []),
+          }
+
+          if (card.id === 'revenue_velocity') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                <LineChart
+                  data={trend.map((t) => ({ label: String(t.month ?? t.day ?? ''), value: Number(t.value ?? t.count ?? 0) }))}
+                  height={180}
+                  format={(v) => money(v, currency, true)}
+                />
+              </DashboardCard>
+            )
+          }
+
+          if (card.id === 'sales_funnel') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                {stages.length === 0 ? (
+                  <div className="py-10 text-center text-[12.5px] text-muted">No open pipeline stages.</div>
+                ) : (
+                  <div className="space-y-3">
+                    {stages.map((s) => {
+                      const pct = Math.max(4, Math.round((Number(s.value || 0) / maxStageVal) * 100))
+                      return (
+                        <div key={String(s.id)} className="space-y-1">
+                          <div className="flex items-center justify-between text-[12px]">
+                            <span className="font-medium text-ink">{String(s.name)}</span>
+                            <span className="tabular-nums text-muted">
+                              {money(Number(s.value || 0), currency, true)} · {number(s.deal_count ?? 0)} deals
+                            </span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                            <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${pct}%`,
-                        background: stage.name === 'Closed Won' ? 'var(--color-good)' : 'var(--color-accent)',
-                      }}
-                    />
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </Card>
+                )}
+              </DashboardCard>
+            )
+          }
 
-        {/* Competitor PDF Page 38 - Sales Rep Performance Leaderboard */}
-        <Card>
-          <CardHeader title="Sales Rep Leaderboard" subtitle="Attainment against target quota" />
-          <div className="space-y-3 p-4">
-            {data.byOwner.slice(0, 5).map((rep: Row, idx: number) => {
-              const target = 100000
-              const repWon = Number(rep.won_value || rep.value || 0)
-              const attainment = Math.min(125, Math.round((repWon / target) * 100))
-              return (
-                <div key={rep.id} className="rounded-lg border border-line bg-surface-2/40 p-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="flex size-6 items-center justify-center rounded-full bg-accent-soft font-bold text-[11px] text-accent">
-                        #{idx + 1}
-                      </span>
-                      <div>
-                        <div className="font-semibold text-[13px] text-ink">{rep.name}</div>
-                        <div className="text-[11px] text-muted">{rep.title ?? 'Account Executive'}</div>
+          if (card.id === 'sales_performance') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                {leaders.length === 0 ? (
+                  <div className="py-8 text-center text-[12.5px] text-muted">No sales rep records.</div>
+                ) : (
+                  <div className="divide-y divide-line">
+                    {leaders.slice(0, 6).map((rep) => (
+                      <div key={String(rep.id)} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Avatar name={rep.name} size={26} />
+                          <div className="min-w-0">
+                            <div className="truncate text-[13px] font-medium text-ink">{String(rep.name)}</div>
+                            <div className="text-[11px] text-faint">
+                              {number(rep.won ?? 0)} won · {number(rep.deals ?? 0)} open
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right tabular-nums text-[13px] font-semibold text-ink">
+                          {money(Number(rep.won_value ?? 0), currency, true)}
+                        </div>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-semibold text-[13px] text-ink">{money(repWon, currency, true)}</div>
-                      <div className="text-[10.5px] text-good font-semibold">{attainment}% quota</div>
+                    ))}
+                  </div>
+                )}
+              </DashboardCard>
+            )
+          }
+
+          if (card.id === 'upcoming_closures') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                {closingSoon.length === 0 ? (
+                  <div className="py-8 text-center text-[12.5px] text-muted">No deals closing in the next 21 days.</div>
+                ) : (
+                  <div className="divide-y divide-line">
+                    {closingSoon.slice(0, 5).map((d) => (
+                      <div
+                        key={String(d.id)}
+                        onClick={() => navigate(`/sales/deals/${d.id}`)}
+                        className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 cursor-pointer hover:opacity-85"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-medium text-ink">{String(d.name)}</div>
+                          <div className="text-[11px] text-faint">
+                            Close {d.expected_close ? formatDate(d.expected_close, 'day') : 'TBD'}
+                          </div>
+                        </div>
+                        <span className="tabular-nums text-[13px] font-semibold text-ink">
+                          {money(Number(d.value ?? 0), currency, true)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </DashboardCard>
+            )
+          }
+
+          if (card.id === 'commercial_docs') {
+            return (
+              <DashboardCard key={card.id} {...common}>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <div className="text-[11.5px] text-muted">Quotes Issued</div>
+                    <div className="mt-1 text-xl font-semibold text-ink tabular-nums">{number(totals.quotes ?? 0)}</div>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <div className="text-[11.5px] text-muted">Paid Invoices</div>
+                    <div className="mt-1 text-xl font-semibold text-ink tabular-nums">
+                      {number(totals.paid_invoices ?? 0)} · {money(Number(totals.paid_value ?? 0), currency, true)}
                     </div>
                   </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3">
-                    <div className="h-full rounded-full bg-good" style={{ width: `${Math.min(100, attainment)}%` }} />
+                  <div className="rounded-lg border border-line bg-surface-2 p-3">
+                    <div className="text-[11.5px] text-muted">Logged Calls</div>
+                    <div className="mt-1 text-xl font-semibold text-ink tabular-nums">
+                      {number(totals.calls ?? 0)} ({docs.length} docs)
+                    </div>
                   </div>
                 </div>
-              )
-            })}
-          </div>
-        </Card>
+              </DashboardCard>
+            )
+          }
+
+          return null
+        }}
+      />
+    </DashboardShell>
+  )
+}
+
+/* ------------------------------------------------------------------- deals */
+function KanbanDealCard({
+  deal,
+  currency,
+  companyName,
+  ownerName,
+  canAdvance,
+  onAdvance,
+  onClick,
+}: {
+  deal: Row
+  currency: string
+  companyName?: string
+  ownerName?: string
+  canAdvance: boolean
+  onAdvance: () => void
+  onClick: () => void
+}) {
+  const { ref: setNodeRef, isDragging } = useDraggable({
+    id: String(deal.id),
+    data: { type: 'deal', deal, stageId: String(deal.stage_id) },
+  })
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cx(
+        'group relative cursor-grab rounded-2xl border border-line bg-surface p-3.5 shadow-2xs transition-all hover:border-accent hover:shadow-sm active:cursor-grabbing',
+        isDragging && 'opacity-30 border-dashed border-accent scale-95',
+      )}
+      onClick={onClick}
+    >
+      <div className="flex items-start justify-between gap-1">
+        <span className="line-clamp-2 text-[13px] font-bold text-ink group-hover:text-accent transition-colors">
+          {deal.name}
+        </span>
+        {canAdvance ? (
+          <button
+            type="button"
+            title="Advance to next stage"
+            onClick={(e) => {
+              e.stopPropagation()
+              onAdvance()
+            }}
+            className="opacity-0 group-hover:opacity-100 flex size-5 items-center justify-center rounded-lg bg-surface-2 text-muted hover:bg-accent-soft hover:text-accent transition-all"
+          >
+            <ChevronRight size={13} />
+          </button>
+        ) : null}
       </div>
 
-      {/* Competitor PDF Page 38 - Deals Created Trend, Calls & Commercial Docs */}
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card>
-          <CardHeader title="Deals Created" subtitle="Volume trend over past 6 months" />
-          <div className="p-4">
-            <BarChart data={data.trend.map((row: Row) => ({ label: String(row.month).slice(5), value: Number(row.deals) }))} height={140} />
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader title="Outbound & Inbound Calls" subtitle={`${totals.calls ?? 0} logged · ${Math.round(Number(totals.call_seconds || 0) / 60)} minutes`} />
-          <div className="space-y-3 p-4">
-            {data.calls.length === 0 ? (
-              <p className="text-[12px] text-muted">No calls logged in this period.</p>
-            ) : (
-              data.calls.map((row: Row) => (
-                <div key={row.direction} className="flex items-center justify-between rounded-lg border border-line bg-surface-2/40 p-2.5 text-[12.5px]">
-                  <span className="flex items-center gap-2 font-medium capitalize text-ink">
-                    <Phone size={13} className="text-accent" /> {row.direction} Calls
-                  </span>
-                  <Badge tone="info">
-                    {row.calls} calls · {Math.round(Number(row.seconds) / 60)} min
-                  </Badge>
-                </div>
-              ))
-            )}
-            <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-[11px] text-muted">
-              Built-in dial pad automatically registers duration and transcripts against CRM contact records.
-            </div>
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Commercial Documents"
-            subtitle="Proposals, Quotes & Invoices"
-            action={<Link to="/sales/invoices" className="text-[12px] font-medium text-accent hover:underline">View all →</Link>}
-          />
-          <div className="space-y-2.5 p-4">
-            {data.docs.map((row: Row) => (
-              <div key={`${row.doc_type}-${row.status}`} className="flex items-center justify-between rounded-lg border border-line bg-surface-2/40 px-3 py-2 text-[12.5px]">
-                <span className="flex items-center gap-2 text-ink">
-                  {row.doc_type === 'invoice' ? <Receipt size={13} className="text-good" /> : <FileSignature size={13} className="text-accent" />}
-                  <span className="font-medium capitalize">{row.doc_type}</span>
-                  <StatusBadge value={row.status} />
-                </span>
-                <span className="font-semibold text-ink">
-                  {row.count} · {money(row.total, currency, true)}
-                </span>
-              </div>
-            ))}
-            <div className="mt-1 flex items-center justify-between rounded-lg bg-good-soft p-2.5 text-[12px] text-good font-semibold">
-              <span>Paid Invoices: {totals.paid_invoices ?? 0}</span>
-              <span>{money(totals.paid_value, currency, true)}</span>
-            </div>
-          </div>
-        </Card>
+      <div className="mt-2.5 flex items-center justify-between">
+        <span className="text-[13.5px] font-extrabold text-ink tabular-nums">
+          {money(deal.value, deal.currency ?? currency, true)}
+        </span>
+        <span className="flex items-center gap-1 text-[11px] font-medium text-muted">
+          <Clock size={11} />
+          {deal.expected_close ? formatDate(deal.expected_close, 'day') : 'No date'}
+        </span>
       </div>
 
-      {/* Deals Closing Soon & Tasks */}
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader title="Deals Closing in Next 21 Days" subtitle="High probability pipeline requiring immediate focus" />
-          {data.closesSoon.length === 0 ? (
-            <EmptyState title="No deals closing soon" description="Deals with an expected close date in the next three weeks appear here." />
-          ) : (
-            <table className="gx-table">
-              <thead>
-                <tr>
-                  <th>Deal Name</th>
-                  <th>Company</th>
-                  <th>Value</th>
-                  <th>Expected Close</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.closesSoon.map((deal: Row) => (
-                  <tr key={deal.id}>
-                    <td>
-                      <Link to={`/sales/deals/${deal.id}`} className="font-semibold hover:text-accent">
-                        {deal.name}
-                      </Link>
-                    </td>
-                    <td>{deal.company ?? '—'}</td>
-                    <td className="font-semibold text-ink">{money(deal.value, currency, true)}</td>
-                    <td>
-                      <span className="flex items-center gap-1 text-[11.5px] text-muted">
-                        <Clock size={11} /> {formatDate(deal.expected_close, 'day')}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Immediate Follow-up Tasks"
-            subtitle="Prioritized actions linked to open opportunities"
-            action={<Link to="/sales/tasks" className="text-[12px] font-medium text-accent hover:underline">All tasks →</Link>}
-          />
-          <div className="p-4">
-            <div className="flex items-center justify-between rounded-xl border border-line bg-surface-2/40 p-4">
-              <div>
-                <div className="text-[18px] font-bold text-ink">{totals.open_tasks ?? 0} Open Tasks</div>
-                <div className="text-[12px] text-muted">Including {totals.overdue_tasks ?? 0} overdue items requiring action.</div>
-              </div>
-              <Link to="/sales/tasks" className="gx-btn gx-btn-primary gx-btn-sm">
-                Open Task Manager
-              </Link>
-            </div>
-          </div>
-        </Card>
+      <div className="mt-2.5 flex items-center justify-between border-t border-line/60 pt-2 text-[11px] text-muted">
+        <span className="flex items-center gap-1 truncate max-w-[130px]">
+          <Building2 size={11} className="text-faint" />
+          <span className="truncate">{companyName ?? '—'}</span>
+        </span>
+        <span className="flex items-center gap-1 font-semibold text-ink">
+          <span className="flex size-4.5 items-center justify-center rounded-full bg-accent-soft text-[9px] font-bold text-accent">
+            {ownerName?.charAt(0) ?? 'U'}
+          </span>
+          {ownerName?.split(' ')[0] ?? 'Unassigned'}
+        </span>
       </div>
     </div>
   )
 }
 
-/* ------------------------------------------------------------------- deals */
+function KanbanStageColumn({
+  stage,
+  dealsCount,
+  value,
+  currency,
+  isWon,
+  isLost,
+  onAddDeal,
+  children,
+}: {
+  stage: Row
+  dealsCount: number
+  value: number
+  currency: string
+  isWon: boolean
+  isLost: boolean
+  onAddDeal?: (stageId: string) => void
+  children: React.ReactNode
+}) {
+  const { ref: setNodeRef, isDropTarget } = useDroppable({
+    id: String(stage.id),
+    data: { type: 'stage', stageId: String(stage.id) },
+  })
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cx(
+        'flex min-w-[280px] max-w-[340px] flex-1 basis-0 flex-col rounded-2xl border transition-all duration-150',
+        isDropTarget
+          ? 'border-accent ring-2 ring-accent/30 bg-accent-soft/30 shadow-md scale-[1.01]'
+          : 'border-line bg-surface-2/60 shadow-2xs',
+      )}
+    >
+      {/* Column Header */}
+      <div className="flex items-center justify-between border-b border-line/60 bg-surface px-4 py-3 rounded-t-2xl">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className={cx('size-2 rounded-full', isWon ? 'bg-good' : isLost ? 'bg-danger' : 'bg-accent')} />
+            <span className="text-[13px] font-bold text-ink">{stage.name}</span>
+          </div>
+          <div className="mt-0.5 text-[11px] font-medium text-muted">
+            {dealsCount} deal{dealsCount === 1 ? '' : 's'} · {money(value, currency, true)}
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Badge tone={isWon ? 'good' : isLost ? 'danger' : 'default'}>{stage.probability ?? 50}%</Badge>
+          {onAddDeal ? (
+            <button
+              type="button"
+              onClick={() => onAddDeal(String(stage.id))}
+              className="flex size-6 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-accent hover:text-accent transition shadow-2xs"
+              title={`Add deal to ${stage.name}`}
+            >
+              <Plus size={12} />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Cards List */}
+      <div className="flex-1 space-y-2.5 overflow-y-auto gx-scroll p-2.5 min-h-[320px]">
+        {children}
+        {dealsCount === 0 ? (
+          <div className="flex flex-col h-32 items-center justify-center gap-2 rounded-xl border border-dashed border-line/80 text-[11.5px] font-medium text-faint">
+            <span>Drop deals here</span>
+            {onAddDeal ? (
+              <button
+                type="button"
+                onClick={() => onAddDeal(String(stage.id))}
+                className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-accent hover:text-accent transition shadow-2xs"
+              >
+                <Plus size={12} /> Add deal
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 export function DealsPage() {
   const { meta, toast, refreshMeta } = useApp()
   const navigate = useNavigate()
   const [view, setView] = useState<'board' | 'list'>('board')
-  const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState<Row | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createStagePreset, setCreateStagePreset] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [ownerFilter, setOwnerFilter] = useState('')
+  const [pipelineFilter, setPipelineFilter] = useState('')
+  const [stageOverrides, setStageOverrides] = useState<Record<string, string>>({})
   const { data, loading, error, reload } = useFetch<{ data: Row[]; total: number }>('/api/resources/deals?limit=100&sort=value&dir=desc')
 
+  useEffect(() => {
+    if (!pipelineFilter && meta?.pipelines[0]?.id) setPipelineFilter(String(meta.pipelines[0].id))
+  }, [meta?.pipelines, pipelineFilter])
+
+  useEffect(() => {
+    if (!data?.data) return
+    setStageOverrides((current) => {
+      let changed = false
+      const next = { ...current }
+      for (const [dealId, stageId] of Object.entries(current)) {
+        if (data.data.some((deal) => String(deal.id) === dealId && String(deal.stage_id) === stageId)) {
+          delete next[dealId]
+          changed = true
+        }
+      }
+      return changed ? next : current
+    })
+  }, [data])
+
   const stages = useMemo(() => {
-    if (meta?.stages && meta.stages.length > 0) return meta.stages
+    const available = meta?.stages ?? []
+    const selected = pipelineFilter
+      ? available.filter((stage) => String(stage.pipeline_id ?? '') === pipelineFilter)
+      : available
+    if (selected.length > 0) return selected
     return [
       { id: 'stage-qual', name: 'Qualification', probability: 10 },
       { id: 'stage-disc', name: 'Discovery', probability: 25 },
@@ -309,8 +580,11 @@ export function DealsPage() {
       { id: 'stage-nego', name: 'Negotiation', probability: 75 },
       { id: 'stage-won', name: 'Closed Won', probability: 100 },
     ]
-  }, [meta?.stages])
-  const allDeals = (data?.data ?? [])
+  }, [meta?.stages, pipelineFilter])
+  const allDeals: Row[] = (data?.data ?? []).map((deal): Row => ({
+    ...deal,
+    stage_id: stageOverrides[String(deal.id)] ?? deal.stage_id,
+  }))
 
   const filteredDeals = allDeals.filter((deal) => {
     const matchesSearch =
@@ -318,22 +592,40 @@ export function DealsPage() {
       String(deal.name ?? '').toLowerCase().includes(search.toLowerCase()) ||
       String(meta?.companies.find((c) => c.id === deal.company_id)?.name ?? '').toLowerCase().includes(search.toLowerCase())
     const matchesOwner = !ownerFilter || deal.owner_id === ownerFilter
-    return matchesSearch && matchesOwner
+    const matchesPipeline = !pipelineFilter || String(deal.pipeline_id ?? '') === pipelineFilter
+    return matchesSearch && matchesOwner && matchesPipeline
   })
+  const openDeals = filteredDeals.filter((deal) => deal.status === 'open')
+  const wonDeals = filteredDeals.filter((deal) => deal.status === 'won')
+  const pipelineValue = openDeals.reduce((sum, deal) => sum + Number(deal.value ?? 0), 0)
+  const weightedForecast = openDeals.reduce((sum, deal) => {
+    const stage = stages.find((entry) => entry.id === deal.stage_id)
+    return sum + Number(deal.value ?? 0) * Number(deal.probability ?? stage?.probability ?? 50) / 100
+  }, 0)
+  const closedWonValue = wonDeals.reduce((sum, deal) => sum + Number(deal.value ?? 0), 0)
 
   const move = async (deal: Row, stageId: string) => {
     if (deal.stage_id === stageId) return
+    const previousStage = String(deal.stage_id ?? '')
+    setStageOverrides((current) => ({ ...current, [String(deal.id)]: stageId }))
     try {
       await post(`/api/deals/${deal.id}/stage`, { stage_id: stageId })
       toast('Deal stage updated.', 'good')
       reload()
       refreshMeta()
     } catch (err: any) {
+      setStageOverrides((current) => {
+        const next = { ...current }
+        if (previousStage) next[String(deal.id)] = previousStage
+        else delete next[String(deal.id)]
+        return next
+      })
       toast(err?.message ?? 'Could not move the deal.', 'bad')
     }
   }
 
   const advanceNextStage = async (deal: Row) => {
+    if (deal.status === 'won' || deal.status === 'lost') return
     const currentIdx = stages.findIndex((s) => s.id === deal.stage_id)
     if (currentIdx >= 0 && currentIdx < stages.length - 1) {
       const nextStage = stages[currentIdx + 1]
@@ -341,11 +633,44 @@ export function DealsPage() {
     }
   }
 
+  const [activeDealId, setActiveDealId] = useState<string | null>(null)
+  const activeDeal = allDeals.find((d) => String(d.id) === activeDealId)
+
+  const handleDragStart = (event: any) => {
+    if (event.operation?.source?.id) {
+      setActiveDealId(String(event.operation.source.id))
+    }
+  }
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setActiveDealId(null)
+    if (event.canceled) return
+    const { source, target } = event.operation
+    if (!source || !target) return
+    const dealId = String(source.id)
+    const deal = allDeals.find((d) => String(d.id) === dealId)
+    if (!deal) return
+
+    let targetStageId: string | null = null
+    const targetData = target.data as Record<string, unknown> | undefined
+    if (targetData?.type === 'stage' || targetData?.stageId) {
+      targetStageId = String(targetData.stageId || target.id)
+    } else if (targetData?.type === 'deal') {
+      targetStageId = String(targetData.stageId)
+    } else {
+      targetStageId = String(target.id)
+    }
+
+    if (targetStageId && stages.some((s) => String(s.id) === targetStageId)) {
+      void move(deal, targetStageId)
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="Deals & Opportunities"
-        subtitle={`${data?.total ?? 0} total deals · ${money(filteredDeals.reduce((sum, d) => sum + Number(d.value ?? 0), 0), meta?.currentUser.currency)} pipeline value`}
+        subtitle={`${data?.total ?? 0} total deals · ${money(pipelineValue, meta?.currentUser.currency)} active pipeline`}
       >
         <div className="flex overflow-hidden rounded-lg border border-line bg-surface">
           {(['board', 'list'] as const).map((option) => (
@@ -364,14 +689,24 @@ export function DealsPage() {
         <Button
           size="sm"
           variant="primary"
-          onClick={() => {
-            setEditing(null)
-            setFormOpen(true)
-          }}
+          onClick={() => setCreateOpen(true)}
         >
           <Plus size={14} /> New Deal
         </Button>
       </PageHeader>
+      <div className="grid grid-cols-2 gap-3 border-b border-line bg-surface p-4 lg:grid-cols-4">
+        {[
+          ['Pipeline value', money(pipelineValue, meta?.currentUser.currency), 'text-ink'],
+          ['Open deals', openDeals.length, 'text-accent'],
+          ['Weighted forecast', money(weightedForecast, meta?.currentUser.currency), 'text-info'],
+          ['Closed won', money(closedWonValue, meta?.currentUser.currency), 'text-good'],
+        ].map(([label, value, tone]) => (
+          <Card key={String(label)} className="p-3.5">
+            <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">{label}</div>
+            <div className={`mt-1 text-[17px] font-bold ${tone} tabular-nums`}>{value}</div>
+          </Card>
+        ))}
+      </div>
 
       {/* Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5">
@@ -382,6 +717,17 @@ export function DealsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <select
+            className="gx-select h-8 w-44 text-[12px]"
+            value={pipelineFilter}
+            onChange={(event) => setPipelineFilter(event.target.value)}
+            aria-label="Filter by pipeline"
+          >
+            <option value="">All Pipelines</option>
+            {meta?.pipelines.map((pipeline) => (
+              <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>
+            ))}
+          </select>
           <select
             className="gx-select h-8 w-44 text-[12px]"
             value={ownerFilter}
@@ -397,143 +743,372 @@ export function DealsPage() {
           </select>
         </div>
         <div className="flex items-center gap-2 text-[12px] text-muted font-medium">
-          <span>{filteredDeals.length} deals in active stages</span>
+          <span>{filteredDeals.length} deals · {openDeals.length} open</span>
         </div>
       </div>
 
       {view === 'list' ? (
-        <div className="min-h-0 flex-1">
-          <ResourcePage entity="deals" title="Deal List" hideCreate />
+        <div className="p-4">
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="gx-table">
+                <thead>
+                  <tr><th>Deal</th><th>Company</th><th>Stage</th><th>Value</th><th>Probability</th><th>Expected close</th><th>Owner</th></tr>
+                </thead>
+                <tbody>
+                  {filteredDeals.map((deal) => {
+                    const company = meta?.companies.find((item) => item.id === deal.company_id)
+                    const owner = meta?.users.find((item) => item.id === deal.owner_id)
+                    const stage = stages.find((item) => item.id === deal.stage_id)
+                    return (
+                      <tr key={String(deal.id)} className="cursor-pointer" onClick={() => navigate(`/sales/deals/${deal.id}`)}>
+                        <td className="font-medium">{String(deal.name ?? 'Untitled deal')}</td>
+                        <td>{String(company?.name ?? '—')}</td>
+                        <td><StatusBadge value={stage?.name ?? deal.status} /></td>
+                        <td className="font-semibold tabular-nums">{money(deal.value, deal.currency ?? meta?.currentUser.currency, true)}</td>
+                        <td>{Number(deal.probability ?? stage?.probability ?? 0)}%</td>
+                        <td>{deal.expected_close ? formatDate(deal.expected_close, 'day') : '—'}</td>
+                        <td>{String(owner?.name ?? 'Unassigned')}</td>
+                      </tr>
+                    )
+                  })}
+                  {!filteredDeals.length ? <tr><td colSpan={7} className="py-10 text-center text-muted">No deals match these filters.</td></tr> : null}
+                </tbody>
+              </table>
+            </div>
+          </Card>
         </div>
       ) : loading ? (
         <TableSkeleton />
       ) : error ? (
         <ErrorState message={error.message} onRetry={reload} />
       ) : (
-        <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto gx-scroll p-4">
-          {/* Competitor PDF Page 39 - Kanban Board with Stage Totals */}
-          <div className="flex min-h-[480px] gap-3.5 pb-4">
-            {stages.map((stage, stageIdx) => {
-              const stageName = String(stage.name ?? `Stage ${stageIdx + 1}`)
-              const deals = filteredDeals.filter((deal) => {
-                if (deal.stage_id === stage.id) return true
-                if (stageIdx === 0 && (!deal.stage_id || !stages.some((s) => s.id === deal.stage_id))) return true
-                return false
-              })
-              const value = deals.reduce((sum, deal) => sum + Number(deal.value ?? 0), 0)
-              const isWon = stageName.toLowerCase().includes('won')
-              const isLost = stageName.toLowerCase().includes('lost')
+        <div className="overflow-x-auto gx-scroll p-4">
+          <DragDropProvider onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+            <div className="flex min-h-[480px] gap-4 pb-4">
+              {stages.map((stage, stageIdx) => {
+                const stageName = String(stage.name ?? `Stage ${stageIdx + 1}`)
+                const stageDeals = filteredDeals.filter((deal) => {
+                  if (deal.stage_id === stage.id) return true
+                  if (stageIdx === 0 && (!deal.stage_id || !stages.some((s) => s.id === deal.stage_id))) return true
+                  return false
+                })
+                const value = stageDeals.reduce((sum, deal) => sum + Number(deal.value ?? 0), 0)
+                const isWon = stageName.toLowerCase().includes('won')
+                const isLost = stageName.toLowerCase().includes('lost')
 
-              return (
-                <div
-                  key={stage.id}
-                  className="flex min-w-[280px] max-w-[340px] flex-1 basis-0 flex-col rounded-xl border border-line bg-surface-2/60 shadow-xs"
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => {
-                    const id = event.dataTransfer.getData('text/plain')
-                    const deal = allDeals.find((d) => d.id === id)
-                    if (deal) void move(deal, stage.id)
-                  }}
-                >
-                  {/* Column Header */}
-                  <div className="flex items-center justify-between border-b border-line/60 bg-surface px-3.5 py-3 rounded-t-xl">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={cx('size-2 rounded-full', isWon ? 'bg-good' : isLost ? 'bg-danger' : 'bg-accent')} />
-                        <span className="text-[13px] font-bold text-ink">{stageName}</span>
-                      </div>
-                      <div className="mt-0.5 text-[11px] font-medium text-muted">
-                        {deals.length} deal{deals.length === 1 ? '' : 's'} · {money(value, meta?.currentUser.currency, true)}
-                      </div>
-                    </div>
-                    <Badge tone={isWon ? 'good' : isLost ? 'danger' : 'default'}>{stage.probability ?? 50}%</Badge>
-                  </div>
-
-                  {/* Deals Cards List */}
-                  <div className="flex-1 space-y-2.5 overflow-y-auto gx-scroll p-2.5">
-                    {deals.map((deal) => {
+                return (
+                  <KanbanStageColumn
+                    key={stage.id}
+                    stage={stage}
+                    dealsCount={stageDeals.length}
+                    value={value}
+                    currency={meta?.currentUser.currency ?? 'USD'}
+                    isWon={isWon}
+                    isLost={isLost}
+                    onAddDeal={(stageId) => {
+                      setCreateStagePreset(stageId)
+                      setCreateOpen(true)
+                    }}
+                  >
+                    {stageDeals.map((deal) => {
                       const company = meta?.companies.find((c) => c.id === deal.company_id)
                       const owner = meta?.users.find((u) => u.id === deal.owner_id)
                       return (
-                        <div
+                        <KanbanDealCard
                           key={deal.id}
-                          draggable
-                          onDragStart={(event) => event.dataTransfer.setData('text/plain', deal.id)}
-                          className="group relative cursor-grab rounded-xl border border-line bg-surface p-3.5 shadow-sm transition-all hover:border-accent/50 hover:shadow-md active:cursor-grabbing"
+                          deal={deal}
+                          currency={meta?.currentUser.currency ?? 'USD'}
+                          companyName={company?.name}
+                          ownerName={owner?.name}
+                          canAdvance={!isWon && !isLost && stageIdx < stages.length - 1}
+                          onAdvance={() => void advanceNextStage(deal)}
                           onClick={() => navigate(`/sales/deals/${deal.id}`)}
-                        >
-                          <div className="flex items-start justify-between gap-1">
-                            <span className="line-clamp-2 text-[13px] font-semibold text-ink group-hover:text-accent">
-                              {deal.name}
-                            </span>
-                            {stageIdx < stages.length - 1 ? (
-                              <button
-                                type="button"
-                                title="Advance to next stage"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  void advanceNextStage(deal)
-                                }}
-                                className="opacity-0 group-hover:opacity-100 flex size-5 items-center justify-center rounded bg-surface-2 text-muted hover:bg-accent-soft hover:text-accent transition-opacity"
-                              >
-                                <ChevronRight size={13} />
-                              </button>
-                            ) : null}
-                          </div>
-
-                          <div className="mt-2 flex items-center justify-between">
-                            <span className="text-[13px] font-bold text-ink">
-                              {money(deal.value, deal.currency ?? meta?.currentUser.currency, true)}
-                            </span>
-                            <span className="flex items-center gap-1 text-[11px] text-muted">
-                              <Clock size={11} />
-                              {deal.expected_close ? formatDate(deal.expected_close, 'day') : 'No date'}
-                            </span>
-                          </div>
-
-                          <div className="mt-2.5 flex items-center justify-between border-t border-line/50 pt-2 text-[11px] text-muted">
-                            <span className="flex items-center gap-1 truncate max-w-[130px]">
-                              <Building2 size={11} className="text-faint" />
-                              <span className="truncate">{company?.name ?? '—'}</span>
-                            </span>
-                            <span className="flex items-center gap-1 font-medium text-ink">
-                              <span className="flex size-4 items-center justify-center rounded-full bg-accent-soft text-[9px] font-bold text-accent">
-                                {owner?.name?.charAt(0) ?? 'U'}
-                              </span>
-                              {owner?.name?.split(' ')[0] ?? 'Unassigned'}
-                            </span>
-                          </div>
-                        </div>
+                        />
                       )
                     })}
-                    {deals.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-line/80 py-8 text-center text-[11.5px] text-faint">
-                        Drop deals here
-                      </div>
-                    ) : null}
+                  </KanbanStageColumn>
+                )
+              })}
+            </div>
+
+            <DragOverlay>
+              {activeDeal ? (
+                <div className="w-72 rounded-2xl border-2 border-accent bg-surface p-4 shadow-2xl opacity-95 rotate-2">
+                  <div className="text-[13px] font-bold text-ink">{activeDeal.name}</div>
+                  <div className="mt-1 text-[13.5px] font-extrabold text-accent">
+                    {money(activeDeal.value, activeDeal.currency ?? meta?.currentUser.currency, true)}
                   </div>
                 </div>
-              )
-            })}
-          </div>
+              ) : null}
+            </DragOverlay>
+          </DragDropProvider>
           <p className="mt-4 text-[11px] text-muted">
-            Drag cards between columns or use the chevron advance arrow to progress opportunities. Stage moves create live audit activities and trigger automated workflows.
+            Drag cards between columns with persistent DnD-kit or use the chevron advance arrow to progress opportunities. Stage moves create live audit activities and trigger automated workflows.
           </p>
         </div>
       )}
 
-      <RecordFormDrawer
-        entity="deals"
-        open={formOpen}
-        record={editing}
-        onClose={() => setFormOpen(false)}
-        onSaved={() => {
-          setFormOpen(false)
+      <DealCreateModal
+        open={createOpen}
+        presetStageId={createStagePreset}
+        onClose={() => {
+          setCreateOpen(false)
+          setCreateStagePreset(null)
+        }}
+        onCreated={() => {
+          setCreateOpen(false)
+          setCreateStagePreset(null)
           reload()
           refreshMeta()
         }}
       />
     </div>
+  )
+}
+
+function DealCreateModal({
+  open,
+  presetStageId,
+  onClose,
+  onCreated,
+}: {
+  open: boolean
+  presetStageId?: string | null
+  onClose: () => void
+  onCreated: () => void
+}) {
+  const { meta, toast } = useApp()
+  const [saving, setSaving] = useState(false)
+  const [linkCompany, setLinkCompany] = useState(false)
+  const [form, setForm] = useState<Row>({})
+
+  useEffect(() => {
+    if (!open) return
+    const pipelineId = meta?.pipelines[0]?.id ?? ''
+    const firstStage = meta?.stages.find((stage) => stage.pipeline_id === pipelineId) ?? meta?.stages[0]
+    const chosenStageId = presetStageId || firstStage?.id || ''
+    const chosenStage = meta?.stages.find((s) => s.id === chosenStageId)
+    setLinkCompany(false)
+    setForm({
+      name: '',
+      contact_id: '',
+      company_id: '',
+      pipeline_id: pipelineId,
+      stage_id: chosenStageId,
+      value: '',
+      currency: meta?.currentUser.currency ?? 'USD',
+      probability: chosenStage?.probability ?? firstStage?.probability ?? 10,
+      expected_close: '',
+      owner_id: meta?.currentUser.id ?? '',
+      source: '',
+      status: 'open',
+      description: '',
+    })
+  }, [open, presetStageId, meta])
+
+  const stages = meta?.stages.filter((stage) => !form.pipeline_id || stage.pipeline_id === form.pipeline_id) ?? []
+  const currencySymbol: Record<string, string> = { USD: '$', EUR: '€', GBP: '£', INR: '₹', AED: 'د.إ' }
+  const set = (key: string, value: unknown) => setForm((current) => ({ ...current, [key]: value }))
+
+  const handlePipelineChange = (pipelineId: string) => {
+    const firstStage = meta?.stages.find((stage) => stage.pipeline_id === pipelineId)
+    setForm((current) => ({
+      ...current,
+      pipeline_id: pipelineId,
+      stage_id: firstStage?.id ?? '',
+      probability: firstStage?.probability ?? current.probability,
+    }))
+  }
+
+  const handleStageChange = (stageId: string) => {
+    const stage = meta?.stages.find((item) => item.id === stageId)
+    setForm((current) => ({
+      ...current,
+      stage_id: stageId,
+      probability: stage?.probability ?? current.probability,
+    }))
+  }
+
+  const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!String(form.name ?? '').trim()) {
+      toast('Deal name is required.', 'bad')
+      return
+    }
+    if (!form.contact_id) {
+      toast('Choose a primary contact for this deal.', 'bad')
+      return
+    }
+    if (form.value === '' || !Number.isFinite(Number(form.value)) || Number(form.value) < 0) {
+      toast('Enter a valid deal value.', 'bad')
+      return
+    }
+
+    setSaving(true)
+    try {
+      const result = await post<{ record: Row; warning?: string }>('/api/resources/deals', {
+        ...form,
+        name: String(form.name).trim(),
+        value: Number(form.value),
+        company_id: linkCompany ? form.company_id || null : null,
+        contact_id: form.contact_id,
+        owner_id: form.owner_id || null,
+        source: String(form.source ?? '').trim() || null,
+        expected_close: form.expected_close || null,
+        description: String(form.description ?? '').trim() || null,
+      })
+      toast(result.warning ?? 'Deal created.', 'good')
+      onCreated()
+    } catch (error: any) {
+      toast(error?.message ?? 'Could not create the deal. Your entries are still here.', 'bad')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Create Deal"
+      wide
+      footer={
+        <>
+          <Button size="sm" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button size="sm" variant="primary" type="submit" form="deal-create-form" loading={saving}>
+            Create Deal
+          </Button>
+        </>
+      }
+    >
+      <form id="deal-create-form" onSubmit={(event) => void handleCreate(event)} className="space-y-5">
+        <div className="flex items-start gap-3 rounded-xl border border-accent/15 bg-accent-soft/50 p-3.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface text-accent shadow-xs">
+            <Handshake size={17} />
+          </span>
+          <div>
+            <p className="text-[13px] font-semibold text-ink">Turn an opportunity into a clear next step</p>
+            <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">Add the essentials, connect the right people, and set a realistic forecast.</p>
+          </div>
+        </div>
+
+        <section className="space-y-3">
+          <div className="flex items-center justify-between border-b border-line pb-2">
+            <div>
+              <h3 className="text-[12.5px] font-semibold text-ink">Deal details</h3>
+              <p className="mt-0.5 text-[11px] text-muted">The opportunity name and value shown across your pipeline.</p>
+            </div>
+            <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[10.5px] font-medium text-muted">Required fields marked *</span>
+          </div>
+          <div className="grid gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            <FormRow label="Deal name *" className="lg:col-span-2">
+              <input autoFocus className="gx-input" placeholder="e.g. Enterprise platform renewal" value={String(form.name ?? '')} onChange={(event) => set('name', event.target.value)} />
+            </FormRow>
+            <FormRow label="Deal value *">
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-medium text-muted">{currencySymbol[String(form.currency ?? 'USD')] ?? String(form.currency ?? 'USD')}</span>
+                <input className="gx-input pl-12" type="number" min="0" step="0.01" placeholder="0.00" value={String(form.value ?? '')} onChange={(event) => set('value', event.target.value)} />
+              </div>
+            </FormRow>
+            <FormRow label="Primary contact *">
+              <SearchableSelect
+                value={String(form.contact_id ?? '')}
+                options={(meta?.contacts ?? []).map((contact) => ({
+                  value: contact.id,
+                  label: `${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || 'Contact',
+                  detail: contact.email ? String(contact.email) : undefined,
+                }))}
+                onChange={(value) => set('contact_id', value)}
+                placeholder="Search contacts by name or email…"
+              />
+            </FormRow>
+            <FormRow label="Expected close date">
+              <input className="gx-input" type="date" value={String(form.expected_close ?? '')} onChange={(event) => set('expected_close', event.target.value)} />
+            </FormRow>
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <div className="flex items-center justify-between border-b border-line pb-2">
+            <div>
+              <h3 className="text-[12.5px] font-semibold text-ink">Organization</h3>
+              <p className="mt-0.5 text-[11px] text-muted">Optionally connect this deal to an existing company.</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={linkCompany}
+              onClick={() => {
+                setLinkCompany((current) => !current)
+                set('company_id', '')
+              }}
+              className={cx('relative h-5 w-9 rounded-full transition-colors', linkCompany ? 'bg-accent' : 'bg-line-strong')}
+              aria-label="Associate an existing organization"
+            >
+              <span className={cx('absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform', linkCompany ? 'translate-x-4' : 'translate-x-0.5')} />
+            </button>
+          </div>
+          {linkCompany ? (
+            <FormRow label="Existing organization">
+              <SearchableSelect
+                value={String(form.company_id ?? '')}
+                options={(meta?.companies ?? []).map((company) => ({ value: company.id, label: String(company.name) }))}
+                onChange={(value) => set('company_id', value)}
+                placeholder="Search organizations…"
+              />
+            </FormRow>
+          ) : (
+            <div className="rounded-lg border border-dashed border-line bg-surface-2/30 px-3 py-2.5 text-[11.5px] text-muted">
+              No organization linked. You can associate one now or add it later.
+            </div>
+          )}
+        </section>
+
+        <details className="group rounded-xl border border-line">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 [&::-webkit-details-marker]:hidden">
+            <span>
+              <span className="block text-[12px] font-semibold text-ink">Forecast & ownership</span>
+              <span className="mt-0.5 block text-[11px] text-muted">Pipeline, stage, probability, owner, and source</span>
+            </span>
+            <ChevronDown size={15} className="shrink-0 text-muted transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="grid gap-x-3 gap-y-3 border-t border-line p-3.5 sm:grid-cols-2">
+            <FormRow label="Pipeline">
+              <select className="gx-select" value={String(form.pipeline_id ?? '')} onChange={(event) => handlePipelineChange(event.target.value)}>
+                <option value="">Choose a pipeline…</option>
+                {(meta?.pipelines ?? []).map((pipeline) => <option key={pipeline.id} value={pipeline.id}>{pipeline.name}</option>)}
+              </select>
+            </FormRow>
+            <FormRow label="Stage">
+              <select className="gx-select" value={String(form.stage_id ?? '')} onChange={(event) => handleStageChange(event.target.value)}>
+                <option value="">Choose a stage…</option>
+                {stages.map((stage) => <option key={stage.id} value={stage.id}>{stage.name}</option>)}
+              </select>
+            </FormRow>
+            <FormRow label="Probability">
+              <div className="relative">
+                <input className="gx-input pr-8" type="number" min="0" max="100" value={String(form.probability ?? '')} onChange={(event) => set('probability', event.target.value)} />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-muted">%</span>
+              </div>
+            </FormRow>
+            <FormRow label="Deal owner">
+              <select className="gx-select" value={String(form.owner_id ?? '')} onChange={(event) => set('owner_id', event.target.value)}>
+                <option value="">Unassigned</option>
+                {(meta?.users ?? []).map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
+              </select>
+            </FormRow>
+            <FormRow label="Deal source" className="sm:col-span-2">
+              <input className="gx-input" placeholder="e.g. Referral, website" value={String(form.source ?? '')} onChange={(event) => set('source', event.target.value)} />
+            </FormRow>
+          </div>
+        </details>
+
+        <FormRow label="Description or context">
+          <textarea className="gx-input min-h-[76px] resize-y" placeholder="Add useful context for the team…" value={String(form.description ?? '')} onChange={(event) => set('description', event.target.value)} />
+        </FormRow>
+      </form>
+    </Modal>
   )
 }
 
@@ -695,85 +1270,533 @@ export function DealDetailPage({ id }: { id: string }) {
 }
 
 /* ------------------------------------------------------------------- tasks */
+function isActiveTask(task: Row) {
+  return task.status === 'open' || task.status === 'in_progress'
+}
+
+function isOverdueTask(task: Row) {
+  if (!isActiveTask(task) || !task.due_date) return false
+  const today = new Date()
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  return String(task.due_date).slice(0, 10) < todayKey
+}
+
+/* ------------------------------------------------------------------ tasks */
+
+function DraggableTaskCard({
+  task,
+  isOverdue,
+  priorityTone,
+  onToggle,
+  onEdit,
+  assigneeName,
+}: {
+  task: Row
+  isOverdue: boolean
+  priorityTone: string
+  onToggle: (task: Row) => void
+  onEdit: (task: Row) => void
+  assigneeName: string
+}) {
+  const { ref: setNodeRef, isDragging } = useDraggable({
+    id: String(task.id),
+    data: { task },
+  })
+
+  const isCompleted = task.status === 'completed'
+  const taskType = String(task.type || 'task').toLowerCase()
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cx(
+        'group relative rounded-2xl border bg-surface p-3.5 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs',
+        isDragging && 'opacity-40 scale-95 border-indigo-500 ring-2 ring-indigo-500/30',
+        isCompleted
+          ? 'border-line/60 bg-surface-2/40 opacity-70'
+          : isOverdue
+          ? 'border-rose-500/30 bg-rose-50/20 dark:bg-rose-950/10 hover:border-rose-500/60'
+          : 'border-line hover:border-indigo-500/40',
+      )}
+    >
+      <div className="flex items-start gap-2.5">
+        <div className="mt-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+          <AnimatedCheckbox
+            checked={isCompleted}
+            onChange={() => onToggle(task)}
+            ariaLabel={isCompleted ? 'Reopen task' : 'Complete task'}
+          />
+        </div>
+
+        <div className="min-w-0 flex-1 cursor-pointer" onClick={() => onEdit(task)}>
+          <div
+            className={cx(
+              'text-[13px] font-bold text-ink line-clamp-2 leading-snug transition-colors',
+              isCompleted && 'line-through text-muted font-normal',
+            )}
+          >
+            {String(task.title)}
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            {/* Priority Chip */}
+            <span
+              className={cx(
+                'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold tracking-tight border',
+                task.priority === 'urgent' && 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400',
+                task.priority === 'high' && 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+                task.priority === 'medium' && 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400',
+                (!task.priority || task.priority === 'low' || task.priority === 'normal') &&
+                  'border-line bg-surface-2 text-muted',
+              )}
+            >
+              <span
+                className={cx(
+                  'size-1.5 rounded-full',
+                  task.priority === 'urgent'
+                    ? 'bg-rose-500 animate-pulse'
+                    : task.priority === 'high'
+                    ? 'bg-amber-500'
+                    : task.priority === 'medium'
+                    ? 'bg-blue-500'
+                    : 'bg-slate-400',
+                )}
+              />
+              {String(task.priority || 'Normal').toUpperCase()}
+            </span>
+
+            {/* Activity Type Pill */}
+            <span className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-[10.5px] font-medium text-muted border border-line/60">
+              {taskType === 'call' && '📞 Call'}
+              {taskType === 'meeting' && '📅 Meeting'}
+              {taskType === 'email' && '✉️ Email'}
+              {taskType !== 'call' && taskType !== 'meeting' && taskType !== 'email' && '⚡ Task'}
+            </span>
+
+            {/* Due Date Indicator */}
+            <span
+              className={cx(
+                'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium border',
+                isOverdue
+                  ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 font-bold'
+                  : 'border-line/60 bg-surface-2 text-muted',
+              )}
+            >
+              <Clock size={10} />
+              {task.due_date ? formatDate(task.due_date, 'day') : 'No due date'}
+            </span>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between border-t border-line/50 pt-2 text-[11.5px] text-muted">
+            <div className="flex items-center gap-1.5 truncate">
+              <Avatar name={assigneeName} size={18} />
+              <span className="truncate text-ink/80 text-[11px] font-medium">{assigneeName}</span>
+            </div>
+            <GripVertical size={13} className="text-muted/40 group-hover:text-ink cursor-grab" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function TaskStageColumn({
+  groupKey,
+  label,
+  tasks,
+  onToggle,
+  onEdit,
+  meta,
+  onQuickAdd,
+}: {
+  groupKey: string
+  label: string
+  tasks: Row[]
+  onToggle: (task: Row) => void
+  onEdit: (task: Row) => void
+  meta: any
+  onQuickAdd: () => void
+}) {
+  const { ref: setNodeRef, isDropTarget } = useDroppable({
+    id: groupKey,
+    data: { status: groupKey },
+  })
+
+  const stageColor =
+    groupKey === 'open'
+      ? 'bg-indigo-500'
+      : groupKey === 'in_progress'
+      ? 'bg-amber-500'
+      : groupKey === 'completed'
+      ? 'bg-emerald-500'
+      : 'bg-slate-400'
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cx(
+        'flex flex-col min-w-[280px] sm:min-w-[310px] flex-1 rounded-[24px] border border-line bg-surface-2/40 p-3.5 transition-all shadow-xs',
+        isDropTarget && 'bg-indigo-500/10 border-indigo-500/40 ring-2 ring-indigo-500/20',
+      )}
+    >
+      <div className="flex items-center justify-between pb-3 mb-3 border-b border-line/60">
+        <div className="flex items-center gap-2">
+          <span className={cx('size-2 rounded-full', stageColor)} />
+          <span className="font-bold text-[13px] text-ink">{label}</span>
+          <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-bold text-muted border border-line">
+            {tasks.length}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onQuickAdd}
+          className="size-6 rounded-lg border border-line bg-surface flex items-center justify-center text-muted hover:text-indigo-600 hover:border-indigo-500 transition-colors cursor-pointer"
+          title="Add task in this column"
+        >
+          <Plus size={13} />
+        </button>
+      </div>
+
+      <div className="space-y-2.5 flex-1 min-h-[350px] overflow-y-auto gx-scroll pr-1">
+        {tasks.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-48 rounded-2xl border border-dashed border-line/80 p-4 text-center">
+            <p className="text-[12px] text-muted">No tasks in this column</p>
+            <button
+              type="button"
+              onClick={onQuickAdd}
+              className="mt-2 text-[11.5px] font-bold text-indigo-600 hover:underline cursor-pointer"
+            >
+              + Add task
+            </button>
+          </div>
+        ) : (
+          tasks.map((task) => {
+            const isOverdue = isOverdueTask(task)
+            const priorityTone =
+              task.priority === 'urgent'
+                ? 'danger'
+                : task.priority === 'high'
+                ? 'warn'
+                : task.priority === 'medium'
+                ? 'info'
+                : 'default'
+            const assigneeName = meta?.users.find((u: any) => u.id === task.assignee_id)?.name ?? 'Unassigned'
+
+            return (
+              <DraggableTaskCard
+                key={String(task.id)}
+                task={task}
+                isOverdue={isOverdue}
+                priorityTone={priorityTone}
+                onToggle={onToggle}
+                onEdit={onEdit}
+                assigneeName={assigneeName}
+              />
+            )
+          })
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function TasksPage() {
   const { meta, toast } = useApp()
   const [filter, setFilter] = useState<'mine' | 'all' | 'overdue' | 'done'>('mine')
+  const [viewMode, setViewMode] = useState<'kanban' | 'list' | 'table'>('kanban')
   const [assignee, setAssignee] = useState('')
   const [search, setSearch] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Row | null>(null)
+  const [activeDragTask, setActiveDragTask] = useState<Row | null>(null)
+  const [taskItems, setTaskItems] = useState<Row[]>([])
+
   const { data, loading, error, reload } = useFetch<{ data: Row[] }>('/api/resources/tasks?limit=100&sort=due_date&dir=asc')
 
-  const allTasks = data?.data ?? []
+  useEffect(() => {
+    if (data?.data) {
+      setTaskItems(data.data)
+    }
+  }, [data])
+
+  // Listen to Copilot mutation events for real-time task sync
+  useEffect(() => {
+    const handleCopilotMutation = (event: any) => {
+      if (event.detail?.entity === 'task') {
+        reload()
+      }
+    }
+    window.addEventListener('gofox:copilot-mutation', handleCopilotMutation)
+    return () => window.removeEventListener('gofox:copilot-mutation', handleCopilotMutation)
+  }, [reload])
+
+  const allTasks = taskItems
   const tasks = allTasks
     .filter((task) => {
-      if (filter === 'mine') return task.assignee_id === meta?.currentUser.id && task.status !== 'completed' && task.status !== 'cancelled'
-      if (filter === 'overdue') return task.status !== 'completed' && task.due_date && new Date(task.due_date) < new Date(new Date().toDateString())
+      if (filter === 'mine') return task.assignee_id === meta?.currentUser.id && isActiveTask(task)
+      if (filter === 'overdue') return isOverdueTask(task)
       if (filter === 'done') return task.status === 'completed'
       return true
     })
     .filter((task) => (assignee ? task.assignee_id === assignee : true))
     .filter((task) => (!search ? true : String(task.title ?? '').toLowerCase().includes(search.toLowerCase())))
 
-  const totalOverdue = allTasks.filter((t) => t.status !== 'completed' && t.due_date && new Date(t.due_date) < new Date(new Date().toDateString())).length
+  const totalOverdue = allTasks.filter(isOverdueTask).length
   const totalCompleted = allTasks.filter((t) => t.status === 'completed').length
-  const myOpen = allTasks.filter((t) => t.assignee_id === meta?.currentUser.id && t.status !== 'completed').length
+  const totalActive = allTasks.filter(isActiveTask).length
+  const myOpen = allTasks.filter((t) => t.assignee_id === meta?.currentUser.id && isActiveTask(t)).length
+  const completionRate = allTasks.length > 0 ? Math.round((totalCompleted / allTasks.length) * 100) : 0
 
   const groups = [
     { key: 'open', label: 'To Do / Open' },
     { key: 'in_progress', label: 'In Progress' },
     { key: 'completed', label: 'Completed' },
+    { key: 'cancelled', label: 'Cancelled' },
   ]
 
   const toggle = async (task: Row) => {
     const next = task.status === 'completed' ? 'open' : 'completed'
+    setTaskItems((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: next } : t)))
     try {
       await patch(`/api/resources/tasks/${task.id}`, { status: next })
       toast(next === 'completed' ? 'Task marked completed.' : 'Task reopened.', 'good')
       reload()
-    } catch (error: any) {
-      toast(error?.message ?? 'Could not update the task.', 'bad')
+    } catch (err: any) {
+      setTaskItems((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: task.status } : t)))
+      toast(err?.message ?? 'Could not update task.', 'bad')
+    }
+  }
+
+  const handleDragStart = (event: any) => {
+    const taskId = event.operation?.source?.id ? String(event.operation.source.id) : null
+    const found = taskItems.find((t) => String(t.id) === taskId)
+    if (found) setActiveDragTask(found)
+  }
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    const activeId = event.operation?.source?.id ? String(event.operation.source.id) : null
+    const targetId = event.operation?.target?.id ? String(event.operation.target.id) : null
+    setActiveDragTask(null)
+
+    if (!activeId || !targetId) return
+
+    let targetStatus = targetId
+    if (!groups.some((g) => g.key === targetStatus)) {
+      const targetCard = taskItems.find((t) => String(t.id) === targetId)
+      if (targetCard) targetStatus = String(targetCard.status)
+      else return
+    }
+
+    const currentTask = taskItems.find((t) => String(t.id) === activeId)
+    if (!currentTask || currentTask.status === targetStatus) return
+
+    const prevStatus = currentTask.status
+    setTaskItems((prev) => prev.map((t) => (String(t.id) === activeId ? { ...t, status: targetStatus } : t)))
+
+    try {
+      await patch(`/api/resources/tasks/${activeId}`, { status: targetStatus })
+      toast(`Task moved to ${targetStatus.replace('_', ' ')}.`, 'good')
+      reload()
+    } catch (err: any) {
+      setTaskItems((prev) => prev.map((t) => (String(t.id) === activeId ? { ...t, status: prevStatus } : t)))
+      toast(err?.message ?? 'Failed to update task status.', 'bad')
     }
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PageHeader title="Tasks & Follow-ups" subtitle={`${tasks.length} shown · ${allTasks.filter((t) => t.status !== 'completed').length} active in workspace`}>
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => {
-            setEditing(null)
-            setFormOpen(true)
-          }}
-        >
-          <Plus size={14} /> New Task
-        </Button>
-      </PageHeader>
+    <div className="flex flex-col bg-canvas p-4 sm:p-5 space-y-4">
+      {/* Codename Executive Header Card */}
+      <div className="rounded-[24px] border border-line bg-surface p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-[11.5px] text-muted">
+              <span>Sales Operations</span>
+              <span>/</span>
+              <span className="font-semibold text-ink">Action Queue</span>
+            </div>
+            <h1 className="mt-1 text-2xl font-black tracking-tight text-ink flex items-center gap-2.5">
+              <span>Tasks & Activities</span>
+              <span className="rounded-full bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-0.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                {totalActive} Active
+              </span>
+            </h1>
+            <p className="mt-1 text-[13px] text-muted">
+              Collaborative execution workspace with drag-and-drop velocity tracking.
+            </p>
+          </div>
 
-      {/* KPI Ribbon */}
-      <div className="grid grid-cols-2 gap-3 border-b border-line bg-surface p-4 sm:grid-cols-4">
-        <div className="rounded-lg border border-line bg-surface-2/40 p-3">
-          <div className="text-[11px] font-semibold uppercase text-muted">All Workspace Tasks</div>
-          <div className="mt-1 text-[20px] font-bold text-ink">{allTasks.length}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* View Mode Switcher */}
+            <div className="flex items-center rounded-xl border border-line bg-surface-2/60 p-1">
+              <button
+                type="button"
+                className={cx(
+                  'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-all cursor-pointer',
+                  viewMode === 'kanban' ? 'bg-surface text-ink shadow-2xs' : 'text-muted hover:text-ink',
+                )}
+                onClick={() => setViewMode('kanban')}
+                title="Kanban Board view"
+              >
+                <Kanban size={13} />
+                <span>Board</span>
+              </button>
+              <button
+                type="button"
+                className={cx(
+                  'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-all cursor-pointer',
+                  viewMode === 'list' ? 'bg-surface text-ink shadow-2xs' : 'text-muted hover:text-ink',
+                )}
+                onClick={() => setViewMode('list')}
+                title="List view"
+              >
+                <List size={13} />
+                <span>List</span>
+              </button>
+              <button
+                type="button"
+                className={cx(
+                  'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-all cursor-pointer',
+                  viewMode === 'table' ? 'bg-surface text-ink shadow-2xs' : 'text-muted hover:text-ink',
+                )}
+                onClick={() => setViewMode('table')}
+                title="Table view"
+              >
+                <Table size={13} />
+                <span>Table</span>
+              </button>
+            </div>
+
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setEditing(null)
+                setFormOpen(true)
+              }}
+            >
+              <Plus size={14} /> New Task
+            </Button>
+          </div>
         </div>
-        <div className="rounded-lg border border-line bg-surface-2/40 p-3">
-          <div className="text-[11px] font-semibold uppercase text-muted">My Open Tasks</div>
-          <div className="mt-1 text-[20px] font-bold text-accent">{myOpen}</div>
+
+        {/* Codename Top Team Avatars Filter Bar */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+          <button
+            type="button"
+            onClick={() => setAssignee('')}
+            className={cx(
+              'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition shadow-2xs cursor-pointer shrink-0',
+              !assignee
+                ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 ring-2 ring-indigo-500/20'
+                : 'border-line bg-surface hover:border-line-strong text-muted hover:text-ink',
+            )}
+          >
+            <span>All Workspace ({allTasks.length})</span>
+          </button>
+          {meta?.users.map((u: any) => {
+            const count = allTasks.filter((t) => t.assignee_id === u.id && isActiveTask(t)).length
+            const isSelected = assignee === u.id
+            return (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => setAssignee(isSelected ? '' : u.id)}
+                className={cx(
+                  'flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11.5px] font-semibold transition shadow-2xs cursor-pointer shrink-0',
+                  isSelected
+                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 ring-2 ring-indigo-500/20'
+                    : 'border-line bg-surface hover:border-line-strong text-ink',
+                )}
+              >
+                <div className="relative">
+                  <Avatar name={u.name} size={18} />
+                  <span className="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full bg-emerald-500 ring-1 ring-white" />
+                </div>
+                <span>{u.name}</span>
+                <span className="rounded-full bg-surface-2 px-1.5 py-0.2 text-[10px] font-bold text-muted">
+                  {count}
+                </span>
+              </button>
+            )
+          })}
         </div>
-        <div className="rounded-lg border border-line bg-surface-2/40 p-3">
-          <div className="text-[11px] font-semibold uppercase text-muted">Overdue Alerts</div>
-          <div className={cx('mt-1 text-[20px] font-bold', totalOverdue > 0 ? 'text-danger' : 'text-good')}>{totalOverdue}</div>
-        </div>
-        <div className="rounded-lg border border-line bg-surface-2/40 p-3">
-          <div className="text-[11px] font-semibold uppercase text-muted">Completed Tasks</div>
-          <div className="mt-1 text-[20px] font-bold text-good">{totalCompleted}</div>
+
+        {/* 4 Codename Executive Metric Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-t border-line/60 pt-4">
+          {/* Card 1: Total Active Work Queue */}
+          <div className="rounded-[22px] border border-line bg-surface-2/30 p-4 shadow-2xs hover:border-indigo-500/40 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Active Work Queue</span>
+              <span className="rounded-md bg-indigo-500/10 px-2 py-0.5 text-[10.5px] font-bold text-indigo-600 dark:text-indigo-400">
+                ⚡ Active
+              </span>
+            </div>
+            <div className="mt-2 text-3xl font-black text-ink">{totalActive}</div>
+            <div className="mt-1 text-[11.5px] text-muted">Open across workspace</div>
+          </div>
+
+          {/* Card 2: My Action Items (Executive Dark Contrast Card) */}
+          <div className="rounded-[22px] border border-slate-800 bg-slate-950 p-4 text-white shadow-md hover:border-slate-700 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">My Action Items</span>
+              <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10.5px] font-bold text-emerald-400">
+                Assigned
+              </span>
+            </div>
+            <div className="mt-2 text-3xl font-black text-white">{myOpen}</div>
+            <div className="mt-1 text-[11.5px] text-slate-400">Directly assigned to you</div>
+          </div>
+
+          {/* Card 3: Urgency & Overdue */}
+          <div className="rounded-[22px] border border-line bg-surface-2/30 p-4 shadow-2xs hover:border-rose-500/40 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Overdue Alerts</span>
+              <span
+                className={cx(
+                  'rounded-md px-2 py-0.5 text-[10.5px] font-bold',
+                  totalOverdue > 0 ? 'bg-rose-500/15 text-rose-600' : 'bg-emerald-500/15 text-emerald-600',
+                )}
+              >
+                {totalOverdue > 0 ? '🔴 Immediate' : '✅ On Schedule'}
+              </span>
+            </div>
+            <div className={cx('mt-2 text-3xl font-black', totalOverdue > 0 ? 'text-rose-600' : 'text-emerald-600')}>
+              {totalOverdue}
+            </div>
+            <div className="mt-1 text-[11.5px] text-muted">Past scheduled deadlines</div>
+          </div>
+
+          {/* Card 4: Team Velocity Progress */}
+          <div className="rounded-[22px] border border-line bg-surface-2/30 p-4 shadow-2xs hover:border-emerald-500/40 transition">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Completion Velocity</span>
+              <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-bold text-emerald-600">
+                {totalCompleted}/{allTasks.length} Done
+              </span>
+            </div>
+            <div className="mt-2 text-3xl font-black text-ink">{completionRate}%</div>
+            {/* Multi-segment velocity bar */}
+            <div className="mt-2 h-1.5 w-full rounded-full bg-line overflow-hidden flex">
+              <div
+                style={{ width: `${completionRate}%` }}
+                className="bg-emerald-500 h-full transition-all duration-500"
+                title={`${completionRate}% Completed`}
+              />
+              <div
+                style={{
+                  width: `${allTasks.length > 0 ? Math.round((allTasks.filter((t) => t.status === 'in_progress').length / allTasks.length) * 100) : 0}%`,
+                }}
+                className="bg-amber-500 h-full transition-all duration-500"
+                title="In Progress"
+              />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Filter Tabs & Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5">
-        <div className="flex items-center gap-1 text-[12px]">
+      {/* Filter Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1 text-[12px]">
           {[
             { key: 'mine', label: 'My Open Tasks' },
             { key: 'all', label: 'All Tasks' },
@@ -784,8 +1807,10 @@ export function TasksPage() {
               key={tab.key}
               onClick={() => setFilter(tab.key as typeof filter)}
               className={cx(
-                'rounded-lg px-3 py-1.5 font-medium transition-colors',
-                filter === tab.key ? 'bg-accent-soft text-accent font-semibold' : 'text-muted hover:text-ink',
+                'rounded-lg px-3 py-1.5 font-semibold transition-all cursor-pointer',
+                filter === tab.key
+                  ? 'bg-indigo-600 text-white shadow-2xs font-bold'
+                  : 'text-muted hover:text-ink hover:bg-surface-2',
               )}
             >
               {tab.label}
@@ -794,14 +1819,19 @@ export function TasksPage() {
         </div>
         <div className="flex items-center gap-2">
           <input
-            className="gx-input h-8 w-60 text-[12px]"
-            placeholder="Search tasks…"
+            className="gx-input h-8 w-56 text-[12px]"
+            placeholder="Search tasks by title…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <select className="gx-select h-8 w-36 text-[12px]" value={assignee} onChange={(event) => setAssignee(event.target.value)} aria-label="Filter by assignee">
+          <select
+            className="gx-select h-8 w-36 text-[12px]"
+            value={assignee}
+            onChange={(event) => setAssignee(event.target.value)}
+            aria-label="Filter by assignee"
+          >
             <option value="">Everyone</option>
-            {meta?.users.map((user) => (
+            {meta?.users.map((user: any) => (
               <option key={user.id} value={user.id}>
                 {user.name}
               </option>
@@ -810,95 +1840,257 @@ export function TasksPage() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll p-5">
+      {/* Content Area */}
+      <div className="overflow-x-auto gx-scroll rounded-[24px] border border-line bg-surface shadow-xs p-4">
         {loading ? (
           <TableSkeleton />
         ) : error ? (
           <ErrorState message={error.message} onRetry={reload} />
         ) : tasks.length === 0 ? (
-          <EmptyState
-            icon={<Check size={18} />}
-            title="No tasks in this view"
-            description="Tasks you create, receive from a teammate or get from a workflow appear here."
-            action={
-              <Button size="sm" variant="primary" onClick={() => setFormOpen(true)}>
-                <Plus size={13} /> Create a Task
-              </Button>
-            }
-          />
-        ) : (
-          <div className="space-y-5">
+          <div className="rounded-[24px] border border-line bg-surface p-12 text-center shadow-xs">
+            <EmptyState
+              icon={<Check size={18} />}
+              title="No tasks in this view"
+              description="Tasks assigned to you or created for deals and contacts will appear here."
+              action={
+                <Button size="sm" variant="primary" onClick={() => setFormOpen(true)}>
+                  <Plus size={13} /> Create a Task
+                </Button>
+              }
+            />
+          </div>
+        ) : viewMode === 'kanban' ? (
+          /* DnD-Kit Kanban Board */
+          <DragDropProvider onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+            <div className="flex gap-4 overflow-x-auto pb-4">
+              {groups.map((group) => {
+                const columnTasks = tasks.filter((t) => t.status === group.key)
+                return (
+                  <TaskStageColumn
+                    key={group.key}
+                    groupKey={group.key}
+                    label={group.label}
+                    tasks={columnTasks}
+                    onToggle={toggle}
+                    onEdit={(t) => {
+                      setEditing(t)
+                      setFormOpen(true)
+                    }}
+                    meta={meta}
+                    onQuickAdd={() => {
+                      setEditing(null)
+                      setFormOpen(true)
+                    }}
+                  />
+                )
+              })}
+            </div>
+
+            <DragOverlay>
+              {activeDragTask ? (
+                <div className="w-72 rounded-2xl border-2 border-indigo-600 bg-surface p-3.5 shadow-2xl scale-105 pointer-events-none">
+                  <div className="text-[13px] font-bold text-ink line-clamp-2">
+                    {String(activeDragTask.title)}
+                  </div>
+                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-muted">
+                    <Badge tone="accent">{String(activeDragTask.priority ?? 'normal')}</Badge>
+                    <span className="capitalize">{String(activeDragTask.type ?? 'general')}</span>
+                  </div>
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DragDropProvider>
+        ) : viewMode === 'list' ? (
+          /* Grouped List View */
+          <div className="space-y-4">
             {groups.map((group) => {
               const rows = tasks.filter((task) => task.status === group.key)
               if (!rows.length) return null
               return (
-                <div key={group.key}>
-                  <h3 className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.05em] text-muted flex items-center gap-2">
+                <div key={group.key} className="rounded-[24px] border border-line bg-surface p-5 shadow-xs">
+                  <h3 className="mb-3 text-[12px] font-bold uppercase tracking-wider text-muted flex items-center gap-2">
                     <span>{group.label}</span>
                     <Badge tone="default">{rows.length}</Badge>
                   </h3>
-                  <Card className="overflow-hidden shadow-xs">
-                    <ul className="divide-y divide-line">
-                      {rows.map((task) => {
-                        const overdue = task.status !== 'completed' && task.due_date && new Date(task.due_date) < new Date(new Date().toDateString())
-                        const priorityTone =
-                          task.priority === 'urgent' ? 'danger' : task.priority === 'high' ? 'warn' : task.priority === 'medium' ? 'info' : 'default'
-                        return (
-                          <li key={task.id} className="flex items-start gap-3.5 px-4 py-3 hover:bg-surface-2/40 transition-colors">
-                            <button
+                  <div className="divide-y divide-line/60">
+                    {rows.map((task) => {
+                      const overdue = isOverdueTask(task)
+                      const isCompleted = task.status === 'completed'
+                      const priorityTone =
+                        task.priority === 'urgent'
+                          ? 'danger'
+                          : task.priority === 'high'
+                          ? 'warn'
+                          : task.priority === 'medium'
+                          ? 'info'
+                          : 'default'
+                      return (
+                        <div
+                          key={task.id}
+                          className="flex items-start gap-3.5 py-3 hover:bg-surface-2/40 px-2 rounded-xl transition-colors"
+                        >
+                          <div className="mt-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <AnimatedCheckbox
+                              checked={isCompleted}
+                              onChange={() => void toggle(task)}
+                              ariaLabel={isCompleted ? 'Reopen task' : 'Complete task'}
+                            />
+                          </div>
+                          <div
+                            className="min-w-0 flex-1 cursor-pointer"
+                            onClick={() => {
+                              setEditing(task)
+                              setFormOpen(true)
+                            }}
+                          >
+                            <div
                               className={cx(
-                                'mt-0.5 flex size-4.5 shrink-0 items-center justify-center rounded-md border transition-all',
-                                task.status === 'completed'
-                                  ? 'border-good bg-good text-white'
-                                  : 'border-line-strong hover:border-accent hover:bg-accent-soft',
-                              )}
-                              onClick={() => void toggle(task)}
-                              aria-label={task.status === 'completed' ? 'Reopen task' : 'Complete task'}
-                            >
-                              {task.status === 'completed' ? <Check size={12} strokeWidth={3} /> : null}
-                            </button>
-                            <button className="min-w-0 flex-1 text-left" onClick={() => { setEditing(task); setFormOpen(true) }}>
-                              <div className={cx('text-[13.5px] font-medium text-ink', task.status === 'completed' && 'text-muted line-through')}>
-                                {task.title}
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px]">
-                                <Badge tone={priorityTone as any}>{task.priority ?? 'normal'}</Badge>
-                                <span className="capitalize text-muted font-medium">{task.type ?? 'general'}</span>
-                                <span className={cx('flex items-center gap-1', overdue ? 'font-semibold text-danger' : 'text-muted')}>
-                                  <Clock size={11} />
-                                  {task.due_date ? formatDate(task.due_date, 'day') : 'No due date'}
-                                </span>
-                                <span className="text-muted">· Assignee: {meta?.users.find((u) => u.id === task.assignee_id)?.name ?? 'Unassigned'}</span>
-                              </div>
-                            </button>
-                            <Dropdown
-                              trigger={({ toggle: openMenu }) => (
-                                <IconButton label="Task actions" onClick={openMenu}>
-                                  <MoreHorizontal size={15} />
-                                </IconButton>
+                                'text-[13.5px] font-bold text-ink',
+                                isCompleted && 'text-muted line-through font-normal',
                               )}
                             >
-                              {(close) => (
-                                <>
-                                  <MenuItem onClick={() => { close(); setEditing(task); setFormOpen(true) }}>
-                                    Edit Task
+                              {task.title}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-[11.5px]">
+                              <Badge tone={priorityTone as any}>{task.priority ?? 'normal'}</Badge>
+                              <span className="capitalize text-muted font-medium">{task.type ?? 'general'}</span>
+                              <span
+                                className={cx(
+                                  'flex items-center gap-1',
+                                  overdue ? 'font-semibold text-danger' : 'text-muted',
+                                )}
+                              >
+                                <Clock size={11} />
+                                {task.due_date ? formatDate(task.due_date, 'day') : 'No due date'}
+                              </span>
+                              <span className="text-muted">
+                                · Assignee:{' '}
+                                {meta?.users.find((u: any) => u.id === task.assignee_id)?.name ?? 'Unassigned'}
+                              </span>
+                            </div>
+                          </div>
+                          <Dropdown
+                            trigger={({ toggle: openMenu }) => (
+                              <IconButton label="Task actions" onClick={openMenu}>
+                                <MoreHorizontal size={15} />
+                              </IconButton>
+                            )}
+                          >
+                            {(close) => (
+                              <>
+                                <MenuItem
+                                  onClick={() => {
+                                    close()
+                                    setEditing(task)
+                                    setFormOpen(true)
+                                  }}
+                                >
+                                  Edit Task
+                                </MenuItem>
+                                {task.related_type === 'deal' && task.related_id ? (
+                                  <MenuItem
+                                    onClick={() => {
+                                      close()
+                                      window.location.assign(`/sales/deals/${task.related_id}`)
+                                    }}
+                                  >
+                                    Open Related Deal
                                   </MenuItem>
-                                  {task.related_type === 'deal' && task.related_id ? (
-                                    <MenuItem onClick={() => { close(); window.location.assign(`/sales/deals/${task.related_id}`) }}>
-                                      Open Related Deal
-                                    </MenuItem>
-                                  ) : null}
-                                </>
-                              )}
-                            </Dropdown>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </Card>
+                                ) : null}
+                              </>
+                            )}
+                          </Dropdown>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
               )
             })}
+          </div>
+        ) : (
+          /* Table View */
+          <div className="rounded-[24px] border border-line bg-surface overflow-hidden shadow-xs">
+            <table className="gx-table">
+              <thead>
+                <tr>
+                  <th className="w-10">Status</th>
+                  <th>Task Title</th>
+                  <th>Priority</th>
+                  <th>Type</th>
+                  <th>Due Date</th>
+                  <th>Assignee</th>
+                  <th className="w-20 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tasks.map((task) => {
+                  const overdue = isOverdueTask(task)
+                  const isCompleted = task.status === 'completed'
+                  const priorityTone =
+                    task.priority === 'urgent'
+                      ? 'danger'
+                      : task.priority === 'high'
+                      ? 'warn'
+                      : task.priority === 'medium'
+                      ? 'info'
+                      : 'default'
+                  return (
+                    <tr
+                      key={task.id}
+                      className="cursor-pointer"
+                      onClick={() => {
+                        setEditing(task)
+                        setFormOpen(true)
+                      }}
+                    >
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <AnimatedCheckbox
+                          checked={isCompleted}
+                          onChange={() => void toggle(task)}
+                          ariaLabel={isCompleted ? 'Reopen task' : 'Complete task'}
+                        />
+                      </td>
+                      <td className="font-bold text-ink">
+                        <span className={isCompleted ? 'line-through text-muted font-normal' : ''}>
+                          {task.title}
+                        </span>
+                      </td>
+                      <td>
+                        <Badge tone={priorityTone as any}>{task.priority ?? 'normal'}</Badge>
+                      </td>
+                      <td className="capitalize text-muted">{task.type ?? 'general'}</td>
+                      <td className={overdue ? 'text-danger font-semibold' : 'text-muted'}>
+                        {task.due_date ? formatDate(task.due_date, 'day') : '—'}
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-1.5">
+                          <Avatar
+                            name={meta?.users.find((u: any) => u.id === task.assignee_id)?.name ?? 'U'}
+                            size={18}
+                          />
+                          <span className="text-[12px]">
+                            {meta?.users.find((u: any) => u.id === task.assignee_id)?.name ?? 'Unassigned'}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setEditing(task)
+                            setFormOpen(true)
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
@@ -950,7 +2142,8 @@ export function CalendarPage() {
   const upcomingEvents = events.filter((e) => new Date(e.start_at) >= new Date()).slice(0, 6)
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex flex-col bg-canvas p-4 sm:p-5 space-y-4">
+      <div className="rounded-[24px] border border-line bg-surface shadow-xs p-1">
       <PageHeader title="Calendar & Events" subtitle={`Meetings, calls and follow-ups · ${meta?.currentUser.timezone ?? 'UTC'}`}>
         <div className="flex items-center gap-1 rounded-lg border border-line bg-surface p-0.5 text-[12px]">
           {(['month', 'week', 'day'] as const).map((vm) => (
@@ -989,11 +2182,12 @@ export function CalendarPage() {
           <Plus size={14} /> New Event
         </Button>
       </PageHeader>
+      </div>
 
       {loading ? (
         <Spinner label="Loading calendar" />
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[1fr_300px] overflow-hidden">
+        <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[1fr_300px] overflow-hidden rounded-[24px] border border-line bg-surface shadow-xs">
           {/* Main Calendar Grid */}
           <div className="flex min-h-0 flex-col overflow-hidden border-r border-line">
             <div className="grid grid-cols-7 border-b border-line bg-surface-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
@@ -1167,7 +2361,7 @@ export function DocumentsPage({ docType }: { docType: 'quote' | 'invoice' | 'pro
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex flex-col bg-canvas p-4 sm:p-5 space-y-4">
       <PageHeader title={label} subtitle={`${data?.total ?? 0} ${label.toLowerCase()} · automated line item calculation & PDF export`}>
         <Button size="sm" variant="primary" onClick={() => { setEditing(null); setOpen(true) }}>
           <Plus size={14} /> New {docType}
@@ -1210,7 +2404,7 @@ export function DocumentsPage({ docType }: { docType: 'quote' | 'invoice' | 'pro
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll">
+      <div className="overflow-x-auto gx-scroll rounded-[24px] border border-line bg-surface shadow-xs">
         {loading ? (
           <TableSkeleton />
         ) : error ? (

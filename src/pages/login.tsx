@@ -1,18 +1,37 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react'
+import { ArrowRight, Check, Copy, Eye, EyeOff, Lock, Mail } from 'lucide-react'
 import { useApp } from '../lib/app-context'
 import { ApiError } from '../lib/api'
 import { Link } from '../lib/router'
-import { Button, FormRow } from '../components/ui'
-import { currentAuthHost, firebaseConfig, firebaseErrorText, getRedirectIdToken, initAnalytics, signInWithGoogle } from '../lib/firebase'
+import { BrandCheckbox } from '../components/ui'
+import {
+  currentAuthHost,
+  firebaseConfig,
+  firebaseErrorText,
+  getRedirectIdToken,
+  initAnalytics,
+  signInWithGoogle,
+} from '../lib/firebase'
 
 function GoogleMark() {
   return (
-    <svg viewBox="0 0 48 48" width="16" height="16" aria-hidden="true">
-      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2.5 24 .5 14.6.5 6.5 5.9 2.6 13.8l7.8 6c1.9-5.7 7.2-10.3 13.6-10.3z" />
-      <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.7c-.3 2.1-1.6 5.2-4.7 7.3l7.6 5.9c4.5-4.2 6.9-10.3 6.9-17.5z" />
-      <path fill="#FBBC05" d="M10.4 28.2c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.8-6C.9 16.4 0 20.1 0 23.7c0 3.6.9 7.3 2.6 10.5l7.8-6z" />
-      <path fill="#34A853" d="M24 47.5c6.2 0 11.5-2 15.3-5.5l-7.6-5.9c-2 1.4-4.7 2.4-7.7 2.4-6.4 0-11.7-4.6-13.6-10.3l-7.8 6C6.5 42.1 14.6 47.5 24 47.5z" />
+    <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true" className="shrink-0">
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2.5 24 .5 14.6.5 6.5 5.9 2.6 13.8l7.8 6c1.9-5.7 7.2-10.3 13.6-10.3z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.5 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.7c-.3 2.1-1.6 5.2-4.7 7.3l7.6 5.9c4.5-4.2 6.9-10.3 6.9-17.5z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.4 28.2c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.8-6C.9 16.4 0 20.1 0 23.7c0 3.6.9 7.3 2.6 10.5l7.8-6z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 47.5c6.2 0 11.5-2 15.3-5.5l-7.6-5.9c-2 1.4-4.7 2.4-7.7 2.4-6.4 0-11.7-4.6-13.6-10.3l-7.8 6C6.5 42.1 14.6 47.5 24 47.5z"
+      />
     </svg>
   )
 }
@@ -78,203 +97,263 @@ export function LoginPage() {
       if (err instanceof Error && err.message === 'REDIRECT_STARTED') return
       if (err instanceof ApiError) setSsoError(err.message)
       else setSsoError(firebaseErrorText(err))
-      setShowDomainFix(/not yet authorised|unauthorized-domain/i.test(String((err as Error)?.message ?? (err as { code?: string })?.code ?? '')))
+      setShowDomainFix(
+        /not yet authorised|unauthorized-domain/i.test(
+          String((err as Error)?.message ?? (err as { code?: string })?.code ?? ''),
+        ),
+      )
     } finally {
       setSsoBusy(false)
     }
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-[#17243a] p-10 text-white lg:flex">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(120% 90% at 10% 0%, rgba(255,116,23,0.55) 0%, rgba(255,116,23,0.12) 38%, transparent 70%), radial-gradient(80% 60% at 95% 100%, rgba(255,116,23,0.28) 0%, transparent 60%)',
-          }}
+    <div className="flex min-h-dvh w-full overflow-x-clip bg-white select-none lg:h-screen lg:overflow-hidden">
+      {/* =================================================================== LEFT PANEL: VIDEO (52-53% WIDTH) */}
+      <div className="relative hidden h-full w-[52%] xl:w-[53%] lg:flex items-center justify-center overflow-hidden bg-[#FF7A00] border-r border-black/5">
+        {/* Full-Bleed High-Res Fox Video (hidden if user prefers reduced motion) */}
+        <video
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          poster="/brand/fox-exact.png"
+          className="h-full w-full object-cover object-center motion-reduce:hidden"
+          src="/brand/gofox-login-video.mp4"
         />
-        <div className="relative">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-accent text-white">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 6c0 6 2 9 8 9V9c0-2 2-3 4-3h4" />
-                <circle cx="18" cy="6" r="2" fill="currentColor" stroke="none" />
-              </svg>
-            </span>
-            <div>
-              <div className="text-[15px] font-semibold leading-tight">GoFox CRM</div>
-              <div className="text-[11px] text-white/60">Revenue workspace</div>
-            </div>
-          </div>
-        </div>
+        <img
+          src="/brand/fox-exact.png"
+          alt="Foxy Mascot"
+          className="hidden h-full w-full object-cover object-center motion-reduce:block"
+        />
 
-        <div className="relative max-w-md">
-          <h1 className="text-[34px] font-semibold leading-[1.15] tracking-tight">
-            Sell with confidence. Win more deals.
-          </h1>
-          <p className="mt-4 text-[13.5px] leading-relaxed text-white/70">
-            Generate quality leads, track your pipeline, and automate follow-ups so every opportunity moves closer to a successful close.
-          </p>
-          <div className="mt-8 grid grid-cols-2 gap-3">
-            {[
-              ['36', 'modules covered'],
-              ['Live', 'workflow engine'],
-              ['SSO', 'Google sign-in'],
-              ['RBAC', 'enforced server-side'],
-            ].map(([value, label]) => (
-              <div key={label} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
-                <div className="text-[17px] font-semibold">{value}</div>
-                <div className="text-[11px] text-white/55">{label}</div>
-              </div>
-            ))}
-          </div>
+        {/* Floating Micro Trust Pill in Bottom Left */}
+        <div className="absolute bottom-6 left-6 z-20 flex items-center gap-2 rounded-xl bg-white/95 px-3.5 py-1.5 backdrop-blur-md text-[11.5px] font-semibold text-[#17243A] border border-black/5 shadow-md">
+          <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span>Real-time Enterprise CRM Intelligence</span>
         </div>
-
-        <p className="relative text-[11px] text-white/40">
-          Provider integrations show their real connection state — no messages, calls or payments are fabricated.
-        </p>
       </div>
 
-      <div className="flex items-center justify-center bg-surface px-5 py-10">
-        <div className="w-full max-w-[380px]">
-          <div className="mb-7 lg:hidden">
-            <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-white">
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 6c0 6 2 9 8 9V9c0-2 2-3 4-3h4" />
-                  <circle cx="18" cy="6" r="2" fill="currentColor" stroke="none" />
-                </svg>
-              </span>
-              <span className="text-[15px] font-semibold">GoFox CRM</span>
-            </div>
+      {/* =================================================================== RIGHT PANEL: LOGIN FORM (47-48% WIDTH) */}
+      <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto bg-white px-6 py-8 sm:px-10 lg:h-full lg:w-[48%] xl:w-[47%] lg:px-10 xl:px-14">
+        <div className="w-full max-w-[440px] sm:max-w-[460px]">
+          {/* Brand Header on Right Panel */}
+          <div className="mb-5 flex items-center justify-center">
+            <img
+              src="/brand/gofox-foxy-logo.png"
+              alt="GoFox Foxy"
+              className="h-9 w-auto object-contain"
+            />
           </div>
 
-          <h2 className="text-[22px] font-semibold tracking-tight">Sign in to your workspace</h2>
-          <p className="mt-1 text-[12.5px] text-muted">Continue with Google, or use your work email.</p>
+          {/* Login Heading */}
+          <div className="text-center mb-6">
+            <h2 className="text-[26px] font-bold tracking-tight text-[#17243A] sm:text-[28px]">
+              Welcome back
+            </h2>
+            <p className="mt-1.5 text-[13.5px] font-normal text-[#718096]">
+              Please sign in using your registered credentials.
+            </p>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => void google()}
-            disabled={ssoBusy}
-            className="mt-6 flex w-full items-center justify-center gap-2.5 rounded-[var(--radius-control)] border border-line bg-surface px-4 py-2.5 text-[13.5px] font-medium shadow-[var(--shadow-card)] transition hover:border-accent hover:bg-surface-2 disabled:opacity-60"
-          >
-            {ssoBusy ? (
-              <span className="size-4 animate-spin rounded-full border-2 border-line-strong border-t-accent" />
-            ) : (
-              <GoogleMark />
-            )}
-            {ssoBusy ? 'Checking with Google…' : 'Continue with Google'}
-          </button>
-          {ssoError ? (
-            <div className="mt-2.5 rounded-lg border border-transparent bg-danger-soft px-3 py-2 text-[12px] text-danger">
-              <p className="font-medium">{ssoError}</p>
-              {showDomainFix ? (
-                <div className="mt-2 rounded-md border border-line bg-surface px-2.5 py-2 text-[11px] text-ink">
-                  <p className="font-semibold">Administrator fix (Firebase Console)</p>
-                  <ol className="mt-1 list-decimal space-y-1 pl-4 text-muted">
-                    <li>Open Firebase Console → project <code className="font-mono">{firebaseConfig.projectId}</code>.</li>
-                    <li>Go to Authentication → Settings → Authorized domains.</li>
-                    <li>Add the host below, then retry Google sign-in.</li>
+          {/* Continue with Google & LinkedIn */}
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => void google()}
+              disabled={ssoBusy}
+              className="flex h-[46px] w-full items-center justify-center gap-3 rounded-[10px] border border-[#E2E8F0] bg-white px-4 text-[14px] font-semibold text-[#17243A] shadow-2xs transition-all hover:border-[#CBD5E1] hover:bg-[#F8FAFC] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            >
+              {ssoBusy ? (
+                <span className="size-4 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#FF5A1F]" />
+              ) : (
+                <GoogleMark />
+              )}
+              <span>{ssoBusy ? 'Verifying with Google…' : 'Continue with Google'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setSsoError('LinkedIn SSO requires an OIDC LinkedIn provider configured in Firebase Authentication → Sign-in method.')
+              }
+              className="flex h-[46px] w-full items-center justify-center gap-3 rounded-[10px] border border-[#E2E8F0] bg-white px-4 text-[14px] font-semibold text-[#17243A] shadow-2xs transition-all hover:border-[#CBD5E1] hover:bg-[#F8FAFC] active:scale-[0.99] cursor-pointer"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <rect width="24" height="24" rx="4" fill="#0A66C2" />
+                <path fill="#fff" d="M7.5 18H5V9.5h2.5V18zM6.25 8.4a1.45 1.45 0 1 1 0-2.9 1.45 1.45 0 0 1 0 2.9zM19 18h-2.5v-4.3c0-1.05-.02-2.4-1.45-2.4-1.46 0-1.68 1.14-1.68 2.32V18H10.9V9.5h2.4v1.16h.03c.33-.63 1.15-1.3 2.37-1.3 2.53 0 3 1.67 3 3.84V18z" />
+              </svg>
+              <span>Continue with LinkedIn</span>
+            </button>
+          </div>
+
+          {/* SSO Error Banner */}
+          {ssoError && (
+            <div className="mt-3 rounded-[10px] border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-700 space-y-2">
+              <p className="font-semibold">{ssoError}</p>
+              {ssoError.includes('No workspace member') && (
+                <Link
+                  to="/signup"
+                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#FF5A1F] hover:underline"
+                >
+                  Create a new workspace with this Google account →
+                </Link>
+              )}
+              {showDomainFix && (
+                <div className="mt-2 rounded-lg border border-rose-200 bg-white p-2.5 text-[11px] text-[#17243A]">
+                  <p className="font-semibold text-[#17243A]">Firebase Domain Whitelist Required:</p>
+                  <ol className="mt-1 list-decimal space-y-1 pl-4 text-[#4A5568]">
+                    <li>
+                      Firebase Console → Project <code className="font-mono text-rose-600">{firebaseConfig.projectId}</code>
+                    </li>
+                    <li>Authentication → Settings → Authorized domains</li>
+                    <li>Add the origin below, then retry Google sign-in.</li>
                   </ol>
                   <div className="mt-2 flex items-center gap-2">
-                    <code className="min-w-0 flex-1 truncate rounded bg-surface-2 px-2 py-1 font-mono text-[11px] text-ink">
-                      {currentAuthHost() || 'this hostname'}
+                    <code className="min-w-0 flex-1 truncate rounded bg-slate-100 px-2 py-1 font-mono text-[11px]">
+                      {currentAuthHost() || 'localhost:3001'}
                     </code>
                     <button
                       type="button"
-                      className="shrink-0 rounded border border-line px-2 py-1 text-[10.5px] font-medium hover:border-accent"
+                      className="shrink-0 rounded border border-[#E2E8F0] bg-white px-2 py-1 text-[11px] font-medium hover:bg-slate-50 flex items-center gap-1"
                       onClick={async () => {
                         try {
                           await navigator.clipboard.writeText(currentAuthHost())
                           setCopiedHost(true)
                           window.setTimeout(() => setCopiedHost(false), 1500)
                         } catch {
-                          /* clipboard may be blocked */
+                          /* clipboard fallback */
                         }
                       }}
                     >
+                      {copiedHost ? <Check size={12} className="text-emerald-600" /> : <Copy size={12} />}
                       {copiedHost ? 'Copied' : 'Copy'}
                     </button>
                   </div>
-                  <p className="mt-1.5 text-muted">
-                    Until this host is listed, Firebase refuses the Google popup. Email sign-in below works normally in the meantime.
-                  </p>
                 </div>
-              ) : null}
+              )}
             </div>
-          ) : null}
-          <p className="mt-2 text-[10.5px] leading-snug text-faint">
-            SSO requires a Google account whose email is already a member of this workspace. Tokens are verified server-side against Google&apos;s
-            public keys before a session is created.
-          </p>
+          )}
 
-          <div className="my-6 flex items-center gap-3">
-            <span className="h-px flex-1 bg-line" />
-            <span className="text-[10.5px] uppercase tracking-wide text-faint">or email</span>
-            <span className="h-px flex-1 bg-line" />
+          {/* OR Divider */}
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-[#E2E8F0]" />
+            <span className="text-[11px] font-semibold tracking-wider text-[#A0AEC0]">or</span>
+            <span className="h-px flex-1 bg-[#E2E8F0]" />
           </div>
 
-          <form className="space-y-3.5" onSubmit={submit}>
-            <FormRow label="Work email">
-              <div className="relative">
-                <Mail size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+          {/* Email / Password Form */}
+          <form className="space-y-5" onSubmit={submit}>
+            {/* Work email */}
+            <div>
+              <label className="block text-[13px] font-semibold text-[#17243A] mb-1.5" htmlFor="work-email">
+                Work email
+              </label>
+              <div className="relative flex items-center">
+                <Mail size={16} className="pointer-events-none absolute left-3.5 text-[#A0AEC0]" />
                 <input
-                  className="gx-input gx-input-icon"
+                  id="work-email"
                   type="email"
                   autoComplete="email"
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com"
                   required
+                  className="h-[46px] w-full rounded-[10px] border border-[#E2E8F0] bg-white pl-10 pr-3.5 text-[13.5px] text-[#17243A] placeholder-[#A0AEC0] transition-colors focus:border-[#FF5A1F] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/20"
                 />
               </div>
-            </FormRow>
-            <FormRow label="Password">
-              <div className="relative">
-                <Lock size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+            </div>
+
+            {/* Password */}
+            <div>
+              <label className="block text-[13px] font-semibold text-[#17243A] mb-1.5" htmlFor="password">
+                Password
+              </label>
+              <div className="relative flex items-center">
+                <Lock size={16} className="pointer-events-none absolute left-3.5 text-[#A0AEC0]" />
                 <input
-                  className="gx-input gx-input-icon"
+                  id="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
                   required
                   minLength={6}
-                  style={{ paddingRight: 38 }}
+                  className="h-[46px] w-full rounded-[10px] border border-[#E2E8F0] bg-white pl-10 pr-10 text-[13.5px] text-[#17243A] placeholder-[#A0AEC0] transition-colors focus:border-[#FF5A1F] focus:outline-none focus:ring-2 focus:ring-[#FF5A1F]/20"
                 />
                 <button
                   type="button"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-faint hover:text-ink"
+                  tabIndex={-1}
+                  className="absolute right-3 text-[#A0AEC0] hover:text-[#17243A] transition-colors"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-            </FormRow>
-            <div className="flex items-center justify-between text-[12px]">
-              <label className="flex items-center gap-2 text-muted">
-                <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-                Remember me
+            </div>
+
+            {/* Remember Me & Forgot Password Row */}
+            <div className="flex items-center justify-between text-[13px] pt-0.5">
+              <label className="flex items-center gap-2 cursor-pointer text-[#4A5568]">
+                <BrandCheckbox
+                  checked={remember}
+                  onChange={setRemember}
+                  ariaLabel="Remember me"
+                />
+                <span className="font-normal select-none">Remember me</span>
               </label>
-              <Link to="/forgot-password" className="font-medium text-accent hover:underline">
+              <Link to="/forgot-password" className="font-medium text-[#FF5A1F] hover:underline transition-colors">
                 Forgot password?
               </Link>
             </div>
-            {error ? (
-              <div className="rounded-lg border border-transparent bg-danger-soft px-3 py-2 text-[12px] text-danger">{error.message}</div>
-            ) : null}
-            <Button variant="primary" className="w-full" type="submit" loading={busy}>
-              Sign in <ArrowRight size={14} />
-            </Button>
+
+            {/* General Form Error */}
+            {error && (
+              <div className="rounded-[9px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] font-medium text-rose-700">
+                {error.message}
+              </div>
+            )}
+
+            {/* Primary Sign-in Button */}
+            <button
+              type="submit"
+              disabled={busy}
+              className="flex h-[48px] w-full items-center justify-center gap-2 rounded-[10px] bg-[#FF5A1F] text-[14.5px] font-semibold text-white shadow-[0_2px_10px_rgba(255,90,31,0.30)] transition-all hover:bg-[#E54F17] hover:shadow-[0_4px_16px_rgba(255,90,31,0.40)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            >
+              {busy ? (
+                <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              ) : (
+                <>
+                  <span>Login</span>
+                  <ArrowRight size={16} />
+                </>
+              )}
+            </button>
           </form>
 
-          <p className="mt-6 text-center text-[12.5px] text-muted">
-            New to GoFox?{' '}
-            <Link to="/signup" className="font-semibold text-accent hover:underline">
-              Create an account
-            </Link>
-          </p>
+          {/* Footer Links */}
+          <div className="mt-5 text-center space-y-2 text-[13px] text-[#718096]">
+            <div>
+              Forgot your password?{' '}
+              <Link to="/forgot-password" className="font-semibold text-[#FF5A1F] hover:underline">
+                Reset password
+              </Link>
+            </div>
+            <div>
+              Don&apos;t have an account?{' '}
+              <Link to="/signup" className="font-semibold text-[#FF5A1F] hover:underline">
+                Sign up
+              </Link>
+            </div>
+            <p className="pt-2 text-[11.5px] text-[#94A3B8]">
+              By continuing, you agree to our{' '}
+              <a href="#terms" className="underline hover:text-[#475569]">Terms of Service</a> and{' '}
+              <a href="#privacy" className="underline hover:text-[#475569]">Privacy Policy</a>.
+            </p>
+          </div>
         </div>
       </div>
     </div>

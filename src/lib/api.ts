@@ -15,44 +15,87 @@ export class ApiError extends Error {
 }
 
 type Options = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   signal?: AbortSignal
 }
 
+const inflightGets = new Map<string, Promise<any>>()
+const getCache = new Map<string, { ts: number; data: any }>()
+const GET_CACHE_TTL_MS = 2500
+
+export function invalidateApiCache(prefix?: string) {
+  if (!prefix) {
+    getCache.clear()
+    return
+  }
+  for (const key of getCache.keys()) {
+    if (key.startsWith(prefix)) getCache.delete(key)
+  }
+}
+
 export async function api<T = any>(path: string, options: Options = {}): Promise<T> {
-  const init: RequestInit = {
-    method: options.method ?? 'GET',
-    credentials: 'same-origin',
-    headers: {},
-    signal: options.signal,
-  }
-  if (options.body !== undefined) {
-    init.headers = { 'content-type': 'application/json' }
-    init.body = JSON.stringify(options.body)
-  }
-  const response = await fetch(path, init)
-  const contentType = response.headers.get('content-type') ?? ''
-  if (!response.ok) {
-    let payload: any = null
-    if (contentType.includes('application/json')) payload = await response.json().catch(() => null)
-    const error = new ApiError(
-      (payload as any)?.error?.message ?? `Request failed (${response.status})`,
-      (payload as any)?.error?.code ?? 'HTTP_ERROR',
-      response.status,
-      (payload as any)?.error?.fields,
-    )
-    if (response.status === 401 && !path.startsWith('/api/auth/login')) {
-      window.dispatchEvent(new CustomEvent('gofox:unauthorized'))
+  const method = options.method ?? 'GET'
+  if (method !== 'GET') {
+    // Any mutation invalidates short-lived GET cache to guarantee fresh reads
+    getCache.clear()
+  } else if (!options.signal) {
+    const cached = getCache.get(path)
+    if (cached && Date.now() - cached.ts < GET_CACHE_TTL_MS) {
+      return cached.data as T
     }
-    throw error
+    const inflight = inflightGets.get(path)
+    if (inflight) return inflight as Promise<T>
   }
-  if (contentType.includes('application/json')) return (await response.json()) as T
-  return (await response.text()) as unknown as T
+
+  const run = (async () => {
+    const init: RequestInit = {
+      method,
+      credentials: 'same-origin',
+      headers: {},
+      signal: options.signal,
+    }
+    if (options.body !== undefined) {
+      init.headers = { 'content-type': 'application/json' }
+      init.body = JSON.stringify(options.body)
+    }
+    const response = await fetch(path, init)
+    const contentType = response.headers.get('content-type') ?? ''
+    if (!response.ok) {
+      let payload: any = null
+      if (contentType.includes('application/json')) payload = await response.json().catch(() => null)
+      const error = new ApiError(
+        (payload as any)?.error?.message ?? `Request failed (${response.status})`,
+        (payload as any)?.error?.code ?? 'HTTP_ERROR',
+        response.status,
+        (payload as any)?.error?.fields,
+      )
+      if (response.status === 401 && !path.startsWith('/api/auth/login')) {
+        window.dispatchEvent(new CustomEvent('gofox:unauthorized'))
+      }
+      throw error
+    }
+    const data = contentType.includes('application/json') ? await response.json() : await response.text()
+    if (method === 'GET') {
+      getCache.set(path, { ts: Date.now(), data })
+    }
+    return data as T
+  })()
+
+  if (method === 'GET' && !options.signal) {
+    inflightGets.set(path, run)
+    try {
+      return await run
+    } finally {
+      inflightGets.delete(path)
+    }
+  }
+  return run
 }
 
 export const get = <T = any>(path: string) => api<T>(path)
 export const post = <T = any>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body })
+export const put = <T = any>(path: string, body?: unknown) => api<T>(path, { method: 'PUT', body })
 export const patch = <T = any>(path: string, body?: unknown) => api<T>(path, { method: 'PATCH', body })
 export const del = <T = any>(path: string) => api<T>(path, { method: 'DELETE' })
 

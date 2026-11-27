@@ -1,24 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
   Building2,
   Check,
   Copy,
-  Eye,
   FileText,
-  Globe,
   Info,
-  KeyRound,
   Layers,
   LayoutGrid,
   Palette,
   Plug,
-  Plus,
   RefreshCw,
+  RotateCcw,
   Search,
-  Shield,
   ShieldCheck,
   Sliders,
+  Sparkles,
   Sun,
   Upload,
   User,
@@ -26,16 +23,25 @@ import {
   Wallet,
 } from 'lucide-react'
 import { get, patch, post, del, type Row } from '../lib/api'
-import { Link, usePath } from '../lib/router'
 import { useApp, useFetch } from '../lib/app-context'
 import { formatDateTime, initials, titleCase } from '../lib/format'
+import { Link } from '../lib/router'
 import {
   THEME_PRESETS,
   DEFAULT_THEME_CONFIG,
+  FONT_FAMILY_MAP,
+  FONT_SIZE_MAP,
+  FONT_WEIGHT_MAP,
+  LINE_HEIGHT_MAP,
+  LETTER_SPACING_MAP,
   type ThemeId,
   type Density,
   type Radius,
   type FontFamily,
+  type FontSizeScale,
+  type FontWeightScale,
+  type LineHeightScale,
+  type LetterSpacingScale,
   type SidebarStyle,
   type ColorMode,
 } from '../lib/theme'
@@ -62,8 +68,15 @@ export function AccountSettingsPage() {
   const { toast } = useApp()
   const users = useFetch<{ users: Row[]; invitations: Row[] }>('/api/users')
   const org = useFetch<{ org: Row }>('/api/org')
+  const entitlements = useFetch<{
+    tier: string
+    family: string
+    status: string
+    usage: Record<string, { current: number; limit: number | null; percent: number }>
+  }>('/api/entitlements/usage')
   const [inviteOpen, setInviteOpen] = useState(false)
   const [invite, setInvite] = useState({ email: '', role: 'sales' })
+  const [inviteSubmitting, setInviteSubmitting] = useState(false)
   const [userSearch, setUserSearch] = useState('')
 
   if (users.loading || org.loading) return <Spinner label="Loading account" />
@@ -74,27 +87,77 @@ export function AccountSettingsPage() {
     const term = userSearch.toLowerCase()
     return `${u.name ?? ''} ${u.email ?? ''} ${u.role ?? ''}`.toLowerCase().includes(term)
   })
+  const invitations = users.data.invitations || []
 
   return (
     <SettingsShell>
       <div className="p-5 space-y-5">
-        {/* Top Header matching Screenshot 6 */}
+        {/* Subscription Plan & Entitlements Usage Strip */}
+        {entitlements.data?.usage && (
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Subscription Entitlement Plan</span>
+                  <span className="rounded-full bg-orange-50 border border-orange-200 px-2.5 py-0.5 text-xs font-extrabold uppercase text-[#FF641E]">
+                    {entitlements.data.tier} Tier
+                  </span>
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700 capitalize">
+                    {entitlements.data.status}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Server-enforced capacity quotas, marketing allowances, and seat allocations.
+                </p>
+              </div>
+              <Link
+                to="/membership-plans"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF641E] hover:bg-[#E55515] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors shrink-0"
+              >
+                <span>Upgrade Plan / Purchase Seats</span>
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+              {[
+                { label: 'Contacts', key: 'contacts' },
+                { label: 'Leads / Mo', key: 'leads' },
+                { label: 'User Seats', key: 'users' },
+                { label: 'Storage', key: 'storage_mb', unit: 'MB' },
+              ].map(({ label, key, unit }) => {
+                const u = entitlements.data.usage[key]
+                if (!u) return null
+                return (
+                  <div key={key} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                      <span>{label}</span>
+                      <span>{u.percent}%</span>
+                    </div>
+                    <div className="mt-1 text-sm font-extrabold text-[#142B4A]">
+                      {u.current.toLocaleString()} / {u.limit ? u.limit.toLocaleString() : '∞'} {unit || ''}
+                    </div>
+                    <div className="mt-2 h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                      <div
+                        className={cx(
+                          'h-full rounded-full transition-all',
+                          u.percent > 90 ? 'bg-rose-500' : u.percent > 75 ? 'bg-amber-500' : 'bg-[#FF641E]'
+                        )}
+                        style={{ width: `${Math.min(100, Math.max(3, u.percent))}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[18px] font-bold text-ink tracking-tight">Users</h2>
-          <div className="flex items-center gap-2">
-            <Button size="sm" onClick={() => setInviteOpen(true)}>
-              <Plus size={13} /> Add user
-            </Button>
-            <button
-              onClick={() => setInviteOpen(true)}
-              className="gx-btn gx-btn-sm bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-4 rounded-lg shadow-sm transition flex items-center gap-1.5"
-            >
-              <UserPlus size={13} /> Invite user
-            </button>
-          </div>
+          <Button size="sm" variant="primary" onClick={() => setInviteOpen(true)}>
+            <UserPlus size={13} /> Invite user
+          </Button>
         </div>
 
-        {/* Search Box */}
         <div className="relative max-w-md">
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
@@ -105,114 +168,102 @@ export function AccountSettingsPage() {
           />
         </div>
 
-        {/* Lead Partners Card - Matching Screenshot 6 */}
-        <Card className="overflow-hidden bg-surface border-line shadow-xs">
-          <div className="border-b border-line p-4">
-            <h3 className="text-[13.5px] font-bold text-ink">Lead partners</h3>
-            <p className="text-[11.5px] text-muted mt-0.5">
-              External partners invited from Add user or Invite user. They use the partner portal only.
-            </p>
-          </div>
-          <table className="w-full text-left text-[12px]">
-            <thead className="border-b border-line bg-surface-2/60 text-[11px] font-semibold text-muted uppercase">
-              <tr>
-                <th className="px-4 py-2.5">Name</th>
-                <th className="px-4 py-2.5">Email</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5">Commission</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={5} className="px-4 py-7 text-center text-muted">
-                  No lead partners yet. Choose Lead partner in Add user or Invite user.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </Card>
-
-        {/* Team Members Card */}
         <Card className="overflow-hidden bg-surface border-line shadow-xs">
           <div className="border-b border-line p-4 flex items-center justify-between">
             <div>
               <h3 className="text-[13.5px] font-bold text-ink">Team members</h3>
-              <p className="text-[11.5px] text-muted mt-0.5">
-                Internal organization users and their assigned system permissions.
-              </p>
+              <p className="text-[11.5px] text-muted mt-0.5">Workspace users and their assigned roles.</p>
             </div>
             <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
               {filteredUsers.length} members
             </span>
           </div>
-          <table className="w-full text-left text-[12px]">
-            <thead className="border-b border-line bg-surface-2/60 text-[11px] font-semibold text-muted uppercase">
-              <tr>
-                <th className="px-4 py-2.5">Name</th>
-                <th className="px-4 py-2.5">Email</th>
-                <th className="px-4 py-2.5">Role</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {filteredUsers.map((user) => (
-                <tr key={user.id} className="hover:bg-surface-2/40 transition">
-                  <td className="px-4 py-3 font-semibold text-ink">{user.name}</td>
-                  <td className="px-4 py-3 text-muted">{user.email}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded bg-sky-50 border border-sky-200 text-sky-700 px-2 py-0.5 text-[11px] font-semibold capitalize">
-                      {user.role}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 text-[11px]">
-                      Active
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button size="sm" onClick={() => toast(`Managing ${user.name}`, 'good')}>
-                      Manage
-                    </Button>
-                  </td>
+          {filteredUsers.length ? (
+            <table className="w-full text-left text-[12px]">
+              <thead className="border-b border-line bg-surface-2/60 text-[11px] font-semibold text-muted uppercase">
+                <tr>
+                  <th className="px-4 py-2.5">Name</th>
+                  <th className="px-4 py-2.5">Email</th>
+                  <th className="px-4 py-2.5">Role</th>
+                  <th className="px-4 py-2.5">Status</th>
                 </tr>
-              ))}
-              {(users.data.invitations || []).map((inv) => (
-                <tr key={inv.id} className="hover:bg-surface-2/40 transition bg-amber-50/20 dark:bg-amber-950/10">
-                  <td className="px-4 py-3 font-medium text-ink flex items-center gap-2">
-                    <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
-                    <span>Invited Member</span>
-                  </td>
-                  <td className="px-4 py-3 text-muted">{inv.email}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded bg-amber-50 border border-amber-200 text-amber-700 px-2 py-0.5 text-[11px] font-semibold capitalize">
-                      {inv.role}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 font-semibold px-2 py-0.5 text-[11px]">
-                      Pending Invite
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button size="sm" variant="ghost" onClick={async () => {
-                      await del(`/api/resources/invitations/${inv.id}`)
-                      toast('Invitation revoked.', 'good')
-                      users.reload()
-                    }}>
-                      Revoke
-                    </Button>
-                  </td>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filteredUsers.map((user) => (
+                  <tr key={user.id} className="hover:bg-surface-2/40 transition">
+                    <td className="px-4 py-3 font-semibold text-ink">{user.name}</td>
+                    <td className="px-4 py-3 text-muted">{user.email}</td>
+                    <td className="px-4 py-3">
+                      <span className="rounded bg-sky-50 border border-sky-200 text-sky-700 px-2 py-0.5 text-[11px] font-semibold capitalize">
+                        {user.role}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3"><StatusBadge value={user.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <EmptyState title="No users found" description="Try a different name, email, or role." />
+          )}
+        </Card>
+
+        <Card className="overflow-hidden bg-surface border-line shadow-xs">
+          <div className="border-b border-line p-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-[13.5px] font-bold text-ink">Invitations</h3>
+              <p className="text-[11.5px] text-muted mt-0.5">Delivery requires a connected Gmail account; failed delivery is reported instead of marked as sent.</p>
+            </div>
+            <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">{invitations.length}</span>
+          </div>
+          {invitations.length ? (
+            <table className="w-full text-left text-[12px]">
+              <thead className="border-b border-line bg-surface-2/60 text-[11px] font-semibold text-muted uppercase">
+                <tr>
+                  <th className="px-4 py-2.5">Email</th>
+                  <th className="px-4 py-2.5">Role</th>
+                  <th className="px-4 py-2.5">Status</th>
+                  <th className="px-4 py-2.5">Invited</th>
+                  <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {invitations.map((inv) => (
+                  <tr key={inv.id} className="hover:bg-surface-2/40 transition">
+                    <td className="px-4 py-3 font-medium text-ink">{inv.email}</td>
+                    <td className="px-4 py-3 capitalize text-muted">{inv.role}</td>
+                    <td className="px-4 py-3"><StatusBadge value={inv.status} /></td>
+                    <td className="px-4 py-3 text-muted">{formatDateTime(inv.created_at)}</td>
+                    <td className="px-4 py-3 text-right">
+                      {inv.status === 'pending' ? (
+                        <Button size="sm" variant="ghost" onClick={async () => {
+                          try {
+                            await del(`/api/resources/invitations/${inv.id}`)
+                            toast('Invitation revoked.', 'good')
+                            users.reload()
+                          } catch (error: any) {
+                            toast(error?.message ?? 'Could not revoke the invitation.', 'bad')
+                          }
+                        }}>
+                          Revoke invite
+                        </Button>
+                      ) : <span className="text-faint">—</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <EmptyState title="No invitations yet" description="Invitations you send will appear here." />
+          )}
         </Card>
       </div>
 
       <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite Team Member">
         <div className="space-y-3.5 p-1 text-[13px]">
+          <p className="rounded-lg border border-line bg-surface-2 p-3 text-[11.5px] text-muted">
+            Invitation emails are sent through the connected Gmail account. The recipient must already have a workspace account; this email directs them to sign in or contact the inviter for access setup.
+          </p>
           <FormRow label="Email Address">
             <input
               className="gx-input"
@@ -241,19 +292,24 @@ export function AccountSettingsPage() {
           <Button
             size="sm"
             variant="primary"
+            disabled={inviteSubmitting || !invite.email.trim()}
             onClick={async () => {
               if (!invite.email.trim()) return
+              setInviteSubmitting(true)
               try {
-                await post('/api/invitations', invite)
-                toast(`Invitation sent to ${invite.email}`, 'good')
+                const result = await post<{ delivery: string; message: string }>('/api/invitations', invite)
+                toast(`Invitation created for ${invite.email}`, 'good')
                 setInviteOpen(false)
+                setInvite({ email: '', role: 'sales' })
                 users.reload()
               } catch (err: any) {
                 toast(err?.message ?? 'Could not send invitation.', 'bad')
+              } finally {
+                setInviteSubmitting(false)
               }
             }}
           >
-            Send Invitation
+            {inviteSubmitting ? 'Sending…' : 'Send Invitation'}
           </Button>
         </div>
       </Modal>
@@ -263,7 +319,9 @@ export function AccountSettingsPage() {
 
 
 export function ProfileSettingsPage() {
-  const { me, toast, refreshMe } = useApp()
+  const { me, meta, toast, refreshMe } = useApp()
+  const organization = useFetch<{ org: Row }>('/api/org')
+  const [activeTab, setActiveTab] = useState<'general' | 'regional' | 'advanced'>('general')
   const [form, setForm] = useState({
     name: '',
     title: '',
@@ -273,21 +331,46 @@ export function ProfileSettingsPage() {
     avatar_url: '',
     photo_url: '',
   })
+  const [orgForm, setOrgForm] = useState<Record<string, string>>({
+    name: '',
+    logo_url: '',
+    website: '',
+    phone: '',
+    address: '',
+    city: '',
+    country: '',
+  })
   const [busy, setBusy] = useState(false)
+  const [orgBusy, setOrgBusy] = useState(false)
+  const canManageSettings = Boolean(meta?.permissions.canManageSettings)
 
   useEffect(() => {
     if (me) {
       setForm({
-        name: me.name || 'vishnu m',
+        name: me.name ?? '',
         title: me.title ?? '',
-        phone: '',
-        timezone: me.timezone ?? 'Asia/Kolkata',
+        phone: me.phone ?? '',
+        timezone: me.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC',
         locale: me.locale || 'en',
         avatar_url: me.avatar_url ?? me.photo_url ?? '',
         photo_url: me.photo_url ?? me.avatar_url ?? '',
       })
     }
   }, [me])
+
+  useEffect(() => {
+    const org = organization.data?.org
+    if (!org) return
+    setOrgForm({
+      name: String(org.name ?? ''),
+      logo_url: String(org.logo_url ?? ''),
+      website: String(org.website ?? ''),
+      phone: String(org.phone ?? ''),
+      address: String(org.address ?? ''),
+      city: String(org.city ?? ''),
+      country: String(org.country ?? ''),
+    })
+  }, [organization.data])
 
   if (!me) return null
 
@@ -296,21 +379,31 @@ export function ProfileSettingsPage() {
       <div className="p-5 space-y-5">
         <h2 className="text-[18px] font-bold text-ink tracking-tight">Profile Settings</h2>
 
-        {/* Sub-tabs: General, Date & Time, Advanced Settings matching Screenshot 7 */}
+        {/* Sub-tabs */}
         <div className="flex items-center gap-6 border-b border-line text-[13px]">
-          <button className="relative pb-2.5 text-[#FF5900] font-semibold">
-            General
-            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#FF5900]" />
-          </button>
-          <button className="pb-2.5 text-muted hover:text-ink font-medium">Date & Time</button>
-          <button className="pb-2.5 text-muted hover:text-ink font-medium">Advanced Settings</button>
+          {([
+            ['general', 'General'],
+            ['regional', 'Date & Region'],
+            ['advanced', 'Advanced Settings'],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setActiveTab(key)}
+              className={`relative pb-2.5 font-medium ${activeTab === key ? 'font-semibold text-accent' : 'text-muted hover:text-ink'}`}
+            >
+              {label}
+              {activeTab === key ? <div className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-accent" /> : null}
+            </button>
+          ))}
         </div>
 
-        {/* Card 1: Personal Information matching Screenshot 7 */}
+        {activeTab === 'general' ? (
+        <>
+        {/* Card 1: Personal Information */}
         <Card className="p-5 bg-surface border-line shadow-xs">
           <div className="flex items-start justify-between gap-4 border-b border-line pb-4 mb-4">
             <div className="flex items-start gap-3">
-              <div className="size-9 rounded-xl bg-orange-50 text-[#FF5900] flex items-center justify-center shrink-0">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
                 <User size={16} />
               </div>
               <div>
@@ -323,10 +416,10 @@ export function ProfileSettingsPage() {
             <div className="flex items-center gap-2">
               <span className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-1 text-[11px] font-medium text-ink flex items-center gap-1.5">
                 <Building2 size={12} className="text-muted" />
-                Organization: <strong className="font-semibold">{me.org_name || 'Ftprotech'}</strong>
+                Organization: <strong className="font-semibold">{me.org_name || 'Workspace'}</strong>
               </span>
               <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700">
-                Role: Admin
+                Role: <strong className="font-semibold">{titleCase(me.role ?? '')}</strong>
               </span>
             </div>
           </div>
@@ -342,12 +435,12 @@ export function ProfileSettingsPage() {
                   className="size-14 rounded-full object-cover border border-line shadow-xs"
                 />
               ) : (
-                <div className="size-14 rounded-full bg-[#FF5900] text-white flex items-center justify-center font-bold text-xl shadow-xs">
+                <div className="flex size-14 items-center justify-center rounded-full bg-accent text-xl font-bold text-white shadow-xs">
                   {initials(form.name || me.name) || 'V'}
                 </div>
               )}
               <div>
-                <label className="cursor-pointer gx-btn gx-btn-sm bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-4 py-1.5 rounded-lg shadow-sm inline-flex items-center gap-1.5 text-[12px] transition">
+                <label className="gx-btn gx-btn-primary gx-btn-sm inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 text-[12px] font-semibold text-white shadow-sm transition">
                   <Upload size={13} /> Upload avatar
                   <input
                     type="file"
@@ -356,6 +449,16 @@ export function ProfileSettingsPage() {
                     onChange={(e) => {
                       const file = e.target.files?.[0]
                       if (file) {
+                        if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+                          toast('Choose a JPG, PNG, GIF, or WEBP image.', 'bad')
+                          e.target.value = ''
+                          return
+                        }
+                        if (file.size > 1 * 1024 * 1024) {
+                          toast('Profile photo must be 1 MB or smaller so it can be stored safely.', 'bad')
+                          e.target.value = ''
+                          return
+                        }
                         const reader = new FileReader()
                         reader.onload = (ev) => {
                           const url = ev.target?.result as string
@@ -368,7 +471,7 @@ export function ProfileSettingsPage() {
                   />
                 </label>
                 <p className="text-[11px] text-muted mt-1.5">
-                  Only JPG, PNG, GIF and WEBP files are supported (max 2 MB).
+                  JPG, PNG, GIF or WEBP · maximum 1 MB.
                 </p>
               </div>
             </div>
@@ -382,14 +485,14 @@ export function ProfileSettingsPage() {
                 className="gx-input text-[13px]"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="vishnu m"
+                placeholder="Your name"
               />
             </div>
             <div>
               <label className="block text-[12px] font-semibold text-ink mb-1.5">Email</label>
               <input
                 className="gx-input text-[13px]"
-                value={me.email || 'vishnu.m0827@gmail.com'}
+                value={me.email ?? ''}
                 readOnly
               />
             </div>
@@ -397,7 +500,7 @@ export function ProfileSettingsPage() {
               <label className="block text-[12px] font-semibold text-ink mb-1.5">Role</label>
               <input
                 className="gx-input text-[13px] bg-surface-2/40 cursor-not-allowed"
-                value="Admin"
+                value={titleCase(me.role ?? '')}
                 readOnly
               />
             </div>
@@ -405,8 +508,26 @@ export function ProfileSettingsPage() {
               <label className="block text-[12px] font-semibold text-ink mb-1.5">Currency</label>
               <input
                 className="gx-input text-[13px]"
-                value="INR"
+                value={me.currency ?? 'USD'}
                 readOnly
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-semibold text-ink mb-1.5">Job title</label>
+              <input
+                className="gx-input text-[13px]"
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                placeholder="Sales Manager"
+              />
+            </div>
+            <div>
+              <label className="block text-[12px] font-semibold text-ink mb-1.5">Phone</label>
+              <input
+                className="gx-input text-[13px]"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                placeholder="+1 555 0100"
               />
             </div>
           </div>
@@ -426,7 +547,7 @@ export function ProfileSettingsPage() {
                 }
               }}
               disabled={busy}
-              className="gx-btn gx-btn-sm bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-4 rounded-lg shadow-sm"
+              className="gx-btn gx-btn-primary gx-btn-sm rounded-lg px-4 font-semibold text-white shadow-sm"
             >
               Save changes
             </button>
@@ -436,7 +557,7 @@ export function ProfileSettingsPage() {
         {/* Card 2: Company Letterhead matching Screenshot 7 */}
         <Card className="p-5 bg-surface border-line shadow-xs">
           <div className="flex items-start gap-3 border-b border-line pb-4 mb-4">
-            <div className="size-9 rounded-xl bg-orange-50 text-[#FF5900] flex items-center justify-center shrink-0">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
               <FileText size={16} />
             </div>
             <div>
@@ -448,23 +569,112 @@ export function ProfileSettingsPage() {
           </div>
 
           <div className="space-y-4">
-            <div>
-              <label className="block text-[12px] font-semibold text-ink mb-1.5">Company name</label>
-              <input
-                className="gx-input text-[13px]"
-                value={me.org_name || 'Ftprotech'}
-                readOnly
-              />
-            </div>
-            <div>
-              <label className="block text-[12px] font-semibold text-ink mb-1.5">Company logo</label>
-              <div className="rounded-xl border border-dashed border-line p-5 text-center bg-surface-2/30">
-                <Upload size={20} className="mx-auto text-muted mb-1" />
-                <span className="text-[12px] text-muted">Upload company logo (PNG, JPG up to 2MB)</span>
-              </div>
-            </div>
+            {organization.loading ? <Spinner label="Loading organization profile" /> : organization.error ? (
+              <ErrorState message={organization.error.message} onRetry={organization.reload} />
+            ) : (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormRow label="Company name">
+                    <input className="gx-input" value={orgForm.name} onChange={(event) => setOrgForm({ ...orgForm, name: event.target.value })} />
+                  </FormRow>
+                  <FormRow label="Company logo URL" hint="Use a publicly accessible HTTPS image URL.">
+                    <input className="gx-input" type="url" value={orgForm.logo_url} onChange={(event) => setOrgForm({ ...orgForm, logo_url: event.target.value })} placeholder="https://example.com/logo.png" />
+                  </FormRow>
+                  <FormRow label="Website">
+                    <input className="gx-input" type="url" value={orgForm.website} onChange={(event) => setOrgForm({ ...orgForm, website: event.target.value })} placeholder="https://example.com" />
+                  </FormRow>
+                  <FormRow label="Business phone">
+                    <input className="gx-input" type="tel" value={orgForm.phone} onChange={(event) => setOrgForm({ ...orgForm, phone: event.target.value })} />
+                  </FormRow>
+                  <FormRow label="Address">
+                    <input className="gx-input" value={orgForm.address} onChange={(event) => setOrgForm({ ...orgForm, address: event.target.value })} />
+                  </FormRow>
+                  <FormRow label="City">
+                    <input className="gx-input" value={orgForm.city} onChange={(event) => setOrgForm({ ...orgForm, city: event.target.value })} />
+                  </FormRow>
+                  <FormRow label="Country">
+                    <input className="gx-input" value={orgForm.country} onChange={(event) => setOrgForm({ ...orgForm, country: event.target.value })} />
+                  </FormRow>
+                </div>
+                {orgForm.logo_url ? (
+                  <div className="flex items-center gap-3 rounded-lg border border-line bg-surface-2 p-3">
+                    <img src={orgForm.logo_url} alt="Company logo preview" className="max-h-12 max-w-36 object-contain" />
+                    <span className="text-[11px] text-muted">Logo preview for document letterheads</span>
+                  </div>
+                ) : null}
+                <div className="flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={orgBusy}
+                    disabled={!canManageSettings || !orgForm.name.trim()}
+                    onClick={async () => {
+                      setOrgBusy(true)
+                      try {
+                        await patch('/api/org', orgForm)
+                        await organization.reload()
+                        await refreshMe()
+                        toast('Company letterhead settings saved.', 'good')
+                      } catch (error: any) {
+                        toast(error?.message ?? 'Could not save company details.', 'bad')
+                      } finally {
+                        setOrgBusy(false)
+                      }
+                    }}
+                  >
+                    Save company details
+                  </Button>
+                </div>
+                {!canManageSettings ? <p className="text-[11px] text-muted">Your role can view but not edit organization settings.</p> : null}
+              </>
+            )}
           </div>
         </Card>
+        </>
+        ) : activeTab === 'regional' ? (
+          <Card className="p-5">
+            <h3 className="text-[14px] font-bold text-ink">Date, time & region</h3>
+            <p className="mt-1 text-[12px] text-muted">Choose how dates and times are displayed across GoFox.</p>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              <FormRow label="Timezone">
+                <input className="gx-input" value={form.timezone} onChange={(event) => setForm({ ...form, timezone: event.target.value })} />
+              </FormRow>
+              <FormRow label="Language">
+                <select className="gx-select" value={form.locale} onChange={(event) => setForm({ ...form, locale: event.target.value })}>
+                  <option value="en">English</option>
+                  <option value="hi">Hindi</option>
+                  <option value="es">Spanish</option>
+                  <option value="fr">French</option>
+                </select>
+              </FormRow>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button className="gx-btn gx-btn-primary gx-btn-sm" disabled={busy} onClick={async () => {
+                setBusy(true)
+                try {
+                  await patch('/api/auth/profile', form)
+                  await refreshMe()
+                  toast('Regional preferences updated.', 'good')
+                } catch (error: any) {
+                  toast(error?.message ?? 'Could not update preferences.', 'bad')
+                } finally {
+                  setBusy(false)
+                }
+              }}>Save preferences</button>
+            </div>
+          </Card>
+        ) : (
+          <Card className="p-5">
+            <h3 className="text-[14px] font-bold text-ink">Advanced profile settings</h3>
+            <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-muted">
+              Security sessions, connected devices, API access, and account recovery controls are managed in Account & Users and Connected Apps.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link to="/settings/account" className="gx-btn gx-btn-sm">Manage account & users</Link>
+              <Link to="/settings/apps" className="gx-btn gx-btn-sm">Connected apps</Link>
+            </div>
+          </Card>
+        )}
       </div>
     </SettingsShell>
   )
@@ -474,12 +684,24 @@ export function ProfileSettingsPage() {
 export function FinancialSettingsPage() {
   const { meta, toast } = useApp()
   const org = useFetch<{ org: Row; integrations: Row[] }>('/api/org')
+  const currencyData = useFetch<{ baseCurrency: string; supportedCurrencies: string[]; rates: Row[] }>('/api/currencies')
   const docs = useFetch<{ data: Row[] }>('/api/resources/documents?doc_type=invoice&limit=50')
   const [currency, setCurrency] = useState('USD')
+  const [currencies, setCurrencies] = useState<string[]>(['USD'])
+  const [currencyBusy, setCurrencyBusy] = useState(false)
+  const [rateFrom, setRateFrom] = useState('USD')
+  const [rateTo, setRateTo] = useState('INR')
+  const [rateValue, setRateValue] = useState('')
+  const [rateBusy, setRateBusy] = useState(false)
   const [tickBusy, setTickBusy] = useState(false)
 
   useEffect(() => {
-    if (org.data?.org) setCurrency(String(org.data.org.currency))
+    if (org.data?.org) {
+      const defaultCurrency = String(org.data.org.currency ?? 'USD')
+      const supported = String(org.data.org.currencies ?? defaultCurrency).split(',').map((code) => code.trim()).filter(Boolean)
+      setCurrency(defaultCurrency)
+      setCurrencies(supported.includes(defaultCurrency) ? supported : [defaultCurrency, ...supported])
+    }
   }, [org.data])
 
   if (org.loading) return <Spinner label="Loading financial settings" />
@@ -504,34 +726,123 @@ export function FinancialSettingsPage() {
           <h3 className="mb-3 text-[13px] font-semibold">Currency</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <FormRow label="Default currency">
-              <select className="gx-select" value={currency} onChange={(event) => setCurrency(event.target.value)}>
-                {['USD', 'EUR', 'GBP', 'INR', 'AED'].map((code) => <option key={code}>{code}</option>)}
+              <select
+                className="gx-select"
+                value={currency}
+                onChange={(event) => {
+                  const nextCurrency = event.target.value
+                  setCurrency(nextCurrency)
+                  setCurrencies((current) => current.includes(nextCurrency) ? current : [...current, nextCurrency])
+                }}
+              >
+                {['USD', 'EUR', 'GBP', 'INR', 'AED', 'CAD', 'AUD', 'SGD', 'JPY'].map((code) => <option key={code}>{code}</option>)}
               </select>
             </FormRow>
-            <FormRow label="Supported currencies">
-              <input className="gx-input" value={String(org.data.org.currencies ?? '')} readOnly />
-            </FormRow>
+            <fieldset>
+              <legend className="mb-1.5 text-[12px] font-medium text-ink">Supported currencies</legend>
+              <div className="flex flex-wrap gap-2">
+                {['USD', 'EUR', 'GBP', 'INR', 'AED', 'CAD', 'AUD', 'SGD', 'JPY'].map((code) => (
+                  <label key={code} className="flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[11.5px]">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--color-accent)]"
+                      checked={currencies.includes(code)}
+                      onChange={(event) => {
+                        const next = event.target.checked
+                          ? [...new Set([...currencies, code])]
+                          : currencies.filter((item) => item !== code)
+                        setCurrencies(next)
+                        if (!next.includes(currency) && next.length) setCurrency(next[0])
+                      }}
+                    />
+                    {code}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
           <Button
             size="sm"
             variant="primary"
             className="mt-3"
             onClick={async () => {
+              setCurrencyBusy(true)
               try {
-                await patch('/api/org', { currency })
+                await patch('/api/org', { currency, currencies: currencies.join(',') })
                 toast('Currency updated.', 'good')
                 org.reload()
               } catch (error: any) {
                 toast(error?.message ?? 'Could not update the currency.', 'bad')
+              } finally {
+                setCurrencyBusy(false)
               }
             }}
-            disabled={!meta?.permissions.canManageSettings}
+            loading={currencyBusy}
+            disabled={!meta?.permissions.canManageSettings || !currencies.length || !currencies.includes(currency)}
           >
             Save currency
           </Button>
           <p className="mt-2 text-[11px] text-muted">
-            Document totals are stored with the currency they were created in. Mixed currencies are never summed without conversion.
+            Historical deals and invoices retain their original transaction currency and exchange-rate snapshot when base currency changes.
           </p>
+
+          {/* Exchange Rate Management */}
+          <div className="mt-4 pt-4 border-t border-line space-y-3">
+            <h4 className="text-[12.5px] font-semibold text-ink">Exchange Rates</h4>
+            <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-center">
+              <select className="gx-select text-[12px]" value={rateFrom} onChange={(e) => setRateFrom(e.target.value)}>
+                {['USD', 'EUR', 'GBP', 'INR', 'AED', 'CAD', 'AUD', 'SGD', 'JPY'].map((c) => <option key={c}>{c}</option>)}
+              </select>
+              <select className="gx-select text-[12px]" value={rateTo} onChange={(e) => setRateTo(e.target.value)}>
+                {['USD', 'EUR', 'GBP', 'INR', 'AED', 'CAD', 'AUD', 'SGD', 'JPY'].map((c) => <option key={c}>{c}</option>)}
+              </select>
+              <input
+                type="number"
+                step="0.0001"
+                min="0"
+                placeholder="Rate"
+                value={rateValue}
+                onChange={(e) => setRateValue(e.target.value)}
+                className="gx-input text-[12px]"
+              />
+              <Button
+                size="sm"
+                variant="primary"
+                loading={rateBusy}
+                disabled={!meta?.permissions.canManageSettings || !rateValue || Number(rateValue) <= 0 || rateFrom === rateTo}
+                onClick={async () => {
+                  setRateBusy(true)
+                  try {
+                    await post('/api/currencies/rates', {
+                      from_currency: rateFrom,
+                      to_currency: rateTo,
+                      rate: Number(rateValue),
+                    })
+                    setRateValue('')
+                    currencyData.reload()
+                    toast(`Exchange rate ${rateFrom} → ${rateTo} saved.`, 'good')
+                  } catch (err: any) {
+                    toast(err?.message ?? 'Could not save exchange rate.', 'bad')
+                  } finally {
+                    setRateBusy(false)
+                  }
+                }}
+              >
+                Save Rate
+              </Button>
+            </div>
+
+            {(currencyData.data?.rates?.length ?? 0) > 0 && (
+              <div className="space-y-1 max-h-32 overflow-y-auto gx-scroll">
+                {currencyData.data?.rates.slice(0, 8).map((r) => (
+                  <div key={String(r.id)} className="flex items-center justify-between rounded-lg bg-surface-2 px-2.5 py-1.5 text-[11.5px]">
+                    <span className="font-medium text-ink">1 {String(r.from_currency)} = {String(r.rate)} {String(r.to_currency)}</span>
+                    <span className="text-faint">{String(r.effective_date)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </Card>
 
         <Card className="p-4">
@@ -629,6 +940,7 @@ export function ConnectedAppsPage() {
   const [from, setFrom] = useState('')
   const [busy, setBusy] = useState(false)
   const [logs, setLogs] = useState<Row[] | null>(null)
+  const [logsError, setLogsError] = useState<string | null>(null)
   const canManage = Boolean(meta?.permissions.canManageSettings)
   const [notice, setNotice] = useState(() => {
     const params = new URLSearchParams(window.location.search)
@@ -649,6 +961,30 @@ export function ConnectedAppsPage() {
     }
     return { tone: 'bad' as const, text: `${messages[failure] ?? 'The connection did not complete.'}${detail ? ` (${detail})` : ''}` }
   })
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reload()
+    }, 30_000)
+    return () => window.clearInterval(timer)
+  }, [reload])
+
+  useEffect(() => {
+    if (!detail) return
+    let active = true
+    setLogs(null)
+    setLogsError(null)
+    get<{ logs: Row[] }>(`/api/integrations/${detail.provider}/logs`)
+      .then((result) => {
+        if (active) setLogs(result.logs)
+      })
+      .catch((error: any) => {
+        if (active) setLogsError(error?.message ?? 'Could not load connection activity.')
+      })
+    return () => {
+      active = false
+    }
+  }, [detail?.provider])
 
   if (loading) return <Spinner label="Loading marketplace" />
   if (error || !data) return <ErrorState message={error?.message ?? 'Unavailable'} onRetry={reload} />
@@ -701,6 +1037,10 @@ export function ConnectedAppsPage() {
       })
       toast(`${connectModal.label} connected${result.account ? ` · ${result.account}` : ''}.`, 'good')
       setConnectModal(null)
+      setTwilioForm({ account_sid: '', auth_token: '', from_number: '' })
+      setWhatsappForm({ token: '', app_id: '', business_name: '' })
+      setSmtpForm({ smtp_server: '', smtp_port: '587', username: '', password: '', from_email: '', from_name: '' })
+      setElevenlabsForm({ api_key: '' })
       reload()
     } catch (err: any) {
       toast(err?.message ?? 'The provider rejected those credentials.', 'bad')
@@ -714,14 +1054,34 @@ export function ConnectedAppsPage() {
     setApiKey('')
     setFrom('')
     setLogs(null)
-    get<{ logs: Row[] }>(`/api/integrations/${item.provider}/logs`)
-      .then((result) => setLogs(result.logs))
-      .catch(() => setLogs([]))
+    setLogsError(null)
   }
 
-  const refreshDetail = (provider: string) => {
-    const next = items.find((item) => item.provider === provider) ?? null
-    if (next) setDetail(next)
+  const refreshDetail = async (provider: string) => {
+    try {
+      const result = await get<{ integrations: Integration[] }>('/api/integrations')
+      const next = result.integrations.find((item) => item.provider === provider)
+      if (next) setDetail((current) => current?.provider === provider ? next : current)
+    } catch (error: any) {
+      toast(error?.message ?? `Could not refresh ${provider} connection status.`, 'bad')
+    }
+  }
+
+  const closeConnect = () => {
+    if (busy) return
+    setConnectModal(null)
+    setTwilioForm({ account_sid: '', auth_token: '', from_number: '' })
+    setWhatsappForm({ token: '', app_id: '', business_name: '' })
+    setSmtpForm({ smtp_server: '', smtp_port: '587', username: '', password: '', from_email: '', from_name: '' })
+    setElevenlabsForm({ api_key: '' })
+  }
+
+  const closeDetail = () => {
+    setDetail(null)
+    setApiKey('')
+    setFrom('')
+    setLogs(null)
+    setLogsError(null)
   }
 
   const connect = async () => {
@@ -736,7 +1096,7 @@ export function ConnectedAppsPage() {
       toast(`${detail.label} connected${result.account ? ` · ${result.account}` : ''}.`, 'good')
       setApiKey('')
       reload()
-      refreshDetail(detail.provider)
+      await refreshDetail(detail.provider)
     } catch (err: any) {
       toast(err?.message ?? 'The provider rejected those credentials.', 'bad')
     } finally {
@@ -750,10 +1110,11 @@ export function ConnectedAppsPage() {
       const result = await post<{ account?: string }>(`/api/integrations/${provider}/test`, {})
       toast(`Connection verified${result.account ? ` · ${result.account}` : ''}.`, 'good')
       reload()
-      refreshDetail(provider)
+      await refreshDetail(provider)
     } catch (err: any) {
       toast(err?.message ?? 'The connection test failed.', 'bad')
       reload()
+      await refreshDetail(provider)
     } finally {
       setBusy(false)
     }
@@ -919,7 +1280,7 @@ export function ConnectedAppsPage() {
                   {item.status === 'connected' ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                       <span className="size-1.5 rounded-full bg-emerald-500" />
-                      1 account connected
+                      Connected
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-2 text-faint shrink-0">
@@ -962,7 +1323,7 @@ export function ConnectedAppsPage() {
       {/* Dedicated Connect Modals matching competitor screenshots */}
       <Modal
         open={Boolean(connectModal)}
-        onClose={() => !busy && setConnectModal(null)}
+        onClose={closeConnect}
         title={
           connectModal?.provider === 'twilio'
             ? 'Connect Send SMS (Twilio)'
@@ -997,7 +1358,7 @@ export function ConnectedAppsPage() {
                   </div>
                 </div>
                 <div className="flex justify-end items-center gap-2 pt-3 border-t border-line">
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setConnectModal(null)} disabled={busy}>
+                  <Button type="button" size="sm" variant="ghost" onClick={closeConnect} disabled={busy}>
                     Cancel
                   </Button>
                   <Button type="submit" size="sm" variant="primary" loading={busy} disabled={!elevenlabsForm.api_key.trim()}>
@@ -1162,13 +1523,13 @@ export function ConnectedAppsPage() {
 
       <Modal
         open={Boolean(detail)}
-        onClose={() => setDetail(null)}
+        onClose={closeDetail}
         title={detail ? `${detail.label} · ${detail.category}` : 'Integration'}
         wide
         footer={
           detail ? (
             <>
-              <Button size="sm" onClick={() => setDetail(null)}>Close</Button>
+              <Button size="sm" onClick={closeDetail}>Close</Button>
               {detail.status === 'connected' ? (
                 <>
                   <Button size="sm" onClick={() => void test(detail.provider)} loading={busy} disabled={!canManage}>
@@ -1254,7 +1615,26 @@ export function ConnectedAppsPage() {
 
             <div>
               <h4 className="mb-1.5 text-[12px] font-semibold">Connection activity</h4>
-              {logs === null ? (
+              {logsError ? (
+                  <p role="alert" className="text-[11.5px] text-danger">
+                    {logsError}{' '}
+                    <button
+                      className="font-semibold underline"
+                      onClick={async () => {
+                        setLogs(null)
+                        setLogsError(null)
+                        try {
+                          const result = await get<{ logs: Row[] }>(`/api/integrations/${detail.provider}/logs`)
+                          setLogs(result.logs)
+                        } catch (error: any) {
+                          setLogsError(error?.message ?? 'Could not load connection activity.')
+                        }
+                      }}
+                    >
+                      Retry
+                    </button>
+                  </p>
+                ) : logs === null ? (
                 <p className="text-[11.5px] text-muted">Loading…</p>
               ) : logs.length === 0 ? (
                 <p className="text-[11.5px] text-muted">No connection events recorded for this provider yet.</p>
@@ -1383,30 +1763,34 @@ export { EmailAccountsPage } from './email-accounts'
 export function IntegrationDetailPage({ provider }: { provider: string }) {
   const { toast, meta } = useApp()
   const { data, loading, error, reload } = useFetch<{ org: Row; integrations: Row[] }>('/api/org')
+  const [busy, setBusy] = useState(false)
   const canManage = Boolean(meta?.permissions.canManageSettings)
   const integration = data?.integrations.find((row) => row.provider === provider)
   const pm = PROVIDER_META[provider] ?? { name: titleCase(provider), description: 'Integration provider.', category: 'Other', scopes: [], setup: [] }
   const isOAuth = ['gmail', 'microsoft365'].includes(provider)
 
-  if (loading) return <Spinner label="Loading integration" />
-  if (error || !data) return <ErrorState message={error?.message ?? 'Unavailable'} onRetry={reload} />
+  if (loading) return <SettingsShell><Spinner label="Loading integration" /></SettingsShell>
+  if (error || !data) return <SettingsShell><ErrorState message={error?.message ?? 'Unavailable'} onRetry={reload} /></SettingsShell>
   if (!integration) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
-        <div className="text-[46px] font-semibold text-faint">404</div>
-        <h1 className="mt-1 text-[17px] font-semibold">Integration not found</h1>
-        <p className="mt-1 max-w-sm text-[12.5px] text-muted">The integration "{provider}" is not registered for this workspace. Check the provider name or contact your administrator.</p>
-        <Button size="sm" variant="primary" className="mt-4" onClick={() => window.location.assign('/settings/apps')}>Back to Connected Apps</Button>
-      </div>
+      <SettingsShell>
+        <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
+          <div className="text-[46px] font-semibold text-faint">404</div>
+          <h1 className="mt-1 text-[17px] font-semibold">Integration not found</h1>
+          <p className="mt-1 max-w-sm text-[12.5px] text-muted">The integration "{provider}" is not registered for this workspace. Check the provider name or contact your administrator.</p>
+          <Button size="sm" variant="primary" className="mt-4" onClick={() => window.location.assign('/settings/apps')}>Back to Connected Apps</Button>
+        </div>
+      </SettingsShell>
     )
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PageHeader title={pm.name} subtitle={pm.description}>
-        <Button size="sm" onClick={() => window.location.assign('/settings/apps')}>Back to all apps</Button>
-      </PageHeader>
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll p-5">
+    <SettingsShell>
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader title={pm.name} subtitle={pm.description}>
+          <Button size="sm" onClick={() => window.location.assign('/settings/apps')}>Back to all apps</Button>
+        </PageHeader>
+        <div className="min-h-0 flex-1 overflow-auto gx-scroll p-5">
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
           <div className="space-y-4">
             {/* Status card */}
@@ -1459,21 +1843,45 @@ export function IntegrationDetailPage({ provider }: { provider: string }) {
               <h3 className="mb-3 text-[13px] font-semibold">Actions</h3>
               <div className="flex flex-wrap gap-2">
                 {integration.status === 'connected' ? (
-                  <Button
-                    size="sm"
-                    onClick={async () => {
-                      try {
-                        await post(`/api/integrations/${provider}`, { action: 'disconnect' })
-                        toast(`${pm.name} disconnected.`, 'good')
-                        reload()
-                      } catch (err: any) {
-                        toast(err?.message ?? 'Could not disconnect.', 'bad')
-                      }
-                    }}
-                    disabled={!canManage}
-                  >
-                    Disconnect
-                  </Button>
+                  <>
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        setBusy(true)
+                        try {
+                          const result = await post<{ account?: string }>(`/api/integrations/${provider}/test`, {})
+                          toast(`Connection verified${result.account ? ` · ${result.account}` : ''}.`, 'good')
+                          reload()
+                        } catch (err: any) {
+                          toast(err?.message ?? 'The connection test failed.', 'bad')
+                          reload()
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                      disabled={!canManage || busy}
+                    >
+                      Test connection
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        setBusy(true)
+                        try {
+                          await post(`/api/integrations/${provider}`, { action: 'disconnect' })
+                          toast(`${pm.name} disconnected.`, 'good')
+                          reload()
+                        } catch (err: any) {
+                          toast(err?.message ?? 'Could not disconnect.', 'bad')
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                      disabled={!canManage || busy}
+                    >
+                      Disconnect
+                    </Button>
+                  </>
                 ) : isOAuth ? (
                   <Button
                     size="sm"
@@ -1522,13 +1930,18 @@ export function IntegrationDetailPage({ provider }: { provider: string }) {
               <h3 className="mb-2 text-[13px] font-semibold">Health</h3>
               <div className="flex items-center gap-2">
                 <span className={`size-2 rounded-full ${integration.status === 'connected' ? 'bg-good' : integration.status === 'error' ? 'bg-danger' : 'bg-faint'}`} />
-                <span className="text-[12px]">{integration.status === 'connected' ? 'Healthy' : integration.status === 'error' ? 'Error' : 'Not connected'}</span>
+                <span className="text-[12px]">
+                  {integration.status === 'connected'
+                    ? integration.mode === 'sandbox' ? 'Sandbox adapter' : 'Healthy'
+                    : integration.status === 'error' ? 'Error' : 'Not connected'}
+                </span>
               </div>
             </Card>
           </div>
         </div>
+        </div>
       </div>
-    </div>
+    </SettingsShell>
   )
 }
 
@@ -1537,6 +1950,14 @@ export function AuditLogPage() {
   const { meta } = useApp()
   const { data, loading, error, reload } = useFetch<{ data: Row[] }>('/api/audit')
   const [q, setQ] = useState('')
+  const [entityFilter, setEntityFilter] = useState('all')
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') reload()
+    }, 30_000)
+    return () => window.clearInterval(timer)
+  }, [reload])
 
   if (!meta?.permissions.canReadAudit) {
     return (
@@ -1551,14 +1972,40 @@ export function AuditLogPage() {
     )
   }
 
-  const rows = (data?.data ?? []).filter((row) => (q ? `${row.action} ${row.entity_type} ${row.actor ?? ''}`.toLowerCase().includes(q.toLowerCase()) : true))
+  const allRows = data?.data ?? []
+  const rows = allRows.filter((row) => {
+    const matchesSearch = q ? `${row.action} ${row.entity_type} ${row.actor ?? ''}`.toLowerCase().includes(q.toLowerCase()) : true
+    const matchesEntity = entityFilter === 'all' || row.entity_type === entityFilter
+    return matchesSearch && matchesEntity
+  })
+  const entityTypes = Array.from(new Set(allRows.map((row) => String(row.entity_type ?? 'system')).filter(Boolean))).sort()
 
   return (
     <SettingsShell>
       <div className="flex h-full min-h-0 flex-col">
         <PageHeader title="Audit log" subtitle={`${rows.length} entries · immutable, tenant-scoped`}>
+          <Button size="sm" onClick={reload}>
+            <RefreshCw size={13} /> Refresh
+          </Button>
           <input className="gx-input w-56" placeholder="Filter actions…" value={q} onChange={(event) => setQ(event.target.value)} />
+          <select className="gx-select w-auto" value={entityFilter} onChange={(event) => setEntityFilter(event.target.value)}>
+            <option value="all">All entities</option>
+            {entityTypes.map((entity) => <option key={entity} value={entity}>{titleCase(entity)}</option>)}
+          </select>
         </PageHeader>
+        <div className="grid grid-cols-2 gap-3 border-b border-line bg-surface p-4 lg:grid-cols-4">
+          {[
+            ['Total events', allRows.length, 'default'],
+            ['Create actions', allRows.filter((row) => String(row.action).includes('created') || String(row.action).includes('create')).length, 'good'],
+            ['Update actions', allRows.filter((row) => String(row.action).includes('updated') || String(row.action).includes('changed')).length, 'info'],
+            ['Unique actors', new Set(allRows.map((row) => String(row.actor ?? 'system'))).size, 'accent'],
+          ].map(([label, value, tone]) => (
+            <Card key={String(label)} className="p-3.5">
+              <div className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">{label}</div>
+              <div className={`mt-1 text-[18px] font-bold ${tone === 'good' ? 'text-good' : tone === 'accent' ? 'text-accent' : tone === 'info' ? 'text-info' : 'text-ink'} tabular-nums`}>{value}</div>
+            </Card>
+          ))}
+        </div>
         <div className="min-h-0 flex-1 overflow-auto gx-scroll">
           {loading ? <TableSkeleton /> : error ? <ErrorState message={error.message} onRetry={reload} /> : (
             <table className="gx-table">
@@ -1608,451 +2055,557 @@ export function SettingsHint({ children }: { children: React.ReactNode }) {
 }
 
 /* ---------------------------------------------------------------- Settings Shell */
-export const SETTINGS_NAV = [
-  {
-    group: 'Organization & Team',
-    items: [
-      { label: 'Account & Workspace', path: '/settings/account', icon: Shield },
-      { label: 'Profile & Password', path: '/settings/profile', icon: User },
-      { label: 'Roles & Permissions', path: '/settings/roles', icon: KeyRound },
-    ],
-  },
-  {
-    group: 'Personalization',
-    items: [
-      { label: 'Theme Gallery', path: '/settings/themes', icon: Palette },
-      { label: 'Language & Region', path: '/settings/language', icon: Globe },
-    ],
-  },
-  {
-    group: 'Sales & Communications',
-    items: [
-      { label: 'Financial & Currencies', path: '/settings/financial', icon: Wallet },
-      { label: 'Connected Apps', path: '/settings/apps', icon: Plug },
-    ],
-  },
-  {
-    group: 'Security & Audit',
-    items: [
-      { label: 'Audit Trail Logs', path: '/settings/audit', icon: ShieldCheck },
-    ],
-  },
-]
-
 export function SettingsShell({ children }: { children: React.ReactNode }) {
-  const path = usePath()
-  const { me } = useApp()
-  const [navSearch, setNavSearch] = useState('')
+  return (
+    <div className="h-full min-h-0 overflow-y-auto gx-scroll bg-canvas">
+      {children}
+    </div>
+  )
+}
 
-  const isEmailAccountsPath =
-    path.startsWith('/settings/email-accounts') ||
-    path.startsWith('/general-settings/email-accounts') ||
-    path === '/settings/email' ||
-    path === '/settings/mailboxes'
 
-  const isProfileMode = path.startsWith('/settings/profile') || isEmailAccountsPath
-
-  const topTabs = [
-    { label: 'Profile Settings', path: '/settings/profile', active: path.startsWith('/settings/profile') || isEmailAccountsPath },
-    { label: 'Account Settings', path: '/settings/account', active: path === '/settings/account' || path === '/settings/users' || path === '/settings/roles' },
-    { label: 'Website Settings', path: '/settings/apps', active: path.startsWith('/settings/apps') },
-    { label: 'App Settings', path: '/settings/themes', active: path === '/settings/themes' || path === '/settings/language' },
-    { label: 'Financial Settings', path: '/settings/financial', active: path.startsWith('/settings/financial') },
-    { label: 'Other Settings', path: '/settings/audit', active: path.startsWith('/settings/audit') },
-  ]
-
-  const accountNavItems = [
-    { label: 'Users', path: '/settings/account' },
-    { label: 'Hierarchy', path: '/settings/account' },
-    { label: 'Teams', path: '/settings/account' },
-    { label: 'Roles & Permissions', path: '/settings/roles' },
-    { label: 'Contact Privacy', path: '/settings/account' },
-    { label: 'Single Sign On', path: '/settings/account' },
-    { label: 'Integrations', path: '/settings/apps' },
-    { label: 'Email Contact Discovery', path: '/settings/account' },
-    { label: 'Marketplace', path: '/settings/account' },
-    { label: 'API & Tracking', path: '/settings/account' },
-    { label: 'Site Messages', path: '/settings/account' },
-    { label: 'Webhooks', path: '/settings/account' },
-    { label: 'Notification defaults', path: '/settings/account' },
-  ]
-
-  const profileNavItems = [
-    { label: 'Profile Settings', path: '/settings/profile' },
-    { label: 'Security', path: '/settings/profile' },
-    { label: 'Abuse Center', path: '/settings/profile' },
-    { label: 'Notifications', path: '/settings/profile' },
-    { label: 'Connected Apps', path: '/settings/apps' },
-    { label: 'Sync', path: '/settings/profile' },
-    { label: 'Email Accounts', path: '/settings/email-accounts' },
-    { label: 'Voicemails', path: '/settings/profile' },
-  ]
-
-  const navItems = isProfileMode ? profileNavItems : accountNavItems
-
-  const filteredNav = useMemo(() => {
-    if (!navSearch.trim()) return navItems
-    return navItems.filter((i) => i.label.toLowerCase().includes(navSearch.toLowerCase()))
-  }, [navItems, navSearch])
-
-  const isNavActive = (itemPath: string) => {
-    if (itemPath === '/settings/email-accounts') {
-      return isEmailAccountsPath
-    }
-    return path === itemPath
-  }
-  const hasExactNavMatch = filteredNav.some((i) => isNavActive(i.path))
-
-  const userName = me?.name || 'vishnu m'
-  const userEmail = me?.email || 'vishnu.m0827@gmail.com'
-  const userRole = me?.role === 'owner' ? 'Admin' : (me?.role ? titleCase(me.role) : 'Admin')
-  const userInitial = initials(userName) || 'V'
+function MiniAppPreview({ preset, isSelected }: { preset: (typeof THEME_PRESETS)[number]; isSelected: boolean }) {
+  const isDark = preset.darkDefault
+  const bgCanvas = preset.bgCanvas
+  const bgSurface = preset.bgSurface
+  const bgSidebar = preset.bgSidebar
+  const accent = preset.accentColor
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-canvas">
-      {/* Top Profile Banner Card - Matching Screenshot 6 & 7 */}
-      <div className="border-b border-line bg-surface px-5 pt-4 pb-0 shadow-xs">
-        <div className="flex items-center gap-3.5 mb-4">
-          {me?.avatar_url || me?.photo_url ? (
-            <img
-              src={me.avatar_url || me.photo_url || ''}
-              alt=""
-              className="size-11 rounded-full object-cover border border-line shadow-xs shrink-0"
-            />
-          ) : (
-            <div className="size-11 rounded-full bg-[#FF5900] text-white flex items-center justify-center font-bold text-base shadow-xs shrink-0">
-              {userInitial}
-            </div>
-          )}
-          <div>
-            <div className="text-[15px] font-bold text-ink">{userName}</div>
-            <div className="text-[12px] text-muted flex items-center gap-1.5 mt-0.5">
-              <span>{userEmail}</span>
-              <span>·</span>
-              <span className="font-semibold text-ink">{userRole}</span>
-            </div>
-          </div>
+    <div
+      className="relative w-full h-28 rounded-lg overflow-hidden border border-black/10 dark:border-white/10 flex shadow-inner transition-all select-none"
+      style={{ backgroundColor: bgCanvas }}
+    >
+      {/* Mini Sidebar */}
+      <div
+        className="w-12 h-full flex flex-col justify-between p-1.5 shrink-0 border-r border-black/5 dark:border-white/5"
+        style={{ backgroundColor: bgSidebar }}
+      >
+        <div className="space-y-1.5">
+          {/* Logo Dot */}
+          <div className="size-2 rounded-full" style={{ backgroundColor: accent }} />
+          {/* Nav Items */}
+          <div className="w-6 h-1 rounded-xs" style={{ backgroundColor: accent, opacity: 0.9 }} />
+          <div className="w-4 h-1 rounded-xs bg-white/20" />
+          <div className="w-5 h-1 rounded-xs bg-white/20" />
+          <div className="w-4 h-1 rounded-xs bg-white/20" />
         </div>
-
-        {/* Top Horizontal Tabs with Orange Active Indicator */}
-        <div className="flex items-center gap-6 overflow-x-auto gx-scroll text-[13px]">
-          {topTabs.map((tab) => (
-            <Link
-              key={tab.label}
-              to={tab.path}
-              className={cx(
-                'relative pb-3 font-medium transition whitespace-nowrap',
-                tab.active
-                  ? 'text-[#FF5900] font-semibold'
-                  : 'text-muted hover:text-ink'
-              )}
-            >
-              <span>{tab.label}</span>
-              {tab.active ? (
-                <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#FF5900] rounded-t-sm" />
-              ) : null}
-            </Link>
-          ))}
-        </div>
+        {/* User Avatar dot */}
+        <div className="size-2 rounded-full bg-white/30" />
       </div>
 
-      {/* Main Two-Column Layout */}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* Left Sub-navigation Sidebar */}
-        <aside className="w-full shrink-0 border-b border-line bg-surface lg:w-60 lg:border-b-0 lg:border-r">
-          <div className="p-3">
-            <div className="relative mb-2">
-              <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
-              <input
-                value={navSearch}
-                onChange={(e) => setNavSearch(e.target.value)}
-                placeholder="Filter settings..."
-                className="gx-input gx-input-icon text-[11.5px] py-1 h-8"
-              />
-            </div>
-            <nav className="space-y-0.5 max-h-[calc(100vh-220px)] overflow-y-auto gx-scroll">
-              {filteredNav.map((item, idx) => {
-                const active = hasExactNavMatch ? isNavActive(item.path) : idx === 0
-                return (
-                  <Link
-                    key={item.label}
-                    to={item.path}
-                    className={cx(
-                      'block rounded-lg px-3 py-2 text-[12.5px] transition',
-                      active
-                        ? 'bg-orange-50 text-[#FF5900] font-semibold'
-                        : 'text-muted hover:bg-surface-2 hover:text-ink font-medium'
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                )
-              })}
-            </nav>
+      {/* Mini Workspace Content */}
+      <div className="flex-1 flex flex-col p-2 space-y-1.5 min-w-0">
+        {/* Topbar */}
+        <div
+          className="h-3 w-full rounded flex items-center justify-between px-1.5 border border-black/5 dark:border-white/5"
+          style={{ backgroundColor: bgSurface }}
+        >
+          <div className="w-8 h-1 rounded-xs bg-black/10 dark:bg-white/20" />
+          <div className="flex items-center gap-1">
+            <div className="size-1.5 rounded-full bg-black/15 dark:bg-white/20" />
+            <div className="w-3 h-1 rounded-xs" style={{ backgroundColor: accent }} />
           </div>
-        </aside>
+        </div>
 
-        {/* Right Main Content */}
-        <div className="min-h-0 flex-1 overflow-auto gx-scroll">
-          {children}
+        {/* 2 Mini KPI cards */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <div
+            className="p-1 rounded border border-black/5 dark:border-white/5 flex flex-col justify-between"
+            style={{ backgroundColor: bgSurface }}
+          >
+            <div className="flex items-center justify-between">
+              <div className="w-4 h-0.5 rounded-xs bg-black/20 dark:bg-white/30" />
+              <div className="size-1 rounded-full" style={{ backgroundColor: accent }} />
+            </div>
+            <div className="w-7 h-1.5 rounded-xs mt-1" style={{ backgroundColor: isDark ? '#ffffff' : preset.navyColor }} />
+            <div className="w-full h-1 mt-1 rounded-xs" style={{ backgroundColor: `${accent}25` }}>
+              <div className="w-2/3 h-full rounded-xs" style={{ backgroundColor: accent }} />
+            </div>
+          </div>
+
+          <div
+            className="p-1 rounded border border-black/5 dark:border-white/5 flex flex-col justify-between"
+            style={{ backgroundColor: bgSurface }}
+          >
+            <div className="flex items-center justify-between">
+              <div className="w-4 h-0.5 rounded-xs bg-black/20 dark:bg-white/30" />
+              <div className="size-1 rounded-full bg-emerald-500" />
+            </div>
+            <div className="w-6 h-1.5 rounded-xs mt-1" style={{ backgroundColor: isDark ? '#ffffff' : preset.navyColor }} />
+            <div className="w-full h-1 mt-1 rounded-xs bg-emerald-500/20">
+              <div className="w-4/5 h-full rounded-xs bg-emerald-500" />
+            </div>
+          </div>
+        </div>
+
+        {/* Mini Table Rows */}
+        <div
+          className="flex-1 rounded border border-black/5 dark:border-white/5 p-1 flex flex-col justify-between"
+          style={{ backgroundColor: bgSurface }}
+        >
+          <div className="flex items-center justify-between pb-0.5 border-b border-black/5 dark:border-white/5">
+            <div className="w-8 h-1 rounded-xs bg-black/15 dark:bg-white/20" />
+            <div className="w-3 h-1 rounded-xs" style={{ backgroundColor: accent }} />
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="w-6 h-1 rounded-xs bg-black/10 dark:bg-white/15" />
+            <div className="w-4 h-1 rounded-xs bg-emerald-500/40" />
+          </div>
         </div>
       </div>
     </div>
   )
 }
 
-
 export function ThemeGalleryPage() {
-  const { themeConfig, updateThemeConfig, toast } = useApp()
+  const { me, themeConfig, updateThemeConfig, displayScale, setDisplayScale, resetZoom, toast } = useApp()
+  const [customAccent, setCustomAccent] = useState(themeConfig.customAccent || '')
 
   const currentTheme = THEME_PRESETS.find((p) => p.id === themeConfig.themeId) ?? THEME_PRESETS[0]
 
-  const applyPreset = (themeId: ThemeId) => {
-    const preset = THEME_PRESETS.find((p) => p.id === themeId)
-    const nextMode = preset?.darkDefault ? 'dark' : themeConfig.mode
-    updateThemeConfig({ themeId, mode: nextMode })
-    toast(`Applied "${preset?.name}" theme globally.`, 'good')
+  const applyThemePreset = async (themeId: ThemeId) => {
+    const preset = THEME_PRESETS.find((p) => p.id === themeId) ?? THEME_PRESETS[0]
+    const nextMode: ColorMode = preset.isDark ? 'black' : 'light'
+    updateThemeConfig({ themeId: preset.id, mode: nextMode, customAccent: undefined })
+    setCustomAccent('')
+    if (me) {
+      await patch('/api/auth/profile', { theme: preset.isDark ? 'dark' : 'light' }).catch(() => undefined)
+    }
+    toast(`Applied "${preset.name}" globally.`, 'good')
   }
+
+  const applyAllChanges = async () => {
+    updateThemeConfig({ ...themeConfig, customAccent: customAccent || undefined })
+    if (me) {
+      const preset = THEME_PRESETS.find((p) => p.id === themeConfig.themeId) ?? THEME_PRESETS[0]
+      await patch('/api/auth/profile', { theme: preset.isDark ? 'dark' : 'light' }).catch(() => undefined)
+    }
+    toast('Theme and typography preferences saved.', 'good')
+  }
+
+  const fontFamilies: [FontFamily, string][] = [
+    ['inter', 'Inter'],
+    ['roboto', 'Roboto'],
+    ['manrope', 'Manrope'],
+    ['jakarta', 'Plus Jakarta Sans'],
+    ['dmsans', 'DM Sans'],
+    ['opensans', 'Open Sans'],
+    ['system', 'System Default'],
+  ]
+
+  const fontSizes: [FontSizeScale, string][] = [
+    ['compact', 'Compact'],
+    ['small', 'Small'],
+    ['default', 'Default'],
+    ['comfortable', 'Comfortable'],
+    ['large', 'Large'],
+  ]
+
+  const fontWeights: [FontWeightScale, string][] = [
+    ['regular', 'Regular'],
+    ['medium', 'Medium'],
+    ['semibold', 'Semibold'],
+    ['bold', 'Bold'],
+  ]
+
+  const lineHeights: [LineHeightScale, string][] = [
+    ['compact', 'Compact'],
+    ['normal', 'Normal'],
+    ['relaxed', 'Relaxed'],
+  ]
+
+  const letterSpacings: [LetterSpacingScale, string][] = [
+    ['tight', 'Tight'],
+    ['normal', 'Normal'],
+    ['wide', 'Wide'],
+  ]
+
+  const accentSwatches = ['#FF5A1F', '#2563EB', '#5E6AD2', '#059669', '#0284C7', '#E11D48', '#D97706']
 
   return (
     <SettingsShell>
-      <div className="p-5 sm:p-7 space-y-6">
+      <div className="p-5 sm:p-7 space-y-7 max-w-6xl">
         <PageHeader
-          title="Themes & Appearance"
-          subtitle="Customize color systems, density, borders, and typography across all CRM workspaces"
+          title="Themes & Appearance Studio"
+          subtitle="Centralized enterprise themes, typography engine, and workspace customization applied in real time."
         >
-          <Button
-            size="sm"
-            onClick={() => {
-              updateThemeConfig(DEFAULT_THEME_CONFIG)
-              toast('Reset to GoFox Signature defaults.', 'info')
-            }}
-          >
-            Reset Defaults
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              onClick={() => {
+                updateThemeConfig(DEFAULT_THEME_CONFIG)
+                setCustomAccent('')
+                toast('Reset to Black Signature defaults.', 'info')
+              }}
+            >
+              Reset to Default
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => void applyAllChanges()}>
+              Apply Changes
+            </Button>
+          </div>
         </PageHeader>
 
-        {/* 9 Selectable Themes Grid */}
+        {/* 1. 8 Selectable Enterprise Themes */}
         <div>
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h3 className="text-[14px] font-bold text-ink">Selectable Enterprise Themes</h3>
-              <p className="text-[12px] text-muted">Click any theme card to preview and apply instantaneously.</p>
+              <h3 className="text-[14px] font-semibold text-ink">Enterprise Themes (8)</h3>
+              <p className="text-[12px] text-muted">Click any theme to apply across sidebar, topbar, cards, forms, tables, modals, and charts.</p>
             </div>
             <Badge tone="accent">Active: {currentTheme.name}</Badge>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
             {THEME_PRESETS.map((preset) => {
-              const isSelected = themeConfig.themeId === preset.id
+              const isSelected = themeConfig.themeId === preset.id && themeConfig.mode !== 'system'
               return (
-                <div
+                <button
                   key={preset.id}
-                  onClick={() => applyPreset(preset.id)}
+                  type="button"
+                  onClick={() => void applyThemePreset(preset.id)}
                   className={cx(
-                    'group cursor-pointer rounded-xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md bg-surface',
-                    isSelected
-                      ? 'border-accent ring-2 ring-accent/20 shadow-sm'
-                      : 'border-line hover:border-accent/40',
+                    'text-left rounded-xl border p-3.5 transition-all bg-surface cursor-pointer flex flex-col justify-between',
+                    isSelected ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-line-strong',
                   )}
                 >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-[13.5px] font-bold text-ink group-hover:text-accent transition">
-                        {preset.name}
-                      </span>
-                      <div className="text-[11px] text-muted">{preset.subtitle}</div>
+                  <div>
+                    <div
+                      className="mb-3 h-20 rounded-lg border overflow-hidden flex"
+                      style={{ backgroundColor: preset.bgCanvas, borderColor: preset.borderColor }}
+                    >
+                      <div
+                        className="w-12 h-full border-r p-1.5 space-y-1"
+                        style={{ backgroundColor: preset.bgSidebar, borderColor: preset.borderColor }}
+                      >
+                        <div className="h-1.5 w-6 rounded" style={{ backgroundColor: preset.textPrimary, opacity: 0.85 }} />
+                        <div className="h-2 w-full rounded" style={{ backgroundColor: preset.bgActive }} />
+                        <div className="h-1.5 w-7 rounded" style={{ backgroundColor: preset.textSecondary, opacity: 0.5 }} />
+                      </div>
+                      <div className="flex-1 p-1.5 space-y-1.5">
+                        <div className="flex gap-1">
+                          <div className="h-5 flex-1 rounded border" style={{ backgroundColor: preset.bgSurface, borderColor: preset.borderColor }} />
+                          <div className="h-5 flex-1 rounded border" style={{ backgroundColor: preset.bgSurface, borderColor: preset.borderColor }} />
+                        </div>
+                        <div className="h-8 w-full rounded border p-1 flex items-end gap-1" style={{ backgroundColor: preset.bgSurface, borderColor: preset.borderColor }}>
+                          <div className="h-3 w-1.5 rounded-t" style={{ backgroundColor: preset.accentColor }} />
+                          <div className="h-5 w-1.5 rounded-t" style={{ backgroundColor: preset.accentColor }} />
+                          <div className="h-4 w-1.5 rounded-t" style={{ backgroundColor: preset.accentColor, opacity: 0.7 }} />
+                        </div>
+                      </div>
                     </div>
-                    {isSelected ? (
-                      <span className="flex size-5 items-center justify-center rounded-full bg-accent text-white">
-                        <Check size={12} />
-                      </span>
-                    ) : (
-                      <span
-                        className="size-4 rounded-full border border-line"
-                        style={{ background: preset.accentColor }}
-                      />
-                    )}
+
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-[13px] font-semibold text-ink">{preset.name}</div>
+                        <div className="truncate text-[11px] text-muted">{preset.subtitle}</div>
+                      </div>
+                      {isSelected ? (
+                        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-white">
+                          <Check size={12} strokeWidth={3} />
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
 
-                  <p className="mt-2 text-[11.5px] leading-relaxed text-muted line-clamp-2">
-                    {preset.description}
-                  </p>
-
-                  {/* Palette Swatches */}
-                  <div className="mt-3 flex items-center gap-1.5 pt-2 border-t border-line/60">
-                    <span className="text-[10px] text-faint uppercase font-bold tracking-wider mr-1">Palette</span>
-                    {preset.palette.map((color, idx) => (
-                      <span
-                        key={idx}
-                        className="size-4 rounded-md border border-black/10 shadow-2xs"
-                        style={{ backgroundColor: color }}
-                        title={color}
-                      />
+                  <div className="mt-2.5 flex items-center gap-1 pt-2 border-t border-line">
+                    {preset.palette.map((c) => (
+                      <span key={c} className="size-3 rounded border border-line" style={{ backgroundColor: c }} title={c} />
                     ))}
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between text-[11.5px] pt-1">
-                    <span className="font-semibold text-accent">
-                      {isSelected ? '✓ Currently Applied' : 'Click to Apply →'}
+                    <span className="ml-auto text-[11px] font-medium text-accent">
+                      {isSelected ? 'Applied' : 'Apply'}
                     </span>
-                    {preset.darkDefault ? (
-                      <span className="text-[10px] text-muted font-mono bg-surface-2 px-1.5 py-0.5 rounded">Dark Native</span>
-                    ) : null}
                   </div>
-                </div>
+                </button>
               )
             })}
           </div>
         </div>
 
-        {/* Global Design System Customizer Controls */}
-        <div className="border-t border-line pt-6">
-          <h3 className="text-[14px] font-bold text-ink mb-1">Global Workspace Customization</h3>
-          <p className="text-[12px] text-muted mb-4">Fine-tune display mode, density, corner radii, and sidebar aesthetics.</p>
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {/* Color Mode */}
-            <Card className="p-4">
-              <div className="flex items-center gap-2 mb-2 font-semibold text-[13px] text-ink">
-                <Sun size={15} className="text-accent" />
-                <span>Display Color Mode</span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-line bg-surface-2 p-1">
-                {(['light', 'dark', 'system'] as ColorMode[]).map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => updateThemeConfig({ mode: m })}
-                    className={cx(
-                      'rounded-md py-1.5 text-[11.5px] font-semibold capitalize transition',
-                      themeConfig.mode === m
-                        ? 'bg-surface text-ink shadow-xs'
-                        : 'text-muted hover:text-ink',
-                    )}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </Card>
-
-            {/* Density */}
-            <Card className="p-4">
-              <div className="flex items-center gap-2 mb-2 font-semibold text-[13px] text-ink">
-                <Sliders size={15} className="text-accent" />
-                <span>UI Information Density</span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-line bg-surface-2 p-1">
-                {(['compact', 'comfortable', 'spacious'] as Density[]).map((d) => (
-                  <button
-                    key={d}
-                    onClick={() => updateThemeConfig({ density: d })}
-                    className={cx(
-                      'rounded-md py-1.5 text-[11.5px] font-semibold capitalize transition',
-                      themeConfig.density === d
-                        ? 'bg-surface text-ink shadow-xs'
-                        : 'text-muted hover:text-ink',
-                    )}
-                  >
-                    {d}
-                  </button>
-                ))}
-              </div>
-            </Card>
-
-            {/* Corner Radius */}
-            <Card className="p-4">
-              <div className="flex items-center gap-2 mb-2 font-semibold text-[13px] text-ink">
-                <LayoutGrid size={15} className="text-accent" />
-                <span>Card & Control Radius</span>
-              </div>
-              <div className="grid grid-cols-4 gap-1.5 rounded-lg border border-line bg-surface-2 p-1">
-                {(
-                  [
-                    ['sm', '6px'],
-                    ['md', '10px'],
-                    ['lg', '14px'],
-                    ['xl', '20px'],
-                  ] as [Radius, string][]
-                ).map(([r, label]) => (
-                  <button
-                    key={r}
-                    onClick={() => updateThemeConfig({ radius: r })}
-                    className={cx(
-                      'rounded-md py-1.5 text-[11px] font-semibold transition',
-                      themeConfig.radius === r
-                        ? 'bg-surface text-ink shadow-xs'
-                        : 'text-muted hover:text-ink',
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </Card>
-
-            {/* Font Family */}
-            <Card className="p-4">
-              <div className="flex items-center gap-2 mb-2 font-semibold text-[13px] text-ink">
-                <Layers size={15} className="text-accent" />
-                <span>Typography Font</span>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-line bg-surface-2 p-1">
-                {(
-                  [
-                    ['jakarta', 'Jakarta Sans'],
-                    ['inter', 'Inter'],
-                    ['roboto', 'Roboto'],
-                    ['system', 'System Native'],
-                  ] as [FontFamily, string][]
-                ).map(([f, label]) => (
-                  <button
-                    key={f}
-                    onClick={() => updateThemeConfig({ font: f })}
-                    className={cx(
-                      'rounded-md py-1 text-[11.5px] font-semibold transition truncate',
-                      themeConfig.font === f
-                        ? 'bg-surface text-ink shadow-xs'
-                        : 'text-muted hover:text-ink',
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </Card>
-
-            {/* Sidebar Style */}
-            <Card className="p-4">
-              <div className="flex items-center gap-2 mb-2 font-semibold text-[13px] text-ink">
-                <Palette size={15} className="text-accent" />
-                <span>Sidebar Appearance</span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-line bg-surface-2 p-1">
-                {(
-                  [
-                    ['light', 'Light'],
-                    ['navy', 'Deep Navy'],
-                    ['dark', 'Dark'],
-                  ] as [SidebarStyle, string][]
-                ).map(([s, label]) => (
-                  <button
-                    key={s}
-                    onClick={() => updateThemeConfig({ sidebar: s })}
-                    className={cx(
-                      'rounded-md py-1.5 text-[11.5px] font-semibold transition truncate',
-                      themeConfig.sidebar === s
-                        ? 'bg-surface text-ink shadow-xs'
-                        : 'text-muted hover:text-ink',
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </Card>
+        {/* 2. Mandatory Typography Customizer */}
+        <Card className="p-5 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+            <div>
+              <h3 className="text-[14px] font-semibold text-ink">Typography Engine</h3>
+              <p className="text-[12px] text-muted">Customize font family, size, weight, line height, and letter spacing globally.</p>
+            </div>
+            <Badge tone="default">{fontFamilies.find(([id]) => id === themeConfig.font)?.[1] ?? 'Inter'}</Badge>
           </div>
+
+          <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+            <div className="space-y-4">
+              {/* Font Family */}
+              <div>
+                <label className="block text-[12px] font-medium text-muted mb-1.5">Font Family</label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {fontFamilies.map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => updateThemeConfig({ font: id })}
+                      style={{ fontFamily: FONT_FAMILY_MAP[id] }}
+                      className={cx(
+                        'rounded-lg border px-2.5 py-2 text-[12px] font-medium text-left transition cursor-pointer truncate',
+                        themeConfig.font === id
+                          ? 'border-accent bg-accent-soft text-accent'
+                          : 'border-line bg-surface-2 text-ink hover:border-line-strong',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Font Size & Font Weight */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[12px] font-medium text-muted mb-1.5">Font Size</label>
+                  <div className="grid grid-cols-5 gap-1 rounded-lg border border-line bg-surface-2 p-1">
+                    {fontSizes.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => updateThemeConfig({ fontSize: id })}
+                        className={cx(
+                          'rounded-md py-1.5 text-[11px] font-medium transition cursor-pointer truncate px-1',
+                          themeConfig.fontSize === id ? 'bg-[var(--color-nav-active)] text-ink' : 'text-muted hover:text-ink',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-muted mb-1.5">Font Weight</label>
+                  <div className="grid grid-cols-4 gap-1 rounded-lg border border-line bg-surface-2 p-1">
+                    {fontWeights.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => updateThemeConfig({ fontWeight: id })}
+                        className={cx(
+                          'rounded-md py-1.5 text-[11px] font-medium transition cursor-pointer truncate px-1',
+                          themeConfig.fontWeight === id ? 'bg-[var(--color-nav-active)] text-ink' : 'text-muted hover:text-ink',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Line Height & Letter Spacing */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[12px] font-medium text-muted mb-1.5">Line Height</label>
+                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-1">
+                    {lineHeights.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => updateThemeConfig({ lineHeight: id })}
+                        className={cx(
+                          'rounded-md py-1.5 text-[11.5px] font-medium transition cursor-pointer',
+                          themeConfig.lineHeight === id ? 'bg-[var(--color-nav-active)] text-ink' : 'text-muted hover:text-ink',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-muted mb-1.5">Letter Spacing</label>
+                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-1">
+                    {letterSpacings.map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => updateThemeConfig({ letterSpacing: id })}
+                        className={cx(
+                          'rounded-md py-1.5 text-[11.5px] font-medium transition cursor-pointer',
+                          themeConfig.letterSpacing === id ? 'bg-[var(--color-nav-active)] text-ink' : 'text-muted hover:text-ink',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Typography Preview */}
+            <div
+              className="rounded-xl border border-line bg-surface-2 p-4 flex flex-col justify-between"
+              style={{
+                fontFamily: FONT_FAMILY_MAP[themeConfig.font],
+                fontSize: FONT_SIZE_MAP[themeConfig.fontSize],
+                fontWeight: FONT_WEIGHT_MAP[themeConfig.fontWeight],
+                lineHeight: LINE_HEIGHT_MAP[themeConfig.lineHeight],
+                letterSpacing: LETTER_SPACING_MAP[themeConfig.letterSpacing],
+              }}
+            >
+              <div>
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-accent mb-2">
+                  Live Typography Preview
+                </div>
+                <div className="text-lg font-semibold text-ink">Revenue Performance</div>
+                <p className="mt-1.5 text-muted">
+                  Track your customer engagement and sales performance.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-line text-[11.5px] text-faint">
+                Updated just now.
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        {/* 3. Workspace Appearance & Accent Controls */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="p-4">
+            <div className="flex items-center gap-2 mb-2.5 font-semibold text-[13px] text-ink">
+              <Palette size={15} className="text-accent" />
+              <span>Sidebar Appearance</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-1">
+              {(
+                [
+                  ['match_theme', 'Theme'],
+                  ['dark', 'Dark'],
+                  ['light', 'Light'],
+                ] as [SidebarStyle, string][]
+              ).map(([s, label]) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => updateThemeConfig({ sidebar: s })}
+                  className={cx(
+                    'rounded-md py-1.5 text-[11.5px] font-medium transition cursor-pointer',
+                    themeConfig.sidebar === s ? 'bg-[var(--color-nav-active)] text-ink' : 'text-muted hover:text-ink',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-4">
+            <div className="flex items-center gap-2 mb-2.5 font-semibold text-[13px] text-ink">
+              <Sliders size={15} className="text-accent" />
+              <span>Density</span>
+            </div>
+            <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-1">
+              {(['compact', 'comfortable', 'spacious'] as Density[]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => updateThemeConfig({ density: d })}
+                  className={cx(
+                    'rounded-md py-1.5 text-[11.5px] font-medium capitalize transition cursor-pointer',
+                    themeConfig.density === d ? 'bg-[var(--color-nav-active)] text-ink' : 'text-muted hover:text-ink',
+                  )}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-4">
+            <div className="flex items-center gap-2 mb-2.5 font-semibold text-[13px] text-ink">
+              <LayoutGrid size={15} className="text-accent" />
+              <span>Border Radius</span>
+            </div>
+            <div className="grid grid-cols-4 gap-1 rounded-lg border border-line bg-surface-2 p-1">
+              {(
+                [
+                  ['sm', '6px'],
+                  ['md', '10px'],
+                  ['lg', '14px'],
+                  ['xl', '20px'],
+                ] as [Radius, string][]
+              ).map(([r, label]) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => updateThemeConfig({ radius: r })}
+                  className={cx(
+                    'rounded-md py-1.5 text-[11.5px] font-medium transition cursor-pointer',
+                    themeConfig.radius === r ? 'bg-[var(--color-nav-active)] text-ink' : 'text-muted hover:text-ink',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-4">
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="font-semibold text-[13px] text-ink">Accent Colour</span>
+              <span className="text-[11px] font-mono text-faint">{customAccent || currentTheme.accentColor}</span>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {accentSwatches.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => {
+                    setCustomAccent(hex)
+                    updateThemeConfig({ customAccent: hex })
+                  }}
+                  className={cx(
+                    'size-6 rounded-full border transition cursor-pointer',
+                    (customAccent || currentTheme.accentColor).toLowerCase() === hex.toLowerCase()
+                      ? 'ring-2 ring-offset-1 ring-ink border-transparent'
+                      : 'border-line',
+                  )}
+                  style={{ backgroundColor: hex }}
+                  title={hex}
+                />
+              ))}
+            </div>
+          </Card>
         </div>
+
+        {/* Display Scale */}
+        <Card className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <div className="font-semibold text-[13px] text-ink">Display Scale ({displayScale || 100}%)</div>
+              <div className="text-[11.5px] text-muted">Adjust global interface zoom across dashboards and workspaces.</div>
+            </div>
+            <Button size="sm" variant="ghost" onClick={resetZoom}>
+              Reset 100%
+            </Button>
+          </div>
+          <div className="grid grid-cols-5 sm:grid-cols-7 gap-1.5">
+            {[80, 85, 90, 95, 100, 105, 110].map((sc) => (
+              <button
+                key={sc}
+                type="button"
+                onClick={() => setDisplayScale(sc)}
+                className={cx(
+                  'rounded-lg border py-1.5 text-[12px] font-medium transition cursor-pointer',
+                  displayScale === sc
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-line bg-surface-2 text-muted hover:text-ink',
+                )}
+              >
+                {sc}%
+              </button>
+            ))}
+          </div>
+        </Card>
       </div>
     </SettingsShell>
   )
@@ -2060,7 +2613,7 @@ export function ThemeGalleryPage() {
 
 /* ---------------------------------------------------------------- Language Settings Page */
 export function LanguageSettingsPage() {
-  const { locale, updateLocale, toast } = useApp()
+  const { locale, updateLocale, toast, meta } = useApp()
 
   const setLang = (code: LocaleCode, name: string) => {
     updateLocale(code)
@@ -2068,6 +2621,21 @@ export function LanguageSettingsPage() {
   }
 
   const activeLang = LANGUAGES.find((l) => l.code === locale) ?? LANGUAGES[0]
+  const localeTag: Record<LocaleCode, string> = {
+    en: 'en-US',
+    hi: 'hi-IN',
+    te: 'te-IN',
+    ta: 'ta-IN',
+    kn: 'kn-IN',
+    es: 'es-ES',
+    fr: 'fr-FR',
+    de: 'de-DE',
+    ar: 'ar-SA',
+    pt: 'pt-BR',
+  }
+  const previewLocale = localeTag[activeLang.code]
+  const previewDate = new Intl.DateTimeFormat(previewLocale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())
+  const previewCurrency = new Intl.NumberFormat(previewLocale, { style: 'currency', currency: meta?.currentUser.currency ?? 'USD' }).format(125000)
 
   return (
     <SettingsShell>
@@ -2124,11 +2692,11 @@ export function LanguageSettingsPage() {
           <div className="grid gap-3 sm:grid-cols-3 mt-3">
             <div className="rounded-lg border border-line bg-surface-2 p-3">
               <div className="text-[11px] font-bold uppercase text-muted">Date Formatting</div>
-              <div className="text-[14px] font-semibold text-ink mt-0.5">18 Nov 2026, 23:15</div>
+              <div className="text-[14px] font-semibold text-ink mt-0.5">{previewDate}</div>
             </div>
             <div className="rounded-lg border border-line bg-surface-2 p-3">
               <div className="text-[11px] font-bold uppercase text-muted">Currency Example</div>
-              <div className="text-[14px] font-semibold text-ink mt-0.5">$ 1,25,000.00 / ₹ 1,25,000</div>
+              <div className="text-[14px] font-semibold text-ink mt-0.5">{previewCurrency}</div>
             </div>
             <div className="rounded-lg border border-line bg-surface-2 p-3">
               <div className="text-[11px] font-bold uppercase text-muted">Text Direction</div>
@@ -2145,55 +2713,52 @@ export function LanguageSettingsPage() {
 
 /* ---------------------------------------------------------------- Roles & Permissions Page */
 const DEFAULT_ROLES = [
-  { id: 'super_admin', name: 'Super Admin', description: 'Unrestricted organizational access, billing, and system policies.' },
-  { id: 'admin', name: 'Administrator', description: 'Can manage users, configure integrations, and edit all CRM records.' },
-  { id: 'sales_manager', name: 'Sales Manager', description: 'Supervises sales pipelines, reassigns deals, and approves proposals.' },
-  { id: 'sales_rep', name: 'Sales Representative', description: 'Owns assigned leads, creates deals, logs calls and activities.' },
-  { id: 'marketing_manager', name: 'Marketing Manager', description: 'Orchestrates campaigns, visual workflows, forms, and audience lists.' },
-  { id: 'marketing_exec', name: 'Marketing Executive', description: 'Authors email templates, drafts campaigns, and inspects web analytics.' },
-  { id: 'support_manager', name: 'Support Manager', description: 'Manages ticket SLAs, assigns queues, and reviews customer CSAT.' },
-  { id: 'support_agent', name: 'Support Agent', description: 'Resolves assigned customer support tickets and manages KB articles.' },
-  { id: 'finance_manager', name: 'Finance Manager', description: 'Generates quotes, issues tax invoices, and tracks payment gateways.' },
-  { id: 'read_only', name: 'Read Only Auditor', description: 'Inspection permissions only. Prohibited from mutating any records.' },
+  { id: 'owner', name: 'Owner', description: 'Full access to all workspace capabilities.', permissions: ['*'] },
+  { id: 'admin', name: 'Administrator', description: 'Manage CRM, sales, marketing, finance, settings, and users.', permissions: ['crm.write', 'marketing.write', 'sales.write', 'support.write', 'finance.write', 'settings.write', 'users.write', 'data.delete', 'data.export', 'audit.read', 'workflows.write', 'ai.use'] },
+  { id: 'manager', name: 'Manager', description: 'Manage CRM, sales, marketing, support, and workflows.', permissions: ['crm.write', 'marketing.write', 'sales.write', 'support.write', 'workflows.write', 'data.delete', 'data.export', 'audit.read', 'ai.use'] },
+  { id: 'sales', name: 'Sales user', description: 'Work with CRM records, deals, and sales workflows.', permissions: ['crm.write', 'sales.write', 'workflows.write', 'data.delete', 'ai.use'] },
+  { id: 'marketer', name: 'Marketer', description: 'Manage CRM records, campaigns, and marketing workflows.', permissions: ['crm.write', 'marketing.write', 'workflows.write', 'data.delete', 'ai.use'] },
+  { id: 'support', name: 'Support agent', description: 'Manage CRM records and support tickets.', permissions: ['crm.write', 'support.write', 'data.delete', 'ai.use'] },
 ]
 
 const PERMISSION_MODULES = [
-  'Companies',
-  'Contacts',
-  'Leads',
-  'Deals',
-  'Tasks',
-  'Campaigns',
-  'Workflows & Automations',
-  'Quotes & Invoices',
-  'Support Tickets',
-  'Reports & BI',
-  'Settings & API',
+  { name: 'CRM records', permission: 'crm.write' },
+  { name: 'Sales', permission: 'sales.write' },
+  { name: 'Marketing', permission: 'marketing.write' },
+  { name: 'Workflows & automations', permission: 'workflows.write' },
+  { name: 'Finance', permission: 'finance.write' },
+  { name: 'Support', permission: 'support.write' },
+  { name: 'Workspace settings', permission: 'settings.write' },
+  { name: 'User management', permission: 'users.write' },
+  { name: 'Reports & exports', permission: 'data.export' },
+  { name: 'Audit log', permission: 'audit.read' },
 ]
 
-const PERMISSION_ACTIONS = ['View', 'Create', 'Edit', 'Delete', 'Import', 'Export', 'Share', 'Approve', 'Manage']
+const PERMISSION_ACTIONS = ['View', 'Create', 'Edit', 'Delete', 'Import', 'Export', 'Manage']
 
 export function RolesPermissionsPage() {
-  const { toast } = useApp()
-  const [selectedRoleId, setSelectedRoleId] = useState('sales_rep')
-  const [testRole, setTestRole] = useState<string | null>(null)
-  const [createRoleOpen, setCreateRoleOpen] = useState(false)
-  const [newRoleName, setNewRoleName] = useState('')
-  const [newRoleDesc, setNewRoleDesc] = useState('')
+  const [selectedRoleId, setSelectedRoleId] = useState('sales')
 
   const activeRole = DEFAULT_ROLES.find((r) => r.id === selectedRoleId) ?? DEFAULT_ROLES[0]
+  const allows = (modulePermission: string, action: string) => {
+    const permissions = new Set(activeRole.permissions)
+    const dataModule = !['settings.write', 'users.write', 'data.export', 'audit.read'].includes(modulePermission)
+    if (permissions.has('*')) return true
+    if (action === 'View') return modulePermission !== 'audit.read' || permissions.has('audit.read')
+    if (action === 'Delete') return dataModule && permissions.has('data.delete')
+    if (action === 'Export') return modulePermission === 'data.export' && permissions.has('data.export')
+    if (action === 'Manage' && !['settings.write', 'users.write'].includes(modulePermission)) return false
+    if (['Create', 'Edit', 'Import'].includes(action) && !dataModule) return false
+    return permissions.has(modulePermission)
+  }
 
   return (
     <SettingsShell>
       <div className="p-5 sm:p-7 space-y-6">
         <PageHeader
-          title="Enterprise Roles & Permissions"
-          subtitle="Configure granular module-level actions, field security, and access hierarchy"
-        >
-          <Button size="sm" variant="primary" onClick={() => setCreateRoleOpen(true)}>
-            <Plus size={14} /> New Custom Role
-          </Button>
-        </PageHeader>
+          title="Roles & Permissions"
+          subtitle="Review the effective role permissions currently enforced by the workspace API."
+        />
 
         {/* Roles Selector Strip */}
         <div className="overflow-x-auto gx-scroll pb-1">
@@ -2225,28 +2790,9 @@ export function RolesPermissionsPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[16px] font-bold text-ink">{activeRole.name}</span>
-                <Badge tone="info">Standard Enterprise Role</Badge>
-                {testRole ? <Badge tone="warn">Simulating Role: {testRole}</Badge> : null}
+                <Badge tone="info">Server-enforced</Badge>
               </div>
               <p className="mt-1 text-[12.5px] text-muted">{activeRole.description}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={() => {
-                  setTestRole(activeRole.name)
-                  toast(`Simulating view as "${activeRole.name}".`, 'info')
-                }}
-              >
-                <Eye size={13} /> Test as This Role
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => toast(`Permissions for ${activeRole.name} saved.`, 'good')}
-              >
-                Save Matrix
-              </Button>
             </div>
           </div>
         </Card>
@@ -2255,7 +2801,7 @@ export function RolesPermissionsPage() {
         <div className="rounded-xl border border-line bg-surface overflow-hidden shadow-sm">
           <div className="border-b border-line px-4 py-3 bg-surface-2 flex items-center justify-between">
             <span className="text-[13px] font-bold text-ink">Module Authorization Matrix</span>
-            <span className="text-[11px] text-muted">Changes are enforced server-side per tenant session</span>
+            <span className="text-[11px] text-muted">Read-only policy view · changes are controlled by the server policy</span>
           </div>
 
           <div className="overflow-x-auto gx-scroll">
@@ -2270,26 +2816,19 @@ export function RolesPermissionsPage() {
               </thead>
               <tbody>
                 {PERMISSION_MODULES.map((module) => {
-                  const isReadOnly = selectedRoleId === 'read_only'
-                  const isSuper = selectedRoleId === 'super_admin' || selectedRoleId === 'admin'
-
                   return (
-                    <tr key={module}>
-                      <td className="font-semibold text-ink text-[12.5px]">{module}</td>
-                      {PERMISSION_ACTIONS.map((action, idx) => {
-                        const checked = isSuper
-                          ? true
-                          : isReadOnly
-                            ? action === 'View'
-                            : idx < 4 || (idx < 6 && !['Delete', 'Manage'].includes(action))
-
+                    <tr key={module.name}>
+                      <td className="font-semibold text-ink text-[12.5px]">{module.name}</td>
+                      {PERMISSION_ACTIONS.map((action) => {
+                        const checked = allows(module.permission, action)
                         return (
                           <td key={action} className="text-center">
                             <input
                               type="checkbox"
-                              defaultChecked={checked}
-                              disabled={isSuper}
-                              className="size-4 rounded border-line text-accent focus:ring-accent"
+                              checked={checked}
+                              disabled
+                              aria-label={`${module.name}: ${action} ${checked ? 'allowed' : 'not allowed'}`}
+                              className="size-4 rounded border-line text-accent"
                             />
                           </td>
                         )
@@ -2302,84 +2841,13 @@ export function RolesPermissionsPage() {
           </div>
         </div>
 
-        {/* Field-Level Security Preview */}
         <Card className="p-4">
           <CardHeader
-            title="Field-Level Access Control (FLAC)"
-            subtitle="Configure field visibility and mutability per sensitive attribute"
+            title="Permission scope"
+            subtitle="Access is currently enforced at the module/action level, not per individual field."
           />
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { field: 'Deal Value & Currency', level: 'Editable' },
-              { field: 'Contact Direct Mobile', level: 'Editable' },
-              { field: 'Lead Commission Rate', level: selectedRoleId === 'super_admin' ? 'Editable' : 'Hidden' },
-              { field: 'Internal Management Notes', level: selectedRoleId === 'sales_rep' ? 'Read Only' : 'Editable' },
-            ].map((f) => (
-              <div key={f.field} className="rounded-lg border border-line bg-surface-2 p-3">
-                <div className="text-[12px] font-bold text-ink">{f.field}</div>
-                <div className="mt-1 flex items-center justify-between text-[11px]">
-                  <span className="text-muted">Security Tier</span>
-                  <Badge tone={f.level === 'Hidden' ? 'danger' : f.level === 'Editable' ? 'good' : 'warn'}>
-                    {f.level}
-                  </Badge>
-                </div>
-              </div>
-            ))}
-          </div>
+          <p className="mt-3 text-[12px] text-muted">Custom roles and field-level rules are not supported by the current authorization model. The controls above intentionally reflect the real policy rather than suggesting unsaved changes.</p>
         </Card>
-
-        {/* Create Role Modal */}
-        <Modal
-          open={createRoleOpen}
-          onClose={() => setCreateRoleOpen(false)}
-          title="Create New Custom Enterprise Role"
-          footer={
-            <>
-              <Button size="sm" onClick={() => setCreateRoleOpen(false)}>Cancel</Button>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  if (!newRoleName.trim()) {
-                    toast('Provide a role title.', 'bad')
-                    return
-                  }
-                  toast(`Custom role "${newRoleName}" created successfully.`, 'good')
-                  setCreateRoleOpen(false)
-                  setNewRoleName('')
-                }}
-              >
-                Create Role
-              </Button>
-            </>
-          }
-        >
-          <div className="space-y-3">
-            <FormRow label="Role Title">
-              <input
-                className="gx-input"
-                placeholder="e.g. Regional Account Executive"
-                value={newRoleName}
-                onChange={(e) => setNewRoleName(e.target.value)}
-              />
-            </FormRow>
-            <FormRow label="Role Description">
-              <textarea
-                className="gx-textarea h-20"
-                placeholder="Describe the operational responsibilities of this role..."
-                value={newRoleDesc}
-                onChange={(e) => setNewRoleDesc(e.target.value)}
-              />
-            </FormRow>
-            <FormRow label="Clone Permissions From">
-              <select className="gx-select">
-                {DEFAULT_ROLES.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
-              </select>
-            </FormRow>
-          </div>
-        </Modal>
       </div>
     </SettingsShell>
   )

@@ -69,11 +69,11 @@ export interface BlockContent {
   html?: string
   url?: string
   alt?: string
-  width?: number
-  height?: number
+  width?: number | string
+  height?: number | string
   src?: string
   caption?: string
-  level?: number
+  level?: number | string
   bold?: boolean
   italic?: boolean
   underline?: boolean
@@ -112,6 +112,10 @@ export interface BlockContent {
   language?: string
   question?: string
   answer?: string
+  logoText?: string
+  logoUrl?: string
+  links?: { label: string; url: string }[]
+  [key: string]: any
 }
 
 export interface MetricItem {
@@ -154,9 +158,9 @@ export interface BlockStyles {
   backgroundColor?: string
   fontSize?: number
   fontFamily?: string
-  fontWeight?: number
-  lineHeight?: number
-  letterSpacing?: number
+  fontWeight?: number | string
+  lineHeight?: number | string
+  letterSpacing?: number | string
   textAlign?: 'left' | 'center' | 'right' | 'justify'
   padding?: number
   paddingTop?: number
@@ -170,8 +174,8 @@ export interface BlockStyles {
   marginLeft?: number
   border?: string
   borderRadius?: number
-  width?: number
-  height?: number
+  width?: number | string
+  height?: number | string
   maxWidth?: string
   objectFit?: 'cover' | 'contain' | 'fill'
   borderColor?: string
@@ -183,6 +187,7 @@ export interface BlockStyles {
   borderTop?: string
   hideOnMobile?: boolean
   hideOnDesktop?: boolean
+  [key: string]: any
 }
 
 export interface LibraryBlock {

@@ -8,6 +8,18 @@ import { defineConfig } from 'vite'
 const previewHost = process.env.PREVIEW_HOST
 
 export default defineConfig({
+  optimizeDeps: {
+    include: [
+      '@dnd-kit/react',
+      '@dnd-kit/react/sortable',
+      '@dnd-kit/helpers',
+      '@xyflow/react',
+      'motion',
+      'lucide-react',
+      'react',
+      'react-dom',
+    ],
+  },
   build: {
     rollupOptions: {
       output: {

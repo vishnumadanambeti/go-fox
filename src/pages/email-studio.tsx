@@ -1,12 +1,16 @@
 import { useEffect, useState, useMemo } from 'react'
 import {
+  BarChart2,
   Code2,
+  Clock3,
   Copy,
   FileCode,
+  FileText,
   Grid,
   Heart,
   HelpCircle,
   Layout,
+  Layers,
   List,
   Mail,
   Monitor,
@@ -14,13 +18,12 @@ import {
   RefreshCw,
   Search,
   Smartphone,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react'
 import { post, del, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
-import { useNavigate } from '../lib/router'
+import { Link, useNavigate } from '../lib/router'
 import { Button, ErrorState, Modal, cx } from '../components/ui'
 import { EMAIL_PRESETS, type EmailPreset } from '../data/emailTemplates'
 import { formatDateTime } from '../lib/format'
@@ -65,7 +68,7 @@ function TemplateThumb({ html }: { html: string }) {
   const document = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
     html,body{margin:0;padding:0;background:#fff}
     body{padding:28px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#172B4D;font-size:15px;line-height:1.6}
-    img{max-width:100%;height:auto}a{color:#2563EB}
+    img{max-width:100%;height:auto}a{color:#D52B61}
     table{max-width:100%}
   </style></head><body>${html || '<p style="color:#718096">No content yet</p>'}</body></html>`
   return (
@@ -125,6 +128,8 @@ export function EmailStudioPage() {
   const [helpModalOpen, setHelpModalOpen] = useState(false)
   const [importHtmlContent, setImportHtmlContent] = useState('')
   const [importTemplateName, setImportTemplateName] = useState('')
+  const [clearModalOpen, setClearModalOpen] = useState(false)
+  const [clearing, setClearing] = useState(false)
 
   // Action states
   const [creating, setCreating] = useState(false)
@@ -220,6 +225,7 @@ export function EmailStudioPage() {
       toast('Please enter HTML content to import.', 'bad')
       return
     }
+
     setCreating(true)
     try {
       const name = importTemplateName.trim() || 'Imported HTML Template'
@@ -251,6 +257,26 @@ export function EmailStudioPage() {
       toast(err?.message ?? 'Could not import HTML template.', 'bad')
     } finally {
       setCreating(false)
+    }
+  }
+
+  const clearWorkspaceTemplates = async () => {
+    const ids = (data?.data ?? []).map((row) => String(row.id ?? '')).filter(Boolean)
+    if (!ids.length) {
+      setClearModalOpen(false)
+      return
+    }
+    setClearing(true)
+    try {
+      await post('/api/resources/email_templates/bulk', { action: 'delete', ids })
+      savePreferences({ favorites: [], recent: [] })
+      toast(`${ids.length} workspace template${ids.length === 1 ? '' : 's'} removed.`, 'good')
+      setClearModalOpen(false)
+      reload()
+    } catch (error: any) {
+      toast(error?.message ?? 'Could not clear workspace templates.', 'bad')
+    } finally {
+      setClearing(false)
     }
   }
 
@@ -369,7 +395,7 @@ export function EmailStudioPage() {
     })
   }, [rawRows, activeTab, preferences, selectedCategory, query])
 
-  // Filter Marketplace Presets (75 templates)
+  // Filter marketplace presets
   const filteredPresets = useMemo(() => {
     return EMAIL_PRESETS.filter((p) => {
       const term = query.trim().toLowerCase()
@@ -407,130 +433,138 @@ export function EmailStudioPage() {
   if (error) return <ErrorState message={error.message} onRetry={reload} />
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#F7F9FC] text-[#172B4D]">
+    <div className="flex h-full min-h-0 flex-col bg-[#F5F5F3] text-[#213343]">
       {/* ---------------------------------------------------------------- SCREEN 1: STICKY TOP BAR */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E5EAF1] bg-[#FFFFFF] px-6 shadow-[0_1px_3px_rgba(20,45,78,0.03)]">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-5 border-b border-[#EAEAE7] bg-white px-6 shadow-[0_1px_3px_rgba(20,45,78,0.04)]">
         {/* Left: Branding & Studio Title */}
-        <div className="flex items-center gap-3">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-[#142D4E] text-[#FFFFFF] shadow-sm">
-            <Mail size={16} className="text-[#2CA6A4]" />
+        <div className="flex shrink-0 items-center gap-3">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-[#171717] text-white">
+            <Mail size={17} className="text-[#D52B61]" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-[15px] font-semibold text-[#142D4E] tracking-tight">Email Studio</h1>
-              <span className="rounded-full bg-blue-50 border border-blue-100 text-[#2563EB] px-2 py-0.5 text-[11px] font-medium">
-                Enterprise
-              </span>
-            </div>
-            <p className="text-[11px] text-[#718096]">Design, test, and publish responsive campaigns</p>
+            <h1 className="text-[17px] font-semibold tracking-tight text-[#171717]">Email Studio</h1>
+            <p className="text-[12px] text-[#777777]">Marketing <span className="px-1 text-[#A7B4C2]">/</span> Templates</p>
           </div>
         </div>
 
         {/* Center: Global Search with Cmd+K */}
-        <div className="relative hidden md:block w-72 lg:w-96">
+        <div className="relative hidden w-72 md:block lg:w-[420px]">
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#718096]" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search templates, subjects, categories..."
-            className="w-full h-8.5 rounded-[6px] border border-[#E5EAF1] bg-[#F7F9FC] pl-8.5 pr-12 text-[12.5px] text-[#172B4D] placeholder:text-[#718096] focus:bg-[#FFFFFF] focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] focus:outline-none transition"
+            placeholder="Search templates, subjects, or categories"
+            className="h-10 w-full rounded-xl border border-[#EAEAE7] bg-[#F5F5F3] pl-9 pr-3 text-[13px] text-[#213343] placeholder:text-[#718096] transition focus:border-[#D52B61] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D52B61]/15"
           />
-          <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[#E5EAF1] bg-[#FFFFFF] px-1.5 py-0.5 text-[10px] font-medium text-[#718096]">
-            ⌘K
-          </kbd>
         </div>
 
         {/* Right: Actions & Primary Create */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             onClick={() => setImportModalOpen(true)}
-            className="flex h-8.5 items-center gap-1.5 rounded-[6px] border border-[#E5EAF1] bg-[#FFFFFF] px-3 text-[12px] font-medium text-[#172B4D] hover:bg-[#F7F9FC] hover:border-[#2563EB]/40 transition"
+            className="flex h-10 items-center gap-2 rounded-xl border border-[#EAEAE7] bg-white px-3.5 text-[13px] font-medium text-[#213343] transition hover:border-[#D52B61]/50 hover:bg-[#F5F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
             title="Import custom HTML email"
           >
-            <Upload size={13} className="text-[#718096]" />
+            <Upload size={15} className="text-[#777777]" />
             <span className="hidden sm:inline">Import HTML</span>
           </button>
 
+          <Link
+            to="/marketing/email-analytics"
+            className="flex h-10 items-center gap-1.5 rounded-xl border border-[#EAEAE7] bg-white px-3.5 text-[12.5px] font-semibold text-[#213343] transition hover:border-[#D52B61] hover:text-[#D52B61]"
+            title="View Email Analytics Dashboard"
+          >
+            <BarChart2 size={15} />
+            <span>Analytics</span>
+          </Link>
+
           <button
             onClick={() => setHelpModalOpen(true)}
-            className="flex size-8.5 items-center justify-center rounded-[6px] border border-[#E5EAF1] bg-[#FFFFFF] text-[#718096] hover:text-[#172B4D] hover:bg-[#F7F9FC] transition"
+            className="flex size-10 items-center justify-center rounded-xl border border-[#EAEAE7] bg-white text-[#777777] transition hover:bg-[#F5F5F3] hover:text-[#213343] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
             title="Help & Shortcuts"
           >
-            <HelpCircle size={15} />
+            <HelpCircle size={16} />
           </button>
 
           <button
             onClick={() => void handleCreateBlank()}
             disabled={creating}
-            className="flex h-8.5 items-center gap-1.5 rounded-[6px] bg-[#2563EB] hover:bg-[#1D4ED8] text-[#FFFFFF] px-3.5 text-[12.5px] font-medium shadow-sm transition disabled:opacity-50"
+            className="flex h-10 items-center gap-2 rounded-xl bg-[#D52B61] px-4 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#B82352] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/35 focus-visible:ring-offset-2 disabled:opacity-50"
           >
-            <Plus size={14} />
-            <span>Create Template</span>
+            <Plus size={16} />
+            <span>Create email</span>
           </button>
         </div>
       </header>
 
       {/* ---------------------------------------------------------------- HERO STRIP: 3 ACTION TILES */}
-      <div className="border-b border-[#E5EAF1] bg-[#FFFFFF] px-6 py-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+      <div className="border-b border-[#EAEAE7] bg-white px-6 py-4">
+        <div className="mb-3 flex flex-col justify-between gap-3 md:flex-row md:items-center">
           <div>
-            <h2 className="text-[16px] font-semibold text-[#142D4E]">Welcome to Email Studio</h2>
-            <p className="text-[12.5px] text-[#718096]">
-              Choose how you want to build: drag-and-drop from scratch, pick from 75+ battle-tested templates, or import your HTML.
+            <h2 className="text-[18px] font-semibold tracking-tight text-[#171717]">Create an email</h2>
+            <p className="text-[13px] text-[#777777]">
+              Build reusable email designs from scratch or import your own HTML.
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {rawRows.length > 0 ? (
+              <button
+                onClick={() => setClearModalOpen(true)}
+                className="flex h-9 items-center gap-2 rounded-xl border border-rose-200 bg-white px-3 text-[12px] font-semibold text-rose-600 transition hover:bg-rose-50"
+                title="Remove every workspace template"
+              >
+                <Trash2 size={14} />
+                Clear all
+              </button>
+            ) : null}
             <button
               onClick={() => reload()}
-              className="flex size-8 items-center justify-center rounded-[6px] border border-[#E5EAF1] text-[#718096] hover:bg-[#F7F9FC] hover:text-[#172B4D] transition"
+              className="flex size-9 items-center justify-center rounded-xl border border-[#EAEAE7] text-[#777777] transition hover:bg-[#F5F5F3] hover:text-[#213343] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
               title="Refresh templates"
             >
-              <RefreshCw size={13} />
+              <RefreshCw size={15} />
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {/* Tile 1: Start from scratch */}
           <button
             type="button"
             onClick={() => void handleCreateBlank()}
             disabled={creating}
-            className="group flex items-start gap-3.5 rounded-[10px] border border-[#E5EAF1] bg-[#FFFFFF] p-4 text-left transition hover:-translate-y-0.5 hover:border-[#2563EB] hover:shadow-[0_4px_12px_rgba(20,45,78,0.08)] hover:bg-blue-50/40"
+            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#D52B61]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25 disabled:opacity-50"
           >
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-blue-50 text-[#2563EB] group-hover:scale-105 transition">
-              <Layout size={20} />
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#EEF4FF] text-[#D52B61]">
+              <Layout size={18} />
             </div>
             <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-[13px] font-semibold text-[#142D4E] group-hover:text-[#2563EB]">Start from scratch</h3>
-                <span className="text-[10px] rounded bg-blue-50 px-1.5 py-0.5 text-[#2563EB] font-medium">dnd-kit</span>
+              <div className="flex items-center gap-2">
+                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#D52B61]">Start from scratch</h3>
+                <span className="rounded bg-[#EEF4FF] px-1.5 py-0.5 text-[10px] font-medium text-[#D52B61]">Visual editor</span>
               </div>
-              <p className="text-[11.5px] text-[#718096] mt-0.5 leading-snug">
-                Blank visual canvas with responsive drag-and-drop blocks and styling controls.
+              <p className="mt-1 text-[12px] leading-snug text-[#777777]">
+                Build with reusable content blocks and responsive previews.
               </p>
             </div>
           </button>
 
-          {/* Tile 2: Browse templates */}
+          {/* Tile 2: Reusable workspace */}
           <button
             type="button"
-            onClick={() => setActiveTab('marketplace')}
-            className={cx(
-              "group flex items-start gap-3.5 rounded-[10px] border border-[#E5EAF1] bg-[#FFFFFF] p-4 text-left transition hover:-translate-y-0.5 hover:border-[#2563EB] hover:shadow-[0_4px_12px_rgba(20,45,78,0.08)] hover:bg-blue-50/40",
-              activeTab === 'marketplace' && 'border-[#2563EB] ring-1 ring-[#2563EB] bg-blue-50/20'
-            )}
+            onClick={() => setActiveTab('all')}
+            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#D52B61]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
           >
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-teal-50 text-[#2CA6A4] group-hover:scale-105 transition">
-              <Sparkles size={20} />
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#EAF7F6] text-[#D52B61]">
+              <Layers size={18} />
             </div>
             <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-[13px] font-semibold text-[#142D4E] group-hover:text-[#2563EB]">Browse 75+ templates</h3>
-                <span className="text-[10px] rounded bg-teal-50 px-1.5 py-0.5 text-[#2CA6A4] font-medium">Marketplace</span>
+              <div className="flex items-center gap-2">
+                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#D52B61]">Your email designs</h3>
+                <span className="rounded bg-[#EAF7F6] px-1.5 py-0.5 text-[10px] font-medium text-[#267F7D]">Workspace</span>
               </div>
-              <p className="text-[11.5px] text-[#718096] mt-0.5 leading-snug">
-                Explore curated, high-converting templates across 13 sales & marketing categories.
+              <p className="mt-1 text-[12px] leading-snug text-[#777777]">
+                Open drafts, edit designs, and publish them for Campaign Studio.
               </p>
             </div>
           </button>
@@ -539,32 +573,75 @@ export function EmailStudioPage() {
           <button
             type="button"
             onClick={() => setImportModalOpen(true)}
-            className="group flex items-start gap-3.5 rounded-[10px] border border-[#E5EAF1] bg-[#FFFFFF] p-4 text-left transition hover:-translate-y-0.5 hover:border-[#2563EB] hover:shadow-[0_4px_12px_rgba(20,45,78,0.08)] hover:bg-blue-50/40"
+            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#D52B61]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
           >
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-slate-100 text-[#142D4E] group-hover:scale-105 transition">
-              <Code2 size={20} />
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#F0F3F8] text-[#777777]">
+              <Code2 size={18} />
             </div>
             <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-[13px] font-semibold text-[#142D4E] group-hover:text-[#2563EB]">Import HTML</h3>
-                <span className="text-[10px] rounded bg-slate-100 px-1.5 py-0.5 text-[#142D4E] font-medium">Custom code</span>
+              <div className="flex items-center gap-2">
+                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#D52B61]">Import HTML</h3>
+                <span className="rounded bg-[#F0F3F8] px-1.5 py-0.5 text-[10px] font-medium text-[#777777]">Custom code</span>
               </div>
-              <p className="text-[11.5px] text-[#718096] mt-0.5 leading-snug">
-                Paste existing responsive HTML or upload code to convert directly into visual blocks.
+              <p className="mt-1 text-[12px] leading-snug text-[#777777]">
+                Preserve your markup in a custom HTML block and edit the source as needed.
               </p>
             </div>
           </button>
         </div>
       </div>
 
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-[224px] shrink-0 flex-col border-r border-[#EAEAE7] bg-white lg:flex">
+          <div className="border-b border-[#EAEAE7] px-5 py-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#718096]">Email workspace</p>
+            <p className="mt-1 text-[12px] leading-5 text-[#777777]">Manage your email content</p>
+          </div>
+          <nav aria-label="Email Studio navigation" className="flex-1 space-y-1 px-3 py-4">
+            {[
+              { id: 'all', label: 'Workspace templates', count: rawRows.length, Icon: Layout },
+              { id: 'recent', label: 'Recently edited', count: recentCount, Icon: Clock3 },
+              { id: 'favorites', label: 'Favorites', count: favoritesCount, Icon: Heart },
+              { id: 'drafts', label: 'Drafts', count: draftsCount, Icon: FileText },
+            ].map(({ id, label, count, Icon }) => {
+              const active = activeTab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setActiveTab(id as StudioTab)}
+                  className={cx(
+                    'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25',
+                    active
+                      ? 'bg-[#EEF4FF] font-semibold text-[#D52B61]'
+                      : 'text-[#777777] hover:bg-[#F5F5F3] hover:text-[#213343]'
+                  )}
+                >
+                  <Icon size={16} className={active ? 'text-[#D52B61]' : 'text-[#718096]'} />
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                  <span
+                    className={cx(
+                      'rounded-full px-2 py-0.5 text-[10px] tabular-nums',
+                      active ? 'bg-white text-[#D52B61]' : 'bg-[#F0F3F8] text-[#718096]'
+                    )}
+                  >
+                    {count}
+                  </span>
+                </button>
+              )
+            })}
+          </nav>
+        </aside>
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* ---------------------------------------------------------------- TABS & TOOLBAR */}
-      <div className="border-b border-[#E5EAF1] bg-[#FFFFFF] px-6">
+      <div className="border-b border-[#EAEAE7] bg-white px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           {/* Main Studio Tabs */}
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-2">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-2 lg:hidden">
             {[
               { id: 'all', label: 'All Templates', count: rawRows.length },
-              { id: 'marketplace', label: 'Marketplace', count: EMAIL_PRESETS.length },
               { id: 'recent', label: 'Recent', count: recentCount },
               { id: 'favorites', label: 'Favorites', count: favoritesCount },
               { id: 'drafts', label: 'Drafts', count: draftsCount },
@@ -577,7 +654,7 @@ export function EmailStudioPage() {
                   className={cx(
                     'flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[12.5px] font-medium transition',
                     active
-                      ? 'bg-blue-50/80 text-[#2563EB] font-semibold'
+                      ? 'bg-blue-50/80 text-[#D52B61] font-semibold'
                       : 'text-[#718096] hover:bg-[#F7F9FC] hover:text-[#172B4D]'
                   )}
                 >
@@ -585,7 +662,7 @@ export function EmailStudioPage() {
                   <span
                     className={cx(
                       'rounded-full px-1.5 py-0.2 text-[10.5px]',
-                      active ? 'bg-[#2563EB] text-white' : 'bg-[#E5EAF1] text-[#718096]'
+                      active ? 'bg-[#D52B61] text-white' : 'bg-[#E5EAF1] text-[#718096]'
                     )}
                   >
                     {tab.count}
@@ -603,10 +680,10 @@ export function EmailStudioPage() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="rounded-[6px] border border-[#E5EAF1] bg-[#FFFFFF] px-2 py-1 text-[11.5px] text-[#172B4D] focus:border-[#2563EB] focus:outline-none"
+                  className="rounded-[6px] border border-[#E5EAF1] bg-[#FFFFFF] px-2 py-1 text-[11.5px] text-[#172B4D] focus:border-[#D52B61] focus:outline-none"
                 >
                   <option value="newest">Newest</option>
-                  <option value="popular">Popular</option>
+                  <option value="popular">Premium first</option>
                   <option value="name">A–Z</option>
                 </select>
               </div>
@@ -617,7 +694,7 @@ export function EmailStudioPage() {
                 onClick={() => setViewLayout('grid')}
                 className={cx(
                   'rounded-[4px] p-1.5 text-[#718096] transition',
-                  viewLayout === 'grid' && 'bg-[#FFFFFF] text-[#2563EB] shadow-xs'
+                  viewLayout === 'grid' && 'bg-[#FFFFFF] text-[#D52B61] shadow-xs'
                 )}
                 title="Grid view"
               >
@@ -627,7 +704,7 @@ export function EmailStudioPage() {
                 onClick={() => setViewLayout('table')}
                 className={cx(
                   'rounded-[4px] p-1.5 text-[#718096] transition',
-                  viewLayout === 'table' && 'bg-[#FFFFFF] text-[#2563EB] shadow-xs'
+                  viewLayout === 'table' && 'bg-[#FFFFFF] text-[#D52B61] shadow-xs'
                 )}
                 title="Table view"
               >
@@ -649,8 +726,8 @@ export function EmailStudioPage() {
                 className={cx(
                   'rounded-full px-2.5 py-0.5 text-[11.5px] font-medium transition whitespace-nowrap',
                   active
-                    ? 'bg-[#142D4E] text-[#FFFFFF]'
-                    : 'bg-[#FFFFFF] border border-[#E5EAF1] text-[#718096] hover:border-[#2563EB] hover:text-[#2563EB]'
+                    ? 'bg-[#171717] text-[#FFFFFF]'
+                    : 'bg-[#FFFFFF] border border-[#E5EAF1] text-[#718096] hover:border-[#D52B61] hover:text-[#D52B61]'
                 )}
               >
                 {cat}
@@ -661,13 +738,13 @@ export function EmailStudioPage() {
       </div>
 
       {/* ---------------------------------------------------------------- MAIN CONTENT CANVAS */}
-      <div className="flex-1 overflow-y-auto p-6">
-        {/* VIEW A: MARKETPLACE VIEW (75 TEMPLATES) */}
+      <div className="flex-1 overflow-y-auto p-6 lg:p-7">
+        {/* VIEW A: MARKETPLACE */}
         {activeTab === 'marketplace' ? (
           <div>
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h3 className="text-[14px] font-semibold text-[#142D4E]">
+                <h3 className="text-[14px] font-semibold text-[#171717]">
                   {selectedCategory === 'All' ? 'All Marketplace Templates' : `${selectedCategory} Templates`}
                 </h3>
                 <p className="text-[11.5px] text-[#718096]">
@@ -679,11 +756,11 @@ export function EmailStudioPage() {
             {filteredPresets.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-[#E5EAF1] bg-[#FFFFFF] p-12 text-center">
                 <Mail size={32} className="text-[#718096]/60 mb-2" />
-                <h4 className="text-[14px] font-semibold text-[#142D4E]">No templates found</h4>
+                <h4 className="text-[14px] font-semibold text-[#171717]">No templates found</h4>
                 <p className="text-[12px] text-[#718096] mt-1">Try selecting a different category or clearing search terms.</p>
                 <button
                   onClick={() => { setSelectedCategory('All'); setQuery('') }}
-                  className="mt-3 text-[12px] font-medium text-[#2563EB] hover:underline"
+                  className="mt-3 text-[12px] font-medium text-[#D52B61] hover:underline"
                 >
                   Reset all filters
                 </button>
@@ -712,12 +789,12 @@ export function EmailStudioPage() {
                         </button>
 
                         {/* Category Chip */}
-                        <span className="absolute left-2.5 top-2.5 z-10 rounded-[4px] border border-[#E5EAF1] bg-white/95 px-2 py-0.5 text-[10px] font-medium text-[#142D4E] shadow-2xs">
+                        <span className="absolute left-2.5 top-2.5 z-10 rounded-[4px] border border-[#E5EAF1] bg-white/95 px-2 py-0.5 text-[10px] font-medium text-[#171717] shadow-2xs">
                           {preset.category}
                         </span>
 
                         {/* Hover Overlay with Action Buttons */}
-                        <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 bg-[#142D4E]/40 opacity-0 group-hover:opacity-100 transition-all duration-150 backdrop-blur-[1px]">
+                        <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 bg-[#171717]/40 opacity-0 group-hover:opacity-100 transition-all duration-150 backdrop-blur-[1px]">
                           <button
                             type="button"
                             onClick={() => setPreview({ name: preset.name, html: preset.html, subject: preset.subject, plain: preset.plain, slug: preset.slug })}
@@ -729,7 +806,7 @@ export function EmailStudioPage() {
                             type="button"
                             onClick={() => void handleUsePreset(preset)}
                             disabled={busy === preset.slug}
-                            className="rounded-[6px] bg-[#2563EB] px-3.5 py-1.5 text-[11.5px] font-medium text-[#FFFFFF] shadow-sm hover:bg-[#1D4ED8] transition disabled:opacity-50"
+                            className="rounded-[6px] bg-[#D52B61] px-3.5 py-1.5 text-[11.5px] font-medium text-[#FFFFFF] shadow-sm hover:bg-[#B82352] transition disabled:opacity-50"
                           >
                             {busy === preset.slug ? 'Loading...' : 'Use Template'}
                           </button>
@@ -739,7 +816,7 @@ export function EmailStudioPage() {
                       {/* Card Details */}
                       <div className="flex flex-1 flex-col justify-between p-3.5">
                         <div>
-                          <h4 className="text-[13px] font-semibold text-[#142D4E] truncate" title={preset.name}>
+                          <h4 className="text-[13px] font-semibold text-[#171717] truncate" title={preset.name}>
                             {preset.name}
                           </h4>
                           <p className="text-[11px] text-[#718096] line-clamp-1 mt-0.5">
@@ -752,7 +829,7 @@ export function EmailStudioPage() {
                           <button
                             type="button"
                             onClick={() => void handleUsePreset(preset)}
-                            className="font-medium text-[#2563EB] hover:underline"
+                            className="font-medium text-[#D52B61] hover:underline"
                           >
                             Customize →
                           </button>
@@ -769,7 +846,7 @@ export function EmailStudioPage() {
           <div>
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h3 className="text-[14px] font-semibold text-[#142D4E]">
+                <h3 className="text-[14px] font-semibold text-[#171717]">
                   {activeTab === 'recent' ? 'Recently Opened Templates' : activeTab === 'favorites' ? 'Favorite Templates' : activeTab === 'drafts' ? 'Draft Templates' : 'All Workspace Templates'}
                 </h3>
                 <p className="text-[11.5px] text-[#718096]">
@@ -781,22 +858,16 @@ export function EmailStudioPage() {
             {filteredTemplates.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-[#E5EAF1] bg-[#FFFFFF] p-12 text-center">
                 <Mail size={36} className="text-[#718096]/50 mb-3" />
-                <h4 className="text-[14.5px] font-semibold text-[#142D4E]">No templates yet</h4>
-                <p className="text-[12px] text-[#718096] mt-1 max-w-sm">
-                  Start from scratch with our drag-and-drop builder, or explore the marketplace for 75+ ready-to-use layouts.
+                <h4 className="text-[14.5px] font-semibold text-[#171717]">No templates yet</h4>
+                <p className="mt-1 max-w-sm text-[13px] text-[#777777]">
+                  Start with a blank visual canvas, then publish it for use in campaigns.
                 </p>
                 <div className="mt-4 flex items-center gap-2">
                   <button
                     onClick={() => void handleCreateBlank()}
-                    className="rounded-[6px] bg-[#2563EB] px-3.5 py-1.5 text-[12px] font-medium text-white shadow-sm hover:bg-[#1D4ED8]"
+                    className="rounded-[6px] bg-[#D52B61] px-3.5 py-1.5 text-[12px] font-medium text-white shadow-sm hover:bg-[#B82352]"
                   >
                     Start from scratch
-                  </button>
-                  <button
-                    onClick={() => setActiveTab('marketplace')}
-                    className="rounded-[6px] border border-[#E5EAF1] bg-[#FFFFFF] px-3.5 py-1.5 text-[12px] font-medium text-[#172B4D] hover:bg-[#F7F9FC]"
-                  >
-                    Browse marketplace
                   </button>
                 </div>
               </div>
@@ -841,7 +912,7 @@ export function EmailStudioPage() {
                         </span>
 
                         {/* Hover Overlay */}
-                        <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 bg-[#142D4E]/40 opacity-0 group-hover:opacity-100 transition-all duration-150 backdrop-blur-[1px]">
+                        <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 bg-[#171717]/40 opacity-0 group-hover:opacity-100 transition-all duration-150 backdrop-blur-[1px]">
                           <button
                             type="button"
                             onClick={() => setPreview({ name: String(row.name ?? 'Template'), html, subject: String(row.subject ?? '') })}
@@ -855,7 +926,7 @@ export function EmailStudioPage() {
                               addRecent(id)
                               navigate(`/marketing/emails/${id}/edit`)
                             }}
-                            className="rounded-[6px] bg-[#2563EB] px-3.5 py-1.5 text-[11.5px] font-medium text-[#FFFFFF] shadow-sm hover:bg-[#1D4ED8] transition"
+                            className="rounded-[6px] bg-[#D52B61] px-3.5 py-1.5 text-[11.5px] font-medium text-[#FFFFFF] shadow-sm hover:bg-[#B82352] transition"
                           >
                             Edit
                           </button>
@@ -871,7 +942,7 @@ export function EmailStudioPage() {
                                 addRecent(id)
                                 navigate(`/marketing/emails/${id}/edit`)
                               }}
-                              className="text-[13px] font-semibold text-[#142D4E] hover:text-[#2563EB] cursor-pointer truncate"
+                              className="text-[13px] font-semibold text-[#171717] hover:text-[#D52B61] cursor-pointer truncate"
                               title={String(row.name ?? '')}
                             >
                               {String(row.name ?? 'Untitled email')}
@@ -892,7 +963,7 @@ export function EmailStudioPage() {
                               type="button"
                               onClick={() => void handleDuplicate(row)}
                               disabled={busy === id}
-                              className="font-medium text-[#718096] hover:text-[#142D4E] transition"
+                              className="font-medium text-[#718096] hover:text-[#171717] transition"
                               title="Duplicate"
                             >
                               <Copy size={13} />
@@ -933,13 +1004,13 @@ export function EmailStudioPage() {
                       const isDraft = String(row.status || '').toLowerCase() === 'draft'
                       return (
                         <tr key={id} className="hover:bg-blue-50/20 transition">
-                          <td className="px-4 py-3 font-semibold text-[#142D4E]">
+                          <td className="px-4 py-3 font-semibold text-[#171717]">
                             <div
                               onClick={() => {
                                 addRecent(id)
                                 navigate(`/marketing/emails/${id}/edit`)
                               }}
-                              className="cursor-pointer hover:text-[#2563EB]"
+                              className="cursor-pointer hover:text-[#D52B61]"
                             >
                               {String(row.name ?? 'Untitled')}
                             </div>
@@ -974,13 +1045,13 @@ export function EmailStudioPage() {
                                   addRecent(id)
                                   navigate(`/marketing/emails/${id}/edit`)
                                 }}
-                                className="rounded-[6px] bg-[#2563EB] px-3 py-1 text-[11.5px] font-medium text-white hover:bg-[#1D4ED8] transition"
+                                className="rounded-[6px] bg-[#D52B61] px-3 py-1 text-[11.5px] font-medium text-white hover:bg-[#B82352] transition"
                               >
                                 Edit
                               </button>
                               <button
                                 onClick={() => void handleDuplicate(row)}
-                                className="p-1 text-[#718096] hover:text-[#142D4E] transition"
+                                className="p-1 text-[#718096] hover:text-[#171717] transition"
                                 title="Duplicate"
                               >
                                 <Copy size={13} />
@@ -1004,6 +1075,8 @@ export function EmailStudioPage() {
           </div>
         )}
       </div>
+        </div>
+      </div>
 
       {/* ---------------------------------------------------------------- PREVIEW MODAL */}
       <Modal
@@ -1019,7 +1092,7 @@ export function EmailStudioPage() {
                 onClick={() => setPreviewMobile(false)}
                 className={cx(
                   'flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-[11.5px] font-medium text-[#718096] transition',
-                  !previewMobile && 'bg-white text-[#2563EB] shadow-xs'
+                  !previewMobile && 'bg-white text-[#D52B61] shadow-xs'
                 )}
               >
                 <Monitor size={13} />
@@ -1029,7 +1102,7 @@ export function EmailStudioPage() {
                 onClick={() => setPreviewMobile(true)}
                 className={cx(
                   'flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-[11.5px] font-medium text-[#718096] transition',
-                  previewMobile && 'bg-white text-[#2563EB] shadow-xs'
+                  previewMobile && 'bg-white text-[#D52B61] shadow-xs'
                 )}
               >
                 <Smartphone size={13} />
@@ -1050,7 +1123,7 @@ export function EmailStudioPage() {
                       void handleUsePreset(preset)
                     }
                   }}
-                  className="rounded-[6px] bg-[#2563EB] px-4 py-1.5 text-[12px] font-medium text-white shadow-sm hover:bg-[#1D4ED8] transition"
+                  className="rounded-[6px] bg-[#D52B61] px-4 py-1.5 text-[12px] font-medium text-white shadow-sm hover:bg-[#B82352] transition"
                 >
                   Use this template
                 </button>
@@ -1064,7 +1137,7 @@ export function EmailStudioPage() {
             <div className="flex items-center justify-between rounded-[8px] border border-[#E5EAF1] bg-[#F7F9FC] px-3.5 py-2 text-[12px]">
               <div>
                 <span className="text-[#718096]">Subject:</span>{' '}
-                <span className="font-medium text-[#142D4E]">{preview.subject || '—'}</span>
+                <span className="font-medium text-[#171717]">{preview.subject || '—'}</span>
               </div>
               <span className="text-[11px] text-[#718096]">
                 {previewMobile ? 'Viewport: 375px' : 'Viewport: 640px'}
@@ -1103,7 +1176,7 @@ export function EmailStudioPage() {
             <button
               onClick={() => void handleImportHtml()}
               disabled={creating || !importHtmlContent.trim()}
-              className="rounded-[6px] bg-[#2563EB] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#1D4ED8] transition disabled:opacity-50"
+              className="rounded-[6px] bg-[#D52B61] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#B82352] transition disabled:opacity-50"
             >
               {creating ? 'Importing...' : 'Import into Visual Builder'}
             </button>
@@ -1112,19 +1185,19 @@ export function EmailStudioPage() {
       >
         <div className="space-y-4">
           <div>
-            <label className="block text-[12px] font-semibold text-[#142D4E] mb-1">Template Name</label>
+            <label className="block text-[12px] font-semibold text-[#171717] mb-1">Template Name</label>
             <input
               value={importTemplateName}
               onChange={(e) => setImportTemplateName(e.target.value)}
               placeholder="e.g. Q4 Executive Product Announcement"
-              className="w-full rounded-[6px] border border-[#E5EAF1] bg-white px-3 py-1.5 text-[12.5px] text-[#172B4D] focus:border-[#2563EB] focus:outline-none"
+              className="w-full rounded-[6px] border border-[#E5EAF1] bg-white px-3 py-1.5 text-[12.5px] text-[#172B4D] focus:border-[#D52B61] focus:outline-none"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block text-[12px] font-semibold text-[#142D4E]">HTML Code</label>
-              <label className="cursor-pointer text-[11.5px] font-medium text-[#2563EB] hover:underline flex items-center gap-1">
+              <label className="block text-[12px] font-semibold text-[#171717]">HTML Code</label>
+              <label className="cursor-pointer text-[11.5px] font-medium text-[#D52B61] hover:underline flex items-center gap-1">
                 <FileCode size={13} />
                 <span>Upload .html file</span>
                 <input
@@ -1155,13 +1228,31 @@ export function EmailStudioPage() {
               onChange={(e) => setImportHtmlContent(e.target.value)}
               placeholder="Paste raw responsive email HTML here (e.g. <table>...</table>)..."
               rows={12}
-              className="w-full rounded-[6px] border border-[#E5EAF1] bg-[#0F172A] p-3 font-mono text-[11.5px] leading-relaxed text-[#F8FAFC] focus:border-[#2563EB] focus:outline-none"
+              className="w-full rounded-[6px] border border-[#E5EAF1] bg-[#0F172A] p-3 font-mono text-[11.5px] leading-relaxed text-[#F8FAFC] focus:border-[#D52B61] focus:outline-none"
             />
           </div>
-          <p className="text-[11px] text-[#718096]">
-            GoFox automatically parses structural elements, text blocks, buttons, and inline styles into reorderable drag-and-drop components.
+          <p className="text-[12px] text-[#777777]">
+            Imported markup is preserved as a Custom HTML block. Edit the source in HTML mode; newly created visual blocks remain individually editable.
           </p>
         </div>
+      </Modal>
+
+      <Modal
+        open={clearModalOpen}
+        onClose={() => setClearModalOpen(false)}
+        title="Clear workspace email templates?"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setClearModalOpen(false)}>Cancel</Button>
+            <Button size="sm" variant="danger" loading={clearing} onClick={() => void clearWorkspaceTemplates()}>
+              <Trash2 size={13} /> Clear {rawRows.length} templates
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[12.5px] leading-relaxed text-muted">
+          This permanently removes every email template created in this workspace, including drafts and published designs. Templates already saved in campaigns may still retain their copied content.
+        </p>
       </Modal>
 
       {/* ---------------------------------------------------------------- HELP & SHORTCUTS MODAL */}
@@ -1173,7 +1264,7 @@ export function EmailStudioPage() {
       >
         <div className="space-y-4 text-[12.5px] text-[#172B4D]">
           <div>
-            <h4 className="font-semibold text-[#142D4E] mb-1">Keyboard Shortcuts</h4>
+            <h4 className="font-semibold text-[#171717] mb-1">Keyboard Shortcuts</h4>
             <div className="grid grid-cols-2 gap-2 text-[11.5px]">
               <div className="flex items-center justify-between border-b border-[#E5EAF1] py-1">
                 <span>Save Template</span>
@@ -1203,16 +1294,16 @@ export function EmailStudioPage() {
           </div>
 
           <div>
-            <h4 className="font-semibold text-[#142D4E] mb-1">Supported Personalization Tags</h4>
+            <h4 className="font-semibold text-[#171717] mb-1">Supported Personalization Tags</h4>
             <p className="text-[11.5px] text-[#718096] mb-2">
               Merge tags automatically populate with recipient contact data upon campaign dispatch:
             </p>
             <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#2563EB] px-2 py-0.5">{"{{firstName}}"}</span>
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#2563EB] px-2 py-0.5">{"{{lastName}}"}</span>
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#2563EB] px-2 py-0.5">{"{{email}}"}</span>
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#2563EB] px-2 py-0.5">{"{{company}}"}</span>
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#2563EB] px-2 py-0.5">{"{{deal_name}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{firstName}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{lastName}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{email}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{company}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{deal_name}}"}</span>
             </div>
           </div>
         </div>

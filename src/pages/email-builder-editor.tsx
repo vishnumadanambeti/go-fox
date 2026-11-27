@@ -122,11 +122,15 @@ export function EmailBuilderEditor({ id }: { id: string }) {
   )
 
   const sendTest = useCallback(
-    async (to: string) => {
-      const result = await post<{ message?: string }>(`/api/templates/${id}/test`, { to })
+    async (to: string, html?: string) => {
+      const result = await post<{ message?: string }>(`/api/templates/${id}/test`, {
+        to,
+        html,
+        subject,
+      })
       toast(result.message ?? `Test email sent to ${to}.`, 'good')
     },
-    [id, toast]
+    [id, subject, toast]
   )
 
   if (loading || !document) return <Spinner label="Loading email template" />

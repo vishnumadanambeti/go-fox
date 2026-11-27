@@ -10,9 +10,12 @@ export function BarChart({ data, height = 160, format }: { data: Point[]; height
   const max = Math.max(1, ...data.map((d) => d.value))
   if (!data.length) return <div className="py-8 text-center text-xs text-muted">No data in this period</div>
   return (
-    <div className="flex items-end gap-2" style={{ height }}>
+    <div className="flex items-end justify-center gap-2" style={{ height }}>
       {data.map((point) => (
-        <div key={point.label} className="group flex h-full flex-1 flex-col items-center justify-end gap-1">
+        <div
+          key={point.label}
+          className={`group flex h-full flex-col items-center justify-end gap-1 ${data.length <= 4 ? 'w-16 shrink-0' : 'min-w-0 flex-1'}`}
+        >
           <span className="text-[10px] font-medium text-muted opacity-0 transition group-hover:opacity-100">
             {format ? format(point.value) : point.value}
           </span>
@@ -20,7 +23,7 @@ export function BarChart({ data, height = 160, format }: { data: Point[]; height
             className="w-full rounded-t-[4px] transition-all"
             style={{
               height: `${Math.max(3, (point.value / max) * 100)}%`,
-              background: `linear-gradient(180deg, ${ACCENT}, color-mix(in srgb, ${ACCENT} 55%, transparent))`,
+              background: ACCENT,
             }}
             title={`${point.label}: ${format ? format(point.value) : point.value}`}
           />
@@ -53,7 +56,7 @@ export function LineChart({
       return { x, y }
     })
     const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ')
-    const areaPath = points.length ? `${line} L100,100 L0,100 Z` : ''
+    const areaPath = points.length > 1 ? `${line} L100,100 L0,100 Z` : ''
     return { path: line, area: areaPath, max: maxValue, min: minValue }
   }, [data])
 
@@ -66,6 +69,9 @@ export function LineChart({
         ))}
         {fill ? <path d={area} fill={`color-mix(in srgb, ${ACCENT} 12%, transparent)`} /> : null}
         <path d={path} fill="none" stroke={ACCENT} strokeWidth="1.8" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+        {data.length === 1 ? (
+          <circle cx="50" cy={100 - ((data[0].value - min) / Math.max(1, max - min)) * 92 - 4} r="2" fill={ACCENT} />
+        ) : null}
       </svg>
       <div className="mt-1 flex justify-between text-[10px] text-faint">
         <span>
@@ -96,7 +102,7 @@ export function Donut({
   const radius = (size - thickness) / 2
   const circumference = 2 * Math.PI * radius
   let offset = 0
-  const palette = [ACCENT, '#2563eb', '#16a34a', '#9333ea', '#dc2626', '#0891b2', '#ca8a04']
+  const palette = [ACCENT, '#b47a56', '#159b73', '#8870a8', '#d94b55', '#248a91', '#e6a23c']
   return (
     <div className="flex items-center gap-4">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Distribution">

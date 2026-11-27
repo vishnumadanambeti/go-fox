@@ -23,7 +23,14 @@ CREATE TABLE IF NOT EXISTS orgs (
   tax_id TEXT,
   logo_url TEXT,
   letterhead TEXT,
-  created_at TEXT NOT NULL
+  subscription_id TEXT,
+  plan_id TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  trial_start TEXT,
+  trial_end TEXT,
+  storage_used_mb INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -123,6 +130,45 @@ CREATE TABLE IF NOT EXISTS contacts (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS contacts_org_idx ON contacts(org_id, deleted_at);
+CREATE INDEX IF NOT EXISTS contacts_org_status_idx ON contacts(org_id, status, deleted_at);
+CREATE INDEX IF NOT EXISTS contacts_org_email_idx ON contacts(org_id, email);
+CREATE INDEX IF NOT EXISTS contacts_org_company_idx ON contacts(org_id, company_id);
+
+CREATE TABLE IF NOT EXISTS import_history (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  entity_type TEXT NOT NULL DEFAULT 'contacts',
+  file_name TEXT NOT NULL,
+  file_size INTEGER NOT NULL DEFAULT 0,
+  started_at TEXT NOT NULL,
+  completed_at TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  total_rows INTEGER NOT NULL DEFAULT 0,
+  successful_rows INTEGER NOT NULL DEFAULT 0,
+  failed_rows INTEGER NOT NULL DEFAULT 0,
+  skipped_rows INTEGER NOT NULL DEFAULT 0,
+  error_details TEXT,
+  imported_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS import_history_org_idx ON import_history(org_id, entity_type, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS contact_saved_views (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  is_shared INTEGER NOT NULL DEFAULT 0,
+  filter_config TEXT NOT NULL,
+  columns_config TEXT,
+  sort_by TEXT,
+  sort_dir TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS contact_saved_views_org_user_idx ON contact_saved_views(org_id, user_id);
 
 CREATE TABLE IF NOT EXISTS leads (
   id TEXT PRIMARY KEY,
@@ -167,6 +213,7 @@ CREATE TABLE IF NOT EXISTS lists (
   type TEXT NOT NULL DEFAULT 'static',
   category TEXT NOT NULL DEFAULT 'General',
   description TEXT,
+  criteria TEXT,
   owner_id TEXT,
   deleted_at TEXT,
   created_at TEXT NOT NULL,
@@ -243,6 +290,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS tasks_org_idx ON tasks(org_id, deleted_at);
+CREATE INDEX IF NOT EXISTS tasks_related_idx ON tasks(org_id, related_type, related_id);
 
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY,
@@ -378,6 +426,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
   content TEXT,
   scheduled_at TEXT,
   timezone TEXT NOT NULL DEFAULT 'UTC',
+  send_days TEXT,
   status TEXT NOT NULL DEFAULT 'draft',
   audience_count INTEGER NOT NULL DEFAULT 0,
   suppressed_count INTEGER NOT NULL DEFAULT 0,
@@ -386,6 +435,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
   opened INTEGER NOT NULL DEFAULT 0,
   clicked INTEGER NOT NULL DEFAULT 0,
   bounced INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
   provider TEXT,
   sent_at TEXT,
   deleted_at TEXT,
@@ -456,6 +506,7 @@ CREATE TABLE IF NOT EXISTS forms (
   success_message TEXT,
   mapping TEXT NOT NULL DEFAULT 'lead',
   consent_text TEXT,
+  view_count INTEGER NOT NULL DEFAULT 0,
   submission_count INTEGER NOT NULL DEFAULT 0,
   deleted_at TEXT,
   created_at TEXT NOT NULL,
@@ -473,6 +524,16 @@ CREATE TABLE IF NOT EXISTS form_submissions (
   source TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS form_views (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  form_id TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS form_views_org_form_created_idx ON form_views(org_id, form_id, created_at);
+CREATE INDEX IF NOT EXISTS form_views_org_created_form_idx ON form_views(org_id, created_at, form_id);
+CREATE INDEX IF NOT EXISTS form_submissions_org_form_created_idx ON form_submissions(org_id, form_id, created_at);
+CREATE INDEX IF NOT EXISTS form_submissions_org_created_form_idx ON form_submissions(org_id, created_at, form_id);
 
 CREATE TABLE IF NOT EXISTS landing_pages (
   id TEXT PRIMARY KEY,
@@ -826,4 +887,282 @@ CREATE TABLE IF NOT EXISTS email_accounts (
 );
 CREATE INDEX IF NOT EXISTS idx_email_accounts_org_user ON email_accounts (org_id, user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_email_accounts_user_provider_email ON email_accounts (org_id, user_id, provider, account_email);
+
+-- ---------------------------------------------------------------- PLATFORM ADMINISTRATION
+-- Platform-wide membership plans
+CREATE TABLE IF NOT EXISTS platform_plans (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  monthly_price REAL NOT NULL DEFAULT 0,
+  annual_price REAL NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  trial_days INTEGER NOT NULL DEFAULT 14,
+  included_users INTEGER NOT NULL DEFAULT 1,
+  additional_user_price REAL NOT NULL DEFAULT 0,
+  max_contacts INTEGER,
+  max_leads INTEGER,
+  email_quota_monthly INTEGER,
+  sequence_quota_monthly INTEGER,
+  whatsapp_quota_monthly INTEGER,
+  sms_quota_monthly INTEGER,
+  ai_credits_monthly INTEGER,
+  storage_quota_mb INTEGER,
+  features TEXT NOT NULL DEFAULT '{}',
+  limits TEXT NOT NULL DEFAULT '{}',
+  overage_rules TEXT NOT NULL DEFAULT '{}',
+  grace_period_days INTEGER NOT NULL DEFAULT 7,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_public INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Organization subscriptions
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL UNIQUE,
+  plan_id TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'trial',
+  billing_interval TEXT NOT NULL DEFAULT 'monthly',
+  started_at TEXT NOT NULL,
+  trial_ends_at TEXT,
+  current_period_start TEXT NOT NULL,
+  current_period_end TEXT NOT NULL,
+  cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+  canceled_at TEXT,
+  payment_provider TEXT,
+  payment_provider_subscription_id TEXT,
+  billing_email TEXT,
+  billing_name TEXT,
+  billing_address TEXT,
+  billing_city TEXT,
+  billing_state TEXT,
+  billing_postal_code TEXT,
+  billing_country TEXT,
+  tax_id TEXT,
+  tax_rate REAL NOT NULL DEFAULT 0,
+  metadata TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (org_id) REFERENCES orgs(id) ON DELETE CASCADE,
+  FOREIGN KEY (plan_id) REFERENCES platform_plans(id)
+);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_org ON subscriptions(org_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_status ON subscriptions(status);
+
+-- Subscription items (for multi-component plans)
+CREATE TABLE IF NOT EXISTS subscription_items (
+  id TEXT PRIMARY KEY,
+  subscription_id TEXT NOT NULL,
+  plan_id TEXT NOT NULL,
+  quantity INTEGER NOT NULL DEFAULT 1,
+  unit_price REAL NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+);
+
+-- Invoices
+CREATE TABLE IF NOT EXISTS invoices (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  subscription_id TEXT NOT NULL,
+  number TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'draft',
+  currency TEXT NOT NULL DEFAULT 'USD',
+  subtotal REAL NOT NULL DEFAULT 0,
+  tax_amount REAL NOT NULL DEFAULT 0,
+  total REAL NOT NULL DEFAULT 0,
+  due_date TEXT,
+  paid_at TEXT,
+  voided_at TEXT,
+  payment_provider TEXT,
+  payment_provider_invoice_id TEXT,
+  billing_url TEXT,
+  pdf_url TEXT,
+  line_items TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (org_id) REFERENCES orgs(id) ON DELETE CASCADE,
+  FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_invoices_org ON invoices(org_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_status ON invoices(status);
+CREATE INDEX IF NOT EXISTS idx_invoices_subscription ON invoices(subscription_id);
+
+-- Payments
+CREATE TABLE IF NOT EXISTS payments (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  invoice_id TEXT,
+  subscription_id TEXT NOT NULL,
+  amount REAL NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  status TEXT NOT NULL DEFAULT 'pending',
+  payment_provider TEXT,
+  payment_provider_payment_id TEXT,
+  payment_method TEXT,
+  failure_code TEXT,
+  failure_message TEXT,
+  metadata TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (org_id) REFERENCES orgs(id) ON DELETE CASCADE,
+  FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL,
+  FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_payments_org ON payments(org_id);
+CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
+
+-- Usage tracking for entitlement enforcement
+CREATE TABLE IF NOT EXISTS usage_records (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  metric_name TEXT NOT NULL,
+  period_start TEXT NOT NULL,
+  period_end TEXT NOT NULL,
+  value REAL NOT NULL DEFAULT 0,
+  recorded_at TEXT NOT NULL,
+  FOREIGN KEY (org_id) REFERENCES orgs(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_usage_org_metric_period ON usage_records(org_id, metric_name, period_start, period_end);
+
+-- Platform administrators (separate from org users)
+CREATE TABLE IF NOT EXISTS platform_admins (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  permissions TEXT NOT NULL DEFAULT '[]',
+  last_login TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Platform audit log (separate from org audit logs)
+CREATE TABLE IF NOT EXISTS platform_audit_logs (
+  id TEXT PRIMARY KEY,
+  admin_id TEXT,
+  action TEXT NOT NULL,
+  entity_type TEXT,
+  entity_id TEXT,
+  org_id TEXT,
+  before_json TEXT,
+  after_json TEXT,
+  ip TEXT,
+  user_agent TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_platform_audit_admin ON platform_audit_logs(admin_id);
+CREATE INDEX IF NOT EXISTS idx_platform_audit_org ON platform_audit_logs(org_id);
+CREATE INDEX IF NOT EXISTS idx_platform_audit_created ON platform_audit_logs(created_at);
+
+-- System health metrics
+CREATE TABLE IF NOT EXISTS system_health_metrics (
+  id TEXT PRIMARY KEY,
+  metric_name TEXT NOT NULL,
+  metric_value REAL NOT NULL,
+  metric_unit TEXT,
+  tags TEXT,
+  recorded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_health_metric_name ON system_health_metrics(metric_name);
+CREATE INDEX IF NOT EXISTS idx_health_recorded ON system_health_metrics(recorded_at);
+
+-- Platform incidents
+CREATE TABLE IF NOT EXISTS platform_incidents (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  severity TEXT NOT NULL DEFAULT 'medium',
+  status TEXT NOT NULL DEFAULT 'open',
+  description TEXT,
+  affected_services TEXT NOT NULL DEFAULT '[]',
+  started_at TEXT NOT NULL,
+  resolved_at TEXT,
+  resolved_by TEXT,
+  postmortem_url TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- ================================================================
+-- EMAIL ANALYTICS, TRACKING & WEBHOOK ENGINE
+-- ================================================================
+
+-- Individual raw email delivery records and tracking events
+CREATE TABLE IF NOT EXISTS email_tracking_events (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  campaign_id TEXT,
+  recipient_id TEXT,
+  contact_id TEXT,
+  event_type TEXT NOT NULL, -- 'sent', 'delivered', 'open', 'click', 'bounce', 'soft_bounce', 'hard_bounce', 'unsubscribe', 'complaint'
+  tracking_id TEXT,
+  provider TEXT,
+  provider_message_id TEXT,
+  provider_event_id TEXT,
+  ip_address TEXT,
+  user_agent TEXT,
+  is_bot INTEGER NOT NULL DEFAULT 0,
+  link_id TEXT,
+  target_url TEXT,
+  bounce_code TEXT,
+  bounce_reason TEXT,
+  event_timestamp TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_email_events_org_time ON email_tracking_events(org_id, event_timestamp);
+CREATE INDEX IF NOT EXISTS idx_email_events_camp_type ON email_tracking_events(org_id, campaign_id, event_type);
+CREATE INDEX IF NOT EXISTS idx_email_events_recipient ON email_tracking_events(recipient_id);
+CREATE INDEX IF NOT EXISTS idx_email_events_contact ON email_tracking_events(org_id, contact_id);
+CREATE INDEX IF NOT EXISTS idx_email_events_track ON email_tracking_events(tracking_id);
+CREATE INDEX IF NOT EXISTS idx_email_events_prov_msg ON email_tracking_events(provider_message_id);
+
+-- Individual tracked hyperlinks rewritten in outgoing emails
+CREATE TABLE IF NOT EXISTS email_tracking_links (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  campaign_id TEXT,
+  recipient_id TEXT,
+  tracking_id TEXT NOT NULL UNIQUE,
+  original_url TEXT NOT NULL,
+  click_count INTEGER NOT NULL DEFAULT 0,
+  unique_clickers INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_email_links_camp ON email_tracking_links(org_id, campaign_id);
+CREATE INDEX IF NOT EXISTS idx_email_links_track ON email_tracking_links(tracking_id);
+
+-- Webhook ingestion audit log for multi-provider support (SES, SendGrid, Mailgun, Resend)
+CREATE TABLE IF NOT EXISTS email_webhook_logs (
+  id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  event_id TEXT,
+  event_type TEXT,
+  payload TEXT,
+  processing_status TEXT NOT NULL DEFAULT 'processed', -- 'processed', 'ignored', 'failed', 'duplicate'
+  error_message TEXT,
+  received_at TEXT NOT NULL,
+  processed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_email_wh_prov_event ON email_webhook_logs(provider, event_id);
+
+-- Organization-level unsubscribe & suppression list
+CREATE TABLE IF NOT EXISTS email_unsubscribes (
+  id TEXT PRIMARY KEY,
+  org_id TEXT NOT NULL,
+  contact_id TEXT,
+  email_address TEXT NOT NULL,
+  campaign_id TEXT,
+  reason TEXT,
+  source TEXT NOT NULL DEFAULT 'link', -- 'link', 'webhook', 'manual', 'bounce'
+  unsubscribed_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_email_unsub_org_email ON email_unsubscribes(org_id, email_address);
+CREATE INDEX IF NOT EXISTS idx_email_unsub_contact ON email_unsubscribes(org_id, contact_id);
 `;

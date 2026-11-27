@@ -8,11 +8,12 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ApiError, get, patch, post, type Row } from './api'
+import { ApiError, api, get, patch, post, type Row } from './api'
 import {
   type ThemeConfig,
   applyThemeToDom,
   loadSavedThemeConfig,
+  resolvePreset,
   saveThemeConfig,
 } from './theme'
 import {
@@ -122,6 +123,11 @@ type AppValue = {
   dark: boolean
   themeConfig: ThemeConfig
   updateThemeConfig: (partial: Partial<ThemeConfig>) => void
+  displayScale: number
+  setDisplayScale: (scale: number) => void
+  zoomIn: () => void
+  zoomOut: () => void
+  resetZoom: () => void
   locale: LocaleCode
   updateLocale: (code: LocaleCode) => void
   t: (key: string, fallback?: string) => string
@@ -145,16 +151,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyThemeToDom(themeConfig)
     applyLocaleToDom(locale)
+    if (themeConfig.mode !== 'system') return
+    const preference = window.matchMedia('(prefers-color-scheme: dark)')
+    const updateSystemMode = () => applyThemeToDom(themeConfig)
+    preference.addEventListener('change', updateSystemMode)
+    return () => preference.removeEventListener('change', updateSystemMode)
   }, [themeConfig, locale])
 
   const updateThemeConfig = useCallback((partial: Partial<ThemeConfig>) => {
     setThemeConfigState((curr) => {
       const next: ThemeConfig = { ...curr, ...partial }
       applyThemeToDom(next)
-      saveThemeConfig(next)
+      saveThemeConfig(next, me?.id)
       return next
     })
-  }, [])
+  }, [me?.id])
 
   const updateLocale = useCallback((code: LocaleCode) => {
     setLocaleState(code)
@@ -162,6 +173,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applyLocaleToDom(code)
     setMe((curr) => (curr ? { ...curr, locale: code } : curr))
   }, [])
+
+  // Display Scale & Interactive Zoom Engine (80% default)
+  const displayScale = themeConfig.displayScale || 80
+
+  const setDisplayScale = useCallback((scale: number) => {
+    const clamped = Math.max(75, Math.min(130, scale))
+    updateThemeConfig({ displayScale: clamped })
+  }, [updateThemeConfig])
+
+  const zoomIn = useCallback(() => {
+    setDisplayScale(displayScale + 5)
+  }, [displayScale, setDisplayScale])
+
+  const zoomOut = useCallback(() => {
+    setDisplayScale(displayScale - 5)
+  }, [displayScale, setDisplayScale])
+
+  const resetZoom = useCallback(() => {
+    setDisplayScale(80)
+  }, [setDisplayScale])
 
   const t = useCallback((key: string, fallback?: string) => {
     return translate(key, locale, fallback)
@@ -177,13 +208,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((current) => current.filter((t) => t.id !== id))
   }, [])
 
-  const applyTheme = useCallback((theme: string) => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    try {
-      localStorage.setItem('gofox:theme', theme)
-    } catch {
-      /* storage may be blocked; the server preference still wins */
-    }
+  const applyTheme = useCallback((theme: string, userId?: string) => {
+    // Load user-scoped saved config first; only fall back to server 'dark'|'light' if no local custom theme exists
+    setThemeConfigState((curr) => {
+      const userSaved = userId ? loadSavedThemeConfig(userId) : curr
+      if (userSaved.mode === 'system') {
+        applyThemeToDom(userSaved)
+        return userSaved
+      }
+      const hasUserSpecific = userId ? Boolean(localStorage.getItem(`gofox:theme_engine_config:${userId}`)) : false
+      if (hasUserSpecific) {
+        applyThemeToDom(userSaved)
+        return userSaved
+      }
+      const nextThemeId = theme === 'light' ? 'executive_light' : 'black_signature'
+      const next: ThemeConfig = {
+        ...userSaved,
+        themeId: nextThemeId,
+        mode: theme === 'light' ? 'light' : 'black',
+      }
+      applyThemeToDom(next)
+      saveThemeConfig(next, userId)
+      return next
+    })
   }, [])
 
   const refreshMeta = useCallback(async () => {
@@ -209,7 +256,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const data = await get<{ user: Me }>('/api/auth/me')
       setMe(data.user)
-      applyTheme(data.user.theme)
+      applyTheme(data.user.theme, data.user.id)
     } catch {
       setMe(null)
     }
@@ -231,7 +278,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const data = await get<{ user: Me }>('/api/auth/me')
         if (!alive) return
         setMe(data.user)
-        applyTheme(data.user.theme)
+        applyTheme(data.user.theme, data.user.id)
         await Promise.all([refreshMeta(), refreshSchema(), refreshNotifications()])
         if (!sessionChecked.current) {
           sessionChecked.current = true
@@ -265,7 +312,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       const data = await post<{ user: Me }>('/api/auth/login', { email, password })
       setMe(data.user)
-      applyTheme(data.user.theme)
+      applyTheme(data.user.theme, data.user.id)
       await Promise.all([refreshMeta(), refreshSchema(), refreshNotifications()])
       post('/api/scheduler/tick').catch(() => undefined)
     },
@@ -276,7 +323,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (idToken: string) => {
       const data = await post<{ user: Me }>('/api/auth/firebase', { idToken })
       setMe(data.user)
-      applyTheme(data.user.theme)
+      applyTheme(data.user.theme, data.user.id)
       await Promise.all([refreshMeta(), refreshSchema(), refreshNotifications()])
       post('/api/scheduler/tick').catch(() => undefined)
     },
@@ -297,17 +344,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const toggleTheme = useCallback(async () => {
-    const next = themeConfig.mode === 'dark' ? 'light' : 'dark'
-    updateThemeConfig({ mode: next })
+    const isCurrentlyDark = resolvePreset(themeConfig).isDark
+    const nextThemeId = isCurrentlyDark ? 'executive_light' : 'black_signature'
+    const nextMode = isCurrentlyDark ? 'light' : 'black'
+    const serverTheme = isCurrentlyDark ? 'light' : 'dark'
+    updateThemeConfig({ mode: nextMode, themeId: nextThemeId })
     if (me) {
-      setMe({ ...me, theme: next })
+      setMe({ ...me, theme: serverTheme })
       try {
-        await patch('/api/auth/profile', { theme: next })
+        await patch('/api/auth/profile', { theme: serverTheme })
       } catch (error) {
         toast(error instanceof ApiError ? error.message : 'Could not save the theme preference', 'bad')
       }
     }
-  }, [me, themeConfig.mode, updateThemeConfig, toast])
+  }, [me, themeConfig, updateThemeConfig, toast])
 
   const unread = useMemo(() => notifications.filter((n) => !n.read_at).length, [notifications])
 
@@ -330,14 +380,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshNotifications,
       markRead,
       toggleTheme,
-      dark: themeConfig.mode === 'dark' || (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')),
+      dark: resolvePreset(themeConfig).isDark,
       themeConfig,
       updateThemeConfig,
+      displayScale,
+      setDisplayScale,
+      zoomIn,
+      zoomOut,
+      resetZoom,
       locale,
       updateLocale,
       t,
     }),
-    [me, meta, schema, loading, login, loginWithToken, logout, refreshMe, refreshMeta, toast, toasts, dismiss, notifications, unread, refreshNotifications, markRead, toggleTheme, themeConfig, updateThemeConfig, locale, updateLocale, t],
+    [me, meta, schema, loading, login, loginWithToken, logout, refreshMe, refreshMeta, toast, toasts, dismiss, notifications, unread, refreshNotifications, markRead, toggleTheme, themeConfig, updateThemeConfig, displayScale, setDisplayScale, zoomIn, zoomOut, resetZoom, locale, updateLocale, t],
   )
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
@@ -352,41 +407,55 @@ export function useApp() {
 type FetchState<T> = { data: T | null; loading: boolean; error: ApiError | null; reload: () => void }
 
 export function useFetch<T = any>(path: string | null, deps: unknown[] = []): FetchState<T> {
-  const [data, setData] = useState<T | null>(null)
-  const [loading, setLoading] = useState(Boolean(path))
-  const [error, setError] = useState<ApiError | null>(null)
+  const [result, setResult] = useState<{ path: string; data: T } | null>(null)
+  const resultRef = useRef<{ path: string; data: T } | null>(null)
+  const [failure, setFailure] = useState<{ path: string; error: ApiError } | null>(null)
+  const [pendingPath, setPendingPath] = useState(path)
+  const [fetching, setFetching] = useState(Boolean(path))
   const [nonce, setNonce] = useState(0)
 
   useEffect(() => {
     if (!path) {
-      setData(null)
-      setLoading(false)
-      setError(null)
+      resultRef.current = null
+      setResult(null)
+      setFailure(null)
+      setPendingPath(null)
+      setFetching(false)
       return
     }
     let alive = true
-    setLoading(true)
-    setError(null)
-    get<T>(path)
-      .then((result) => {
+    const controller = new AbortController()
+    const hasCurrentResult = resultRef.current?.path === path
+    setPendingPath(path)
+    setFetching(!hasCurrentResult)
+    setFailure(null)
+    api<T>(path, { signal: controller.signal })
+      .then((res) => {
         if (alive) {
-          setData(result)
-          setLoading(false)
+          const next = { path, data: res }
+          resultRef.current = next
+          setResult(next)
+          setFetching(false)
         }
       })
       .catch((err: ApiError) => {
-        if (alive) {
-          setError(err)
-          setLoading(false)
+        if (alive && !controller.signal.aborted) {
+          setFailure({ path, error: err })
+          setFetching(false)
         }
       })
     return () => {
       alive = false
+      controller.abort()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, nonce, ...deps])
 
-  return { data, loading, error, reload: () => setNonce((n) => n + 1) }
+  const reload = useCallback(() => setNonce((n) => n + 1), [])
+  const data = result?.path === path ? result.data : null
+  const loading = path !== null && (pendingPath !== path || fetching)
+  const error = failure?.path === path ? failure.error : null
+  return { data, loading, error, reload }
 }
 
 export function labelFor(meta: Meta | null, ref: string | undefined, id: unknown): string {
@@ -398,7 +467,7 @@ export function labelFor(meta: Meta | null, ref: string | undefined, id: unknown
   return String(row.name ?? row.number ?? row.id)
 }
 
-export function useRefOptions(ref: string | undefined): { value: string; label: string }[] {
+export function useRefOptions(ref: string | undefined): { value: string; label: string; detail?: string }[] {
   const { meta } = useApp()
   return useMemo(() => {
     if (!meta || !ref) return []
@@ -406,6 +475,7 @@ export function useRefOptions(ref: string | undefined): { value: string; label: 
     return list.map((row) => ({
       value: String(row.id),
       label: ref === 'contacts' ? `${row.first_name} ${row.last_name ?? ''}`.trim() : String(row.name ?? row.number ?? row.id),
+      detail: ref === 'contacts' && row.email ? String(row.email) : undefined,
     }))
   }, [meta, ref])
 }

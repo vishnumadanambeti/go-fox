@@ -183,6 +183,7 @@ export const ENTITIES: Record<string, EntityDef> = {
       { key: 'name', label: 'List name', required: true },
       { key: 'category', label: 'Category', half: true },
       { key: 'type', label: 'Type', type: 'select', options: ['static', 'dynamic'], half: true },
+      { key: 'criteria', label: 'Criteria', type: 'json' },
       { key: 'owner_id', label: 'Owner', type: 'ref', ref: 'users', half: true },
       { key: 'description', label: 'Description', type: 'textarea' },
     ],
@@ -378,11 +379,13 @@ export const ENTITIES: Record<string, EntityDef> = {
       { key: 'channel', label: 'Channel', type: 'select', options: ['email', 'sms', 'whatsapp'], half: true },
       { key: 'category', label: 'Category', half: true },
       { key: 'list_id', label: 'Audience list', type: 'ref', ref: 'lists', half: true },
+      { key: 'audience_config', label: 'Audience config', type: 'textarea', hidden: true },
       { key: 'template_id', label: 'Email template', type: 'ref', ref: 'templates', half: true },
       { key: 'subject', label: 'Subject', half: true },
       { key: 'sender', label: 'Sender', half: true },
       { key: 'scheduled_at', label: 'Schedule', type: 'datetime', half: true },
       { key: 'timezone', label: 'Timezone', half: true },
+      { key: 'send_days', label: 'Allowed sending days', type: 'json' },
       { key: 'status', label: 'Status', type: 'select', options: ['draft', 'scheduled', 'sending', 'sent', 'paused', 'cancelled'], half: true },
       { key: 'content', label: 'Content', type: 'textarea' },
       { key: 'body_html', label: 'Body HTML' },
@@ -444,7 +447,7 @@ export const ENTITIES: Record<string, EntityDef> = {
     dir: 'desc',
     softDelete: true,
     filters: ['status', 'mapping'],
-    list: ['name', 'slug', 'mapping', 'status', 'submission_count', 'updated_at'],
+    list: ['name', 'slug', 'mapping', 'status', 'view_count', 'submission_count', 'updated_at'],
     fields: [
       { key: 'name', label: 'Form name', required: true },
       { key: 'slug', label: 'Public slug', required: true, half: true },
@@ -627,7 +630,26 @@ export const ENTITIES: Record<string, EntityDef> = {
 
 export const ENTITY_KEYS = Object.keys(ENTITIES)
 
+export function applyCreateDefaults(
+  record: Record<string, unknown>,
+  defaults: Record<string, unknown>,
+): Record<string, unknown> {
+  for (const [key, value] of Object.entries(defaults)) {
+    if (record[key] == null) record[key] = value
+  }
+  return record
+}
+
 /** Value coercion and validation shared by create and update. */
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+export function isValidEmail(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  const trimmed = value.trim()
+  if (!trimmed || /\s/.test(trimmed)) return false
+  return EMAIL_REGEX.test(trimmed)
+}
+
 export function validateValues(
   def: EntityDef,
   input: Record<string, unknown>,
@@ -638,7 +660,8 @@ export function validateValues(
   for (const field of def.fields) {
     if (!(field.key in input)) continue
     const raw = input[field.key]
-    const empty = raw === '' || raw === null || raw === undefined
+    const trimmed = typeof raw === 'string' ? raw.trim() : raw
+    const empty = trimmed === '' || trimmed === null || trimmed === undefined
     if (empty) {
       if (field.required) errors[field.key] = `${field.label} is required.`
       values[field.key] = null
@@ -654,8 +677,8 @@ export function validateValues(
         break
       }
       case 'email':
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(raw))) errors[field.key] = 'Enter a valid email address.'
-        else values[field.key] = String(raw).trim()
+        if (!isValidEmail(String(raw))) errors[field.key] = 'Enter a valid email address (e.g. name@company.com).'
+        else values[field.key] = String(raw).trim().toLowerCase()
         break
       case 'url':
         if (!/^https?:\/\/[^\s.]+\.\S+/.test(String(raw))) errors[field.key] = 'Enter a full URL starting with http(s)://'

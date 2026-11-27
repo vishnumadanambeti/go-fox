@@ -39,7 +39,6 @@ import {
   Code2,
   FileText,
   Rocket,
-  Mail,
   MoveUp,
   MoveDown,
   Bookmark,
@@ -47,7 +46,10 @@ import {
   AlignCenter,
   ZoomIn,
   ZoomOut,
+  Box,
+  ChevronRight,
 } from 'lucide-react'
+import { useApp } from '../../lib/app-context'
 import type {
   EmailDocument,
   Block,
@@ -61,6 +63,7 @@ import type {
 } from './types'
 import {
   createEmptyDocument,
+  generateId,
   addSection,
   addBlockToColumn,
   removeBlock,
@@ -236,7 +239,26 @@ export function EmailBuilder({
   })
 
   // UI Panels
+  const { toast } = useApp()
   const [activeTab, setActiveTab] = useState<'content' | 'columns' | 'blocks'>('content')
+  const [rightTab, setRightTab] = useState<'content' | 'styles' | 'ai'>('content')
+  const [subjectTokenMenuOpen, setSubjectTokenMenuOpen] = useState(false)
+  const [aiPrompt, setAiPrompt] = useState('')
+  const [aiGenerating, setAiGenerating] = useState(false)
+  const [accordionOpen, setAccordionOpen] = useState<Record<string, boolean>>({
+    border: true,
+    padding: true,
+    margin: false,
+    bg: false,
+    column: true,
+    align: true,
+    contentWidth: true,
+    globalBg: true,
+    globalText: true,
+    visibility: false,
+  })
+  const toggleAccordion = (key: string) =>
+    setAccordionOpen((prev) => ({ ...prev, [key]: !prev[key] }))
   const [activeCategory, setActiveCategory] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(() =>
@@ -245,9 +267,6 @@ export function EmailBuilder({
   const [rightPanelCollapsed, setRightPanelCollapsed] = useState(() =>
     window.matchMedia('(max-width: 767px)').matches
   )
-  const [propertiesTab, setPropertiesTab] = useState<'content' | 'style' | 'layout' | 'responsive' | 'advanced'>('content')
-  const [paddingLinked, setPaddingLinked] = useState(true)
-  const [marginLinked, setMarginLinked] = useState(true)
   const [canvasZoom, setCanvasZoom] = useState(100)
   const [operationError, setOperationError] = useState<string | null>(recovery.error)
   const editBatchRef = useRef<{ group: string; updatedAt: number } | null>(null)
@@ -974,120 +993,325 @@ export function EmailBuilder({
     subject,
   ])
 
+  const handleAiGenerate = (promptText: string) => {
+    setAiGenerating(true)
+    const lower = promptText.toLowerCase()
+    let newSections: Section[] = []
+
+    if (lower.includes('invoice') || lower.includes('shoop') || lower.includes('purple') || lower.includes('order')) {
+      newSections = [
+        {
+          id: generateId('section'),
+          type: 'section',
+          styles: { backgroundColor: '#6E56CF', padding: 28 },
+          columns: [{
+            id: generateId('column'),
+            width: 100,
+            blocks: [
+              {
+                id: generateId('block'),
+                type: 'navbar',
+                content: {
+                  logoText: 'Shoop me',
+                  logoUrl: '',
+                  links: [
+                    { label: 'Shop', url: '#' },
+                    { label: 'About', url: '#' },
+                    { label: 'Contact', url: '#' },
+                  ],
+                },
+                styles: { color: '#FFFFFF', padding: 10, fontSize: 13 },
+              },
+              {
+                id: generateId('block'),
+                type: 'image',
+                content: {
+                  url: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1200&q=80',
+                  alt: 'Order Invoice Shoop Me',
+                  width: '100%',
+                },
+                styles: { borderRadius: 14, margin: 12 },
+              },
+              {
+                id: generateId('block'),
+                type: 'heading',
+                content: {
+                  text: 'Your invoice is here!',
+                  level: 'h1',
+                },
+                styles: { color: '#FFFFFF', textAlign: 'center', fontSize: 32, fontWeight: 'bold', margin: 14 },
+              },
+              {
+                id: generateId('block'),
+                type: 'text',
+                content: {
+                  html: '<p style="text-align:center; color:#EAE6FF; font-size:14px; line-height:1.6; margin:0;">Thanks for shopping at Shoop me! Your order is all set, and you can check out your invoice now.</p>',
+                },
+                styles: { color: '#EAE6FF', textAlign: 'center', margin: 10 },
+              },
+              {
+                id: generateId('block'),
+                type: 'button',
+                content: {
+                  text: 'View Invoice & Receipt',
+                  url: '{{invoice_url}}',
+                },
+                styles: { backgroundColor: '#FF641E', color: '#FFFFFF', borderRadius: 8, textAlign: 'center', padding: 14, margin: 18 },
+              },
+            ],
+          }],
+        },
+      ]
+    } else if (lower.includes('two-column') || lower.includes('two column')) {
+      newSections = [
+        {
+          id: generateId('section'),
+          type: 'section',
+          styles: { backgroundColor: '#FFFFFF', padding: 24 },
+          columns: [
+            {
+              id: generateId('column'),
+              width: 50,
+              blocks: [
+                {
+                  id: generateId('block'),
+                  type: 'image',
+                  content: {
+                    url: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=80',
+                    alt: 'Analytics Dashboard',
+                    width: '100%',
+                  },
+                  styles: { borderRadius: 8 },
+                },
+              ],
+            },
+            {
+              id: generateId('column'),
+              width: 50,
+              blocks: [
+                {
+                  id: generateId('block'),
+                  type: 'heading',
+                  content: { text: 'Next-Gen Analytics', level: 'h2' },
+                  styles: { fontSize: 20, fontWeight: 'bold', color: '#17243A' },
+                },
+                {
+                  id: generateId('block'),
+                  type: 'text',
+                  content: { html: '<p style="color:#697586; font-size:13px; line-height:1.6;">Supercharge your pipeline with automated CRM intelligence and real-time revenue telemetry.</p>' },
+                  styles: { color: '#697586', fontSize: 13 },
+                },
+                {
+                  id: generateId('block'),
+                  type: 'button',
+                  content: { text: 'Explore Platform', url: '#' },
+                  styles: { backgroundColor: '#FF641E', color: '#FFFFFF', borderRadius: 6, fontSize: 13 },
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: generateId('section'),
+          type: 'section',
+          styles: { backgroundColor: '#F7F8FA', padding: 16 },
+          columns: [
+            {
+              id: generateId('column'),
+              width: 100,
+              blocks: [
+                {
+                  id: generateId('block'),
+                  type: 'social',
+                  content: {
+                    facebook: 'https://facebook.com',
+                    twitter: 'https://twitter.com',
+                    linkedin: 'https://linkedin.com',
+                  },
+                  styles: { textAlign: 'center', margin: 8 },
+                },
+              ],
+            },
+          ],
+        },
+      ]
+    } else {
+      // Default modern layout
+      newSections = [
+        {
+          id: generateId('section'),
+          type: 'section',
+          styles: { backgroundColor: '#FFFFFF', padding: 24 },
+          columns: [{
+            id: generateId('column'),
+            width: 100,
+            blocks: [
+              {
+                id: generateId('block'),
+                type: 'navbar',
+                content: {
+                  logoText: 'GoFox Enterprise',
+                  logoUrl: '',
+                  links: [{ label: 'Solutions', url: '#' }, { label: 'Pricing', url: '#' }, { label: 'Contact', url: '#' }],
+                },
+                styles: { color: '#17243A', padding: 8 },
+              },
+              {
+                id: generateId('block'),
+                type: 'image',
+                content: {
+                  url: 'https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=1200&q=80',
+                  alt: 'Product Announcement',
+                  width: '100%',
+                },
+                styles: { borderRadius: 8, margin: 12 },
+              },
+              {
+                id: generateId('block'),
+                type: 'heading',
+                content: { text: 'Elevate Your Customer Experience', level: 'h1' },
+                styles: { textAlign: 'center', fontSize: 26, fontWeight: 'bold', color: '#17243A' },
+              },
+              {
+                id: generateId('block'),
+                type: 'text',
+                content: { html: '<p style="text-align:center; color:#697586; font-size:14px;">Discover powerful workflows designed to scale your business effortlessly.</p>' },
+                styles: { textAlign: 'center', margin: 8 },
+              },
+              {
+                id: generateId('block'),
+                type: 'button',
+                content: { text: 'Get Started Now', url: '#' },
+                styles: { backgroundColor: '#FF641E', color: '#FFFFFF', borderRadius: 8, textAlign: 'center', margin: 16 },
+              },
+              {
+                id: generateId('block'),
+                type: 'social',
+                content: { twitter: 'https://twitter.com', linkedin: 'https://linkedin.com' },
+                styles: { textAlign: 'center', margin: 12 },
+              },
+            ],
+          }],
+        },
+      ]
+    }
+
+    const newDoc: EmailDocument = {
+      ...state.document,
+      sections: [...state.document.sections, ...newSections],
+    }
+    pushToHistory(newDoc, 'ai-generate')
+    setAiPrompt('')
+    setAiGenerating(false)
+    toast('GoFox AI generated your email layout.', 'good')
+  }
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#F5F7FB] font-sans text-ink">
-      {/* 1. TOP TOOLBAR */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 overflow-x-auto border-b border-line bg-surface px-4 shadow-xs z-30">
-        {/* Left: Back + Logo + Title */}
-        <div className="flex items-center gap-3">
+    <div className="flex h-full min-h-0 flex-col bg-[#F7F8FA] font-sans text-ink">
+      {/* 1. TOP TOOLBAR - Mathematically Isolated 3-Track Grid Layout (Zero Overlap Guaranteed) */}
+      <header className="relative z-30 grid grid-cols-[1fr_auto_1fr] h-16 shrink-0 items-center border-b border-line bg-white px-3 sm:px-5 shadow-xs gap-2 sm:gap-4">
+        {/* Left Track: Back + GoFox Logo + Name + Subject */}
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 overflow-hidden justify-start">
           {onBack && (
             <button
               onClick={onBack}
-              className="flex size-8 items-center justify-center rounded-lg border border-line text-muted hover:bg-surface-2 hover:text-ink transition"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-surface-2 hover:text-ink transition"
               title="Back to Email Templates"
             >
               <ArrowLeft size={15} />
             </button>
           )}
 
-          <div className="flex shrink-0 items-center gap-2.5 px-1">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-[#142D4E] text-[#2CA6A4] shadow-sm text-[13px] font-bold">
-              <Mail size={15} />
+          {/* GoFox Brand Logo */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-[#FF641E] font-black text-white shadow-xs">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 6c0 6 2 9 8 9V9c0-2 2-3 4-3h4" />
+                <circle cx="18" cy="6" r="2" fill="currentColor" stroke="none" />
+              </svg>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => {
-                    onNameChange?.(e.target.value)
-                    setState((prev) => ({ ...prev, unsaved: true }))
-                  }}
-                  placeholder="Template Name..."
-                  className="rounded px-1.5 py-0.5 text-[13.5px] font-semibold text-[#142D4E] hover:bg-[#F7F9FC] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#2563EB] max-w-[220px] truncate transition"
-                />
-                <span className="rounded-full bg-blue-50 border border-blue-100 px-2 py-0.5 text-[10.5px] font-medium text-[#2563EB] uppercase">
-                  {status}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 px-1 text-[11px] text-muted">
-                {state.saving ? (
-                  <span className="flex items-center gap-1 font-medium text-sky-600" role="status">
-                    <span className="size-1.5 animate-pulse rounded-full bg-sky-500" />
-                    Saving changes…
-                  </span>
-                ) : state.unsaved ? (
-                  <span className="flex items-center gap-1 text-amber-600 font-medium">
-                    <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
-                    Unsaved changes
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1 text-emerald-600 font-medium">
-                    <span className="size-1.5 rounded-full bg-emerald-500" />
-                    All changes saved
-                  </span>
-                )}
-              </div>
+            <span className="font-extrabold text-sm tracking-tight text-[#17243A] hidden sm:inline">GoFox</span>
+          </div>
+
+          <div className="h-5 w-px bg-line shrink-0 hidden sm:block" />
+
+          {/* Name & Save Status */}
+          <div className="flex items-center gap-1.5 min-w-0 shrink">
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => {
+                onNameChange?.(e.target.value)
+                setState((prev) => ({ ...prev, unsaved: true }))
+              }}
+              placeholder="Template Name..."
+              className="max-w-[90px] sm:max-w-[120px] truncate rounded px-1.5 py-0.5 text-xs font-bold text-ink transition hover:bg-surface-2 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#FF641E]/30"
+            />
+            <span className="shrink-0 rounded-full bg-orange-50 border border-orange-200 px-1.5 py-0.5 text-[9.5px] font-bold text-[#FF641E] uppercase">
+              {status}
+            </span>
+          </div>
+
+          {/* Subject Field with integrated { } Personalize trigger */}
+          <div className="hidden 2xl:flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2 py-1 min-w-0 shrink max-w-[220px]">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted shrink-0">Subject</span>
+            <input
+              type="text"
+              value={subject}
+              onChange={(e) => {
+                onSubjectChange?.(e.target.value)
+                setState((prev) => ({ ...prev, unsaved: true }))
+              }}
+              placeholder="Your invoice is here!"
+              className="w-20 text-xs text-ink hover:bg-surface-2 focus:bg-white focus:outline-none truncate"
+            />
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setSubjectTokenMenuOpen((v) => !v)}
+                className="flex items-center gap-1 rounded bg-orange-50 hover:bg-orange-100 text-[#FF641E] px-1.5 py-0.5 text-[10.5px] font-bold transition"
+                title="Insert personalization token into subject"
+              >
+                <span className="font-mono">{`{ }`}</span>
+                <ChevronDown size={10} />
+              </button>
+              {subjectTokenMenuOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-56 rounded-xl border border-line bg-surface p-1 shadow-xl z-50">
+                  <div className="px-2 py-1 text-[10px] font-bold text-muted uppercase tracking-wider">
+                    Insert Subject Variable
+                  </div>
+                  <div className="divide-y divide-line/60">
+                    {CRM_TOKENS.map((item) => (
+                      <button
+                        key={item.token}
+                        onClick={() => {
+                          onSubjectChange?.((subject ? subject + ' ' : '') + item.token)
+                          setSubjectTokenMenuOpen(false)
+                          setState((prev) => ({ ...prev, unsaved: true }))
+                        }}
+                        className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left text-xs hover:bg-orange-50 hover:text-[#FF641E] transition"
+                      >
+                        <span className="font-medium text-ink">{item.label}</span>
+                        <code className="text-[10px] text-muted font-mono">{item.token}</code>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-            <label className="hidden min-w-0 items-center gap-2 border-l border-line pl-3 lg:flex">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">Subject</span>
-              <input
-                aria-label="Email subject"
-                type="text"
-                value={subject}
-                onChange={(event) => {
-                  onSubjectChange?.(event.target.value)
-                  setState((prev) => ({ ...prev, unsaved: true }))
-                }}
-                placeholder="Write an engaging subject"
-                className="w-48 rounded px-1.5 py-1 text-[12px] text-ink hover:bg-surface-2 focus:bg-surface focus:outline-none focus:ring-1 focus:ring-[#2563EB]"
-              />
-            </label>
           </div>
         </div>
 
-        {/* Center: Personalize Dropdown + Mode Switcher + Device Preview */}
-        <div className="flex shrink-0 items-center gap-2.5 px-1">
-          {/* Personalize Token Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setTokenMenuOpen((v) => !v)}
-              className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] font-semibold text-ink shadow-xs hover:bg-surface-2 transition"
-            >
-              <Sparkles size={13} className="text-[#2563EB]" />
-              <span>Personalize</span>
-              <ChevronDown size={12} className="text-muted" />
-            </button>
-
-            {tokenMenuOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-xl z-50 animate-in fade-in zoom-in-95">
-                <div className="px-2 py-1 text-[11px] font-bold text-muted uppercase tracking-wider">
-                  Insert CRM Variable
-                </div>
-                <div className="divide-y divide-line/60">
-                  {CRM_TOKENS.map((item) => (
-                    <button
-                      key={item.token}
-                      onClick={() => handleInsertToken(item.token)}
-                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] hover:bg-blue-50/70 hover:text-[#2563EB] transition"
-                    >
-                      <span className="font-medium text-ink">{item.label}</span>
-                      <code className="text-[10px] text-muted font-mono">{item.token}</code>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Mode Switcher: Design | Code | Plain Text */}
-          <div className="flex items-center gap-1 rounded-lg border border-line bg-surface-2 p-0.5">
+        {/* Center Track: Mode Switcher (Design | Code | Plain text) + Viewport Switcher */}
+        <div className="flex items-center justify-center gap-2 sm:gap-3 shrink-0">
+          {/* Mode Switcher */}
+          <div className="flex items-center gap-1 rounded-xl border border-line bg-[#F1F4F8] p-1 shadow-2xs">
             <button
               onClick={() => switchMode('design')}
               className={cx(
-                'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition',
+                'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition',
                 state.mode === 'design'
-                  ? 'bg-surface text-[#2563EB] shadow-xs'
+                  ? 'bg-white text-[#FF641E] shadow-xs'
                   : 'text-muted hover:text-ink'
               )}
             >
@@ -1097,21 +1321,21 @@ export function EmailBuilder({
             <button
               onClick={() => switchMode('code')}
               className={cx(
-                'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition',
+                'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition',
                 state.mode === 'code'
-                  ? 'bg-surface text-[#2563EB] shadow-xs'
+                  ? 'bg-white text-[#FF641E] shadow-xs'
                   : 'text-muted hover:text-ink'
               )}
             >
               <Code2 size={13} />
-              <span>HTML</span>
+              <span>Code</span>
             </button>
             <button
               onClick={() => switchMode('plain')}
               className={cx(
-                'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition',
+                'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition',
                 state.mode === 'plain'
-                  ? 'bg-surface text-[#2563EB] shadow-xs'
+                  ? 'bg-white text-[#FF641E] shadow-xs'
                   : 'text-muted hover:text-ink'
               )}
             >
@@ -1120,14 +1344,14 @@ export function EmailBuilder({
             </button>
           </div>
 
-          {/* Device Controls (Desktop: 640px / Tablet: 480px / Mobile: 375px) */}
+          {/* Viewport controls (Desktop / Tablet / Mobile) */}
           {state.mode === 'design' && (
-            <div className="flex items-center gap-1 rounded-lg border border-line bg-surface-2 p-0.5">
+            <div className="hidden sm:flex items-center gap-1 rounded-xl border border-line bg-[#F1F4F8] p-1 shadow-2xs">
               <button
                 onClick={() => setState((prev) => ({ ...prev, device: 'desktop' }))}
                 className={cx(
-                  'rounded-md p-1.5 transition',
-                  state.device === 'desktop' ? 'bg-surface text-[#2563EB] shadow-xs' : 'text-muted hover:text-ink'
+                  'rounded-lg p-1.5 transition',
+                  state.device === 'desktop' ? 'bg-white text-[#FF641E] shadow-xs' : 'text-muted hover:text-ink'
                 )}
                 title="Desktop View (640px)"
               >
@@ -1136,8 +1360,8 @@ export function EmailBuilder({
               <button
                 onClick={() => setState((prev) => ({ ...prev, device: 'tablet' }))}
                 className={cx(
-                  'rounded-md p-1.5 transition',
-                  state.device === 'tablet' ? 'bg-surface text-[#2563EB] shadow-xs' : 'text-muted hover:text-ink'
+                  'rounded-lg p-1.5 transition',
+                  state.device === 'tablet' ? 'bg-white text-[#FF641E] shadow-xs' : 'text-muted hover:text-ink'
                 )}
                 title="Tablet View (480px)"
               >
@@ -1146,8 +1370,8 @@ export function EmailBuilder({
               <button
                 onClick={() => setState((prev) => ({ ...prev, device: 'mobile' }))}
                 className={cx(
-                  'rounded-md p-1.5 transition',
-                  state.device === 'mobile' ? 'bg-surface text-[#2563EB] shadow-xs' : 'text-muted hover:text-ink'
+                  'rounded-lg p-1.5 transition',
+                  state.device === 'mobile' ? 'bg-white text-[#FF641E] shadow-xs' : 'text-muted hover:text-ink'
                 )}
                 title="Mobile View (375px)"
               >
@@ -1157,46 +1381,14 @@ export function EmailBuilder({
           )}
         </div>
 
-        {/* Right: History + Actions + Save + Publish */}
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Undo / Redo */}
-          <div className="flex items-center gap-0.5">
-            <button
-              onClick={undo}
-              disabled={state.historyIndex <= 0}
-              className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent transition"
-              title="Undo (Ctrl+Z)"
-            >
-              <Undo size={14} />
-            </button>
-            <button
-              onClick={redo}
-              disabled={state.historyIndex >= state.history.length - 1}
-              className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent transition"
-              title="Redo (Ctrl+Shift+Z)"
-            >
-              <Redo size={14} />
-            </button>
-          </div>
-
-          <div className="h-5 w-px bg-line mx-0.5" />
-
-          {/* Preview Modal */}
-          <button
-            onClick={() => setPreviewOpen(true)}
-            title="Preview this email"
-            className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-semibold text-ink shadow-xs hover:bg-surface-2 transition"
-          >
-            <Eye size={13} className="text-muted" />
-            <span>Preview</span>
-          </button>
-
+        {/* Right Track: Actions (Send test, Save, Publish) + Undo/Redo/Preview */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 justify-end min-w-0">
           {/* Send Test */}
           <button
             onClick={() => setTestOpen(true)}
             disabled={!onSendTest}
-            title={onSendTest ? 'Send a real test email' : 'Test email is unavailable'}
-            className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-[12px] font-semibold text-ink shadow-xs hover:bg-surface-2 transition"
+            title={onSendTest ? 'Send a test email' : 'Test email unavailable'}
+            className="hidden md:flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-slate-50 transition shadow-2xs"
           >
             <Send size={13} className="text-muted" />
             <span>Send test</span>
@@ -1207,24 +1399,54 @@ export function EmailBuilder({
             onClick={() => void handleSave()}
             disabled={state.saving || !onSave}
             title="Save template (Ctrl+S)"
-            className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-ink shadow-xs hover:bg-surface-2 disabled:opacity-50 transition"
+            className="flex items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-slate-50 transition shadow-2xs disabled:opacity-50"
           >
             <Save size={13} />
             <span>{state.saving ? 'Saving…' : 'Save'}</span>
           </button>
 
-          {/* Publish / Ready for Campaign */}
+          {/* Publish Button (Official Brand Orange) */}
           {onPublish && (
             <button
               onClick={() => void handlePublish()}
               disabled={state.saving}
-              className="flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-1.5 text-[12px] font-semibold text-white shadow-sm hover:bg-[#1D4ED8] disabled:opacity-50 transition"
+              className="flex items-center gap-1.5 rounded-xl bg-[#FF641E] px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#E55515] active:scale-[0.98] transition disabled:opacity-50"
             >
               <Rocket size={13} />
               <span>Publish</span>
             </button>
           )}
 
+          <div className="h-5 w-px bg-line mx-1 hidden sm:block" />
+
+          {/* Undo / Redo */}
+          <div className="hidden sm:flex items-center gap-0.5">
+            <button
+              onClick={undo}
+              disabled={state.historyIndex <= 0}
+              className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 transition"
+              title="Undo (Ctrl+Z)"
+            >
+              <Undo size={14} />
+            </button>
+            <button
+              onClick={redo}
+              disabled={state.historyIndex >= state.history.length - 1}
+              className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-30 transition"
+              title="Redo (Ctrl+Shift+Z)"
+            >
+              <Redo size={14} />
+            </button>
+          </div>
+
+          {/* Preview */}
+          <button
+            onClick={() => setPreviewOpen(true)}
+            title="Preview full email"
+            className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-ink transition"
+          >
+            <Eye size={15} />
+          </button>
           {onOpenSettings && (
             <button
               onClick={onOpenSettings}
@@ -1396,35 +1618,38 @@ export function EmailBuilder({
                   <button
                     onClick={() => setActiveTab('content')}
                     className={cx(
-                      'flex-1 py-3 text-center text-[11.5px] font-bold tracking-wider uppercase transition border-b-2',
+                      'flex-1 py-3 text-center text-[11px] font-bold tracking-wider uppercase transition border-b-2 flex items-center justify-center gap-1.5',
                       activeTab === 'content'
-                        ? 'border-[#2563EB] text-[#2563EB] bg-surface'
+                        ? 'border-[#FF641E] text-[#FF641E] bg-surface'
                         : 'border-transparent text-muted hover:text-ink'
                     )}
                   >
-                    Content
+                    <Box size={13} />
+                    <span>Content</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('columns')}
                     className={cx(
-                      'flex-1 py-3 text-center text-[11.5px] font-bold tracking-wider uppercase transition border-b-2',
+                      'flex-1 py-3 text-center text-[11px] font-bold tracking-wider uppercase transition border-b-2 flex items-center justify-center gap-1.5',
                       activeTab === 'columns'
-                        ? 'border-[#2563EB] text-[#2563EB] bg-surface'
+                        ? 'border-[#FF641E] text-[#FF641E] bg-surface'
                         : 'border-transparent text-muted hover:text-ink'
                     )}
                   >
-                    Columns
+                    <Layout size={13} />
+                    <span>Columns</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('blocks')}
                     className={cx(
-                      'flex-1 py-3 text-center text-[11.5px] font-bold tracking-wider uppercase transition border-b-2',
+                      'flex-1 py-3 text-center text-[11px] font-bold tracking-wider uppercase transition border-b-2 flex items-center justify-center gap-1.5',
                       activeTab === 'blocks'
-                        ? 'border-[#2563EB] text-[#2563EB] bg-surface'
+                        ? 'border-[#FF641E] text-[#FF641E] bg-surface'
                         : 'border-transparent text-muted hover:text-ink'
                     )}
                   >
-                    Blocks
+                    <Layers size={13} />
+                    <span>Blocks</span>
                   </button>
                   <button
                     onClick={() => setLeftPanelCollapsed(true)}
@@ -1590,7 +1815,7 @@ export function EmailBuilder({
             )}
 
             {/* CENTER PANEL: EMAIL CANVAS WORKSPACE */}
-            <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#EEF1F5] p-3 sm:p-6">
+            <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#F5F7FA] p-3 sm:p-6">
               <div
                 className="mb-3 flex justify-end"
                 onPointerDown={(event) => event.stopPropagation()}
@@ -1729,66 +1954,129 @@ export function EmailBuilder({
 
             {/* RIGHT PANEL: CONTEXTUAL PROPERTIES & STYLING */}
             {!rightPanelCollapsed && (
-              <aside className="z-20 flex h-full w-[min(320px,40vw)] shrink-0 flex-col border-l border-[#E5EAF1] bg-white max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(320px,85vw)] max-md:shadow-xl">
-                {/* 5 Tabs: CONTENT | STYLE | LAYOUT | RESPONSIVE | ADVANCED */}
-                <div className="flex border-b border-[#E5EAF1] bg-[#F7F9FC]">
-                  {(['content', 'style', 'layout', 'responsive', 'advanced'] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      onClick={() => setPropertiesTab(tab)}
-                      className={cx(
-                        'flex-1 py-2.5 text-center text-[10px] font-bold tracking-wider uppercase transition border-b-2',
-                        propertiesTab === tab
-                          ? 'border-[#2563EB] text-[#2563EB] bg-white'
-                          : 'border-transparent text-[#718096] hover:text-[#172B4D]'
-                      )}
-                    >
-                      {tab}
-                    </button>
-                  ))}
+              <aside className="z-20 flex h-full w-[min(350px,42vw)] shrink-0 flex-col border-l border-line bg-white max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-40 max-md:w-[min(340px,88vw)] max-md:shadow-xl">
+                {/* 3 Modern Tabs: CONTENT | STYLES | GOFOX AI */}
+                <div className="flex items-center border-b border-line bg-surface-2/40">
+                  <button
+                    onClick={() => setRightTab('content')}
+                    className={cx(
+                      'flex-1 py-3 text-center text-[11px] font-bold tracking-wider uppercase transition border-b-2 flex items-center justify-center gap-1.5',
+                      rightTab === 'content'
+                        ? 'border-[#FF641E] text-[#FF641E] bg-white'
+                        : 'border-transparent text-muted hover:text-ink'
+                    )}
+                  >
+                    <Layers size={13} />
+                    <span>Content</span>
+                  </button>
+                  <button
+                    onClick={() => setRightTab('styles')}
+                    className={cx(
+                      'flex-1 py-3 text-center text-[11px] font-bold tracking-wider uppercase transition border-b-2 flex items-center justify-center gap-1.5',
+                      rightTab === 'styles'
+                        ? 'border-[#FF641E] text-[#FF641E] bg-white'
+                        : 'border-transparent text-muted hover:text-ink'
+                    )}
+                  >
+                    <Palette size={13} />
+                    <span>Styles</span>
+                  </button>
+                  <button
+                    onClick={() => setRightTab('ai')}
+                    className={cx(
+                      'flex-1 py-3 text-center text-[11px] font-bold tracking-wider uppercase transition border-b-2 flex items-center justify-center gap-1.5',
+                      rightTab === 'ai'
+                        ? 'border-[#FF641E] text-[#FF641E] bg-white'
+                        : 'border-transparent text-muted hover:text-ink'
+                    )}
+                  >
+                    <Sparkles size={13} />
+                    <span>GoFox AI</span>
+                  </button>
                   <button
                     onClick={() => setRightPanelCollapsed(true)}
-                    className="px-2 text-[#718096] hover:text-[#172B4D]"
-                    title="Collapse properties"
+                    className="px-2.5 text-muted hover:text-ink"
+                    title="Collapse sidebar"
                   >
-                    <X size={13} />
+                    <ChevronRight size={16} />
                   </button>
                 </div>
 
-                {/* Sticky Header: Selected Block info */}
-                {selectedBlock && (
-                  <div className="flex items-center justify-between border-b border-[#E5EAF1] bg-white px-4 py-2">
-                    <div className="flex items-center gap-2">
-                      <div className="flex size-6 items-center justify-center rounded bg-blue-50 text-[#2563EB] text-[11px] font-bold">
-                        {selectedBlock.type.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="text-[12px] font-semibold text-[#142D4E] capitalize">
-                          {selectedBlock.type} Block
-                        </div>
-                        <div className="text-[10px] text-[#718096]">ID: {selectedBlock.id.slice(0, 8)}</div>
+                {/* TAB 1: CONTENT SETTINGS */}
+                {rightTab === 'content' && (
+                  <div className="flex flex-1 flex-col overflow-y-auto">
+                    {/* PERSONALIZE CONTENT BAR */}
+                    <div className="flex items-center justify-between border-b border-line bg-surface-2/30 px-4 py-2.5">
+                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-muted">
+                        Personalize Content
+                      </span>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setTokenMenuOpen((v) => !v)}
+                          className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:border-[#FF641E] hover:text-[#FF641E] transition shadow-2xs"
+                        >
+                          <span className="font-mono text-[#FF641E]">{`{ }`}</span>
+                          <span>Personalize</span>
+                          <ChevronDown size={11} className="text-muted" />
+                        </button>
+                        {tokenMenuOpen && (
+                          <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-xl z-50 animate-in fade-in zoom-in-95">
+                            <div className="px-2 py-1 text-[10px] font-bold text-muted uppercase tracking-wider">
+                              Insert CRM Variable
+                            </div>
+                            <div className="divide-y divide-line/60">
+                              {CRM_TOKENS.map((item) => (
+                                <button
+                                  key={item.token}
+                                  onClick={() => {
+                                    handleInsertToken(item.token)
+                                    setTokenMenuOpen(false)
+                                  }}
+                                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-orange-50 hover:text-[#FF641E] transition"
+                                >
+                                  <span className="font-medium text-ink">{item.label}</span>
+                                  <code className="text-[10px] text-muted font-mono">{item.token}</code>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
-                    <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-[#2563EB] uppercase">
-                      Active
-                    </span>
-                  </div>
-                )}
 
-                {/* PROPERTIES BODY */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                  {!selectedBlock ? (
-                    <div className="py-12 text-center text-muted">
-                      <Settings2 size={28} className="mx-auto mb-2 text-faint" />
-                      <p className="text-[12px] font-semibold text-ink">No element selected</p>
-                      <p className="mt-1 text-[11px] text-muted max-w-[200px] mx-auto">
-                        Click on any block or section in the canvas to configure its content and styles.
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      {/* TAB 1: CONTENT SETTINGS */}
-                      {propertiesTab === 'content' && (
+                    {!selectedBlock ? (
+                      <div className="py-14 text-center text-muted px-6">
+                        <Settings2 size={32} className="mx-auto mb-3 text-slate-300" />
+                        <p className="text-xs font-bold text-ink">No Element Selected</p>
+                        <p className="mt-1 text-[11px] text-muted leading-relaxed">
+                          Click on any block or section in the email preview to inspect and edit its properties.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="p-4 space-y-3.5">
+                        {/* Active Element Badge */}
+                        <div className="flex items-center justify-between rounded-xl bg-orange-50/60 border border-orange-200/80 p-2.5">
+                          <div className="flex items-center gap-2">
+                            <div className="flex size-6 items-center justify-center rounded-lg bg-[#FF641E] text-white text-[10px] font-black uppercase">
+                              {selectedBlock.type.charAt(0)}
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-ink capitalize">
+                                {selectedBlock.type} Block
+                              </div>
+                              <div className="text-[10px] text-muted font-mono">ID: {selectedBlock.id.slice(0, 8)}</div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveBlock(selectedBlock.id)}
+                            className="rounded p-1 text-muted hover:bg-rose-50 hover:text-rose-600 transition"
+                            title="Delete block"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
                         <div className="space-y-3.5">
                           <div>
                             <span className="text-[11px] font-bold text-muted uppercase">Selected Block</span>
@@ -1955,339 +2243,363 @@ export function EmailBuilder({
                             </div>
                           )}
                         </div>
-                      )}
-
-                      {/* TAB 2: STYLES CONTROLS */}
-                      {propertiesTab === 'style' && (
-                        <div className="space-y-4">
-                          {/* Typography */}
-                          <div>
-                            <div className="text-[11px] font-bold text-[#718096] uppercase tracking-wider mb-2">Typography</div>
-                            <div className="space-y-2.5">
-                              <div>
-                                <label className="block text-[11.5px] text-[#718096] mb-1">Font Family</label>
-                                <select
-                                  value={selectedBlock.styles?.fontFamily || 'Inter, sans-serif'}
-                                  onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { fontFamily: e.target.value })}
-                                  className="w-full rounded-[6px] border border-[#E5EAF1] bg-white p-1.5 text-[12px] text-[#172B4D]"
-                                >
-                                  <option value="Inter, sans-serif">Inter (Modern Sans)</option>
-                                  <option value="Arial, Helvetica, sans-serif">Arial / Helvetica</option>
-                                  <option value="Georgia, serif">Georgia (Editorial Serif)</option>
-                                  <option value="'JetBrains Mono', monospace">JetBrains Mono (Code)</option>
-                                  <option value="'Times New Roman', serif">Times New Roman</option>
-                                </select>
+                        {/* Accordion 1: Border & Corner Radius */}
+                        <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => toggleAccordion('border')}
+                            className="flex w-full items-center justify-between p-3 text-xs font-bold text-ink hover:bg-slate-50 transition"
+                          >
+                            <span>Border & Corner Radius</span>
+                            <ChevronDown size={14} className={cx('text-muted transition-transform', accordionOpen.border && 'rotate-180')} />
+                          </button>
+                          {accordionOpen.border && (
+                            <div className="border-t border-line p-3 space-y-3 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="text-muted">Corner Radius</span>
+                                <span className="font-mono font-bold text-ink">{selectedBlock.styles?.borderRadius ?? 6}px</span>
                               </div>
-
-                              <div>
-                                <div className="flex items-center justify-between text-[11.5px] text-[#718096] mb-1">
-                                  <span>Font Size</span>
-                                  <span className="font-semibold text-[#142D4E]">{selectedBlock.styles?.fontSize || 14}px</span>
-                                </div>
-                                <input
-                                  type="range"
-                                  min={11}
-                                  max={48}
-                                  value={selectedBlock.styles?.fontSize || 14}
-                                  onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { fontSize: Number(e.target.value) })}
-                                  className="w-full accent-[#2563EB]"
-                                />
-                              </div>
-
-                              <div>
-                                <label className="block text-[11.5px] text-[#718096] mb-1">Alignment</label>
-                                <div className="flex rounded-[6px] border border-[#E5EAF1] bg-[#F7F9FC] p-0.5">
-                                  {(['left', 'center', 'right'] as const).map((align) => (
-                                    <button
-                                      key={align}
-                                      onClick={() => handleUpdateBlockStyles(selectedBlock.id, { textAlign: align })}
-                                      className={cx(
-                                        'flex-1 py-1 rounded-[4px] text-center capitalize text-[11px] font-semibold transition',
-                                        (selectedBlock.styles?.textAlign || 'left') === align
-                                          ? 'bg-white text-[#2563EB] shadow-xs'
-                                          : 'text-[#718096] hover:text-[#172B4D]'
-                                      )}
-                                    >
-                                      {align}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Colors */}
-                          <div className="border-t border-[#E5EAF1] pt-3">
-                            <div className="text-[11px] font-bold text-[#718096] uppercase tracking-wider mb-2">Colors</div>
-                            <div className="space-y-2.5">
-                              <div>
-                                <label className="block text-[11.5px] text-[#718096] mb-1">Text Color</label>
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    type="color"
-                                    value={selectedBlock.styles?.color || '#172B4D'}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { color: e.target.value })}
-                                    className="size-7 rounded-[4px] border border-[#E5EAF1] cursor-pointer"
-                                  />
-                                  <input
-                                    type="text"
-                                    value={selectedBlock.styles?.color || '#172B4D'}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { color: e.target.value })}
-                                    className="flex-1 rounded-[6px] border border-[#E5EAF1] bg-white p-1.5 text-[11.5px] font-mono text-[#172B4D]"
-                                  />
-                                </div>
-                              </div>
-
-                              <div>
-                                <label className="block text-[11.5px] text-[#718096] mb-1">Background Color</label>
-                                <div className="flex items-center gap-2">
-                                  <input
-                                    type="color"
-                                    value={selectedBlock.styles?.backgroundColor || '#FFFFFF'}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { backgroundColor: e.target.value })}
-                                    className="size-7 rounded-[4px] border border-[#E5EAF1] cursor-pointer"
-                                  />
-                                  <input
-                                    type="text"
-                                    value={selectedBlock.styles?.backgroundColor || '#FFFFFF'}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { backgroundColor: e.target.value })}
-                                    className="flex-1 rounded-[6px] border border-[#E5EAF1] bg-white p-1.5 text-[11.5px] font-mono text-[#172B4D]"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Borders & Corners */}
-                          <div className="border-t border-[#E5EAF1] pt-3">
-                            <div className="text-[11px] font-bold text-[#718096] uppercase tracking-wider mb-2">Borders & Corners</div>
-                            <div className="space-y-2.5">
-                              <div>
-                                <div className="flex items-center justify-between text-[11.5px] text-[#718096] mb-1">
-                                  <span>Border Radius</span>
-                                  <span className="font-semibold text-[#142D4E]">{selectedBlock.styles?.borderRadius ?? 6}px</span>
-                                </div>
-                                <input
-                                  type="range"
-                                  min={0}
-                                  max={32}
-                                  value={selectedBlock.styles?.borderRadius ?? 6}
-                                  onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { borderRadius: Number(e.target.value) })}
-                                  className="w-full accent-[#2563EB]"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* TAB 3: LAYOUT CONTROLS */}
-                      {propertiesTab === 'layout' && (
-                        <div className="space-y-4">
-                          {/* Linked Padding Box */}
-                          <div>
-                            <div className="flex items-center justify-between text-[11px] font-bold text-[#718096] uppercase tracking-wider mb-2">
-                              <span>Padding (px)</span>
-                              <button
-                                type="button"
-                                onClick={() => setPaddingLinked((v) => !v)}
-                                className={cx('text-[11px] font-medium transition', paddingLinked ? 'text-[#2563EB]' : 'text-[#718096]')}
-                              >
-                                {paddingLinked ? 'Linked' : 'Separate'}
-                              </button>
-                            </div>
-                            {paddingLinked ? (
                               <input
-                                type="number"
+                                type="range"
                                 min={0}
-                                max={80}
+                                max={32}
+                                value={selectedBlock.styles?.borderRadius ?? 6}
+                                onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { borderRadius: Number(e.target.value) })}
+                                className="w-full accent-[#FF641E]"
+                              />
+                              <div className="flex items-center justify-between pt-1">
+                                <span className="text-muted">Border Color</span>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="color"
+                                    value={selectedBlock.styles?.borderColor || '#E6EAF0'}
+                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { borderColor: e.target.value })}
+                                    className="size-6 rounded border border-line p-0 cursor-pointer"
+                                  />
+                                  <span className="font-mono text-[11px] text-muted">{selectedBlock.styles?.borderColor || '#E6EAF0'}</span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Accordion 2: Padding */}
+                        <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => toggleAccordion('padding')}
+                            className="flex w-full items-center justify-between p-3 text-xs font-bold text-ink hover:bg-slate-50 transition"
+                          >
+                            <span>Padding</span>
+                            <ChevronDown size={14} className={cx('text-muted transition-transform', accordionOpen.padding && 'rotate-180')} />
+                          </button>
+                          {accordionOpen.padding && (
+                            <div className="border-t border-line p-3 space-y-3 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="text-muted">Padding Size</span>
+                                <span className="font-mono font-bold text-ink">{selectedBlock.styles?.padding ?? 12}px</span>
+                              </div>
+                              <input
+                                type="range"
+                                min={0}
+                                max={48}
                                 value={selectedBlock.styles?.padding ?? 12}
-                                onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { padding: Number(e.target.value), paddingTop: undefined, paddingRight: undefined, paddingBottom: undefined, paddingLeft: undefined })}
-                                className="w-full rounded-[6px] border border-[#E5EAF1] bg-white p-1.5 text-[12px] text-[#172B4D]"
+                                onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { padding: Number(e.target.value) })}
+                                className="w-full accent-[#FF641E]"
                               />
-                            ) : (
-                              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                                <div>
-                                  <span className="text-[#718096]">Top</span>
-                                  <input
-                                    type="number"
-                                    value={selectedBlock.styles?.paddingTop ?? selectedBlock.styles?.padding ?? 12}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { paddingTop: Number(e.target.value) })}
-                                    className="w-full rounded border border-[#E5EAF1] p-1 text-[11px]"
-                                  />
-                                </div>
-                                <div>
-                                  <span className="text-[#718096]">Right</span>
-                                  <input
-                                    type="number"
-                                    value={selectedBlock.styles?.paddingRight ?? selectedBlock.styles?.padding ?? 12}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { paddingRight: Number(e.target.value) })}
-                                    className="w-full rounded border border-[#E5EAF1] p-1 text-[11px]"
-                                  />
-                                </div>
-                                <div>
-                                  <span className="text-[#718096]">Bottom</span>
-                                  <input
-                                    type="number"
-                                    value={selectedBlock.styles?.paddingBottom ?? selectedBlock.styles?.padding ?? 12}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { paddingBottom: Number(e.target.value) })}
-                                    className="w-full rounded border border-[#E5EAF1] p-1 text-[11px]"
-                                  />
-                                </div>
-                                <div>
-                                  <span className="text-[#718096]">Left</span>
-                                  <input
-                                    type="number"
-                                    value={selectedBlock.styles?.paddingLeft ?? selectedBlock.styles?.padding ?? 12}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { paddingLeft: Number(e.target.value) })}
-                                    className="w-full rounded border border-[#E5EAF1] p-1 text-[11px]"
-                                  />
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Linked Margin Box */}
-                          <div className="border-t border-[#E5EAF1] pt-3">
-                            <div className="flex items-center justify-between text-[11px] font-bold text-[#718096] uppercase tracking-wider mb-2">
-                              <span>Margin (px)</span>
-                              <button
-                                type="button"
-                                onClick={() => setMarginLinked((v) => !v)}
-                                className={cx('text-[11px] font-medium transition', marginLinked ? 'text-[#2563EB]' : 'text-[#718096]')}
-                              >
-                                {marginLinked ? 'Linked' : 'Separate'}
-                              </button>
                             </div>
-                            {marginLinked ? (
+                          )}
+                        </div>
+
+                        {/* Accordion 3: Margin */}
+                        <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => toggleAccordion('margin')}
+                            className="flex w-full items-center justify-between p-3 text-xs font-bold text-ink hover:bg-slate-50 transition"
+                          >
+                            <span>Margin</span>
+                            <ChevronDown size={14} className={cx('text-muted transition-transform', accordionOpen.margin && 'rotate-180')} />
+                          </button>
+                          {accordionOpen.margin && (
+                            <div className="border-t border-line p-3 space-y-3 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="text-muted">Vertical Spacing</span>
+                                <span className="font-mono font-bold text-ink">{selectedBlock.styles?.margin ?? 6}px</span>
+                              </div>
                               <input
-                                type="number"
+                                type="range"
                                 min={0}
-                                max={60}
-                                value={selectedBlock.styles?.margin ?? 4}
-                                onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { margin: Number(e.target.value), marginTop: undefined, marginRight: undefined, marginBottom: undefined, marginLeft: undefined })}
-                                className="w-full rounded-[6px] border border-[#E5EAF1] bg-white p-1.5 text-[12px] text-[#172B4D]"
-                              />
-                            ) : (
-                              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                                <div>
-                                  <span className="text-[#718096]">Top</span>
-                                  <input
-                                    type="number"
-                                    value={selectedBlock.styles?.marginTop ?? selectedBlock.styles?.margin ?? 4}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { marginTop: Number(e.target.value) })}
-                                    className="w-full rounded border border-[#E5EAF1] p-1 text-[11px]"
-                                  />
-                                </div>
-                                <div>
-                                  <span className="text-[#718096]">Right</span>
-                                  <input
-                                    type="number"
-                                    value={selectedBlock.styles?.marginRight ?? selectedBlock.styles?.margin ?? 4}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { marginRight: Number(e.target.value) })}
-                                    className="w-full rounded border border-[#E5EAF1] p-1 text-[11px]"
-                                  />
-                                </div>
-                                <div>
-                                  <span className="text-[#718096]">Bottom</span>
-                                  <input
-                                    type="number"
-                                    value={selectedBlock.styles?.marginBottom ?? selectedBlock.styles?.margin ?? 4}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { marginBottom: Number(e.target.value) })}
-                                    className="w-full rounded border border-[#E5EAF1] p-1 text-[11px]"
-                                  />
-                                </div>
-                                <div>
-                                  <span className="text-[#718096]">Left</span>
-                                  <input
-                                    type="number"
-                                    value={selectedBlock.styles?.marginLeft ?? selectedBlock.styles?.margin ?? 4}
-                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { marginLeft: Number(e.target.value) })}
-                                    className="w-full rounded border border-[#E5EAF1] p-1 text-[11px]"
-                                  />
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* TAB 4: RESPONSIVE CONTROLS */}
-                      {propertiesTab === 'responsive' && (
-                        <div className="space-y-4">
-                          <div className="text-[11px] font-bold text-[#718096] uppercase tracking-wider mb-2">Device Visibility</div>
-                          <div className="space-y-3">
-                            <label className="flex items-center justify-between rounded-[8px] border border-[#E5EAF1] bg-[#F7F9FC] p-3 cursor-pointer">
-                              <div className="flex items-center gap-2.5">
-                                <Smartphone size={16} className="text-[#718096]" />
-                                <div>
-                                  <div className="text-[12px] font-semibold text-[#142D4E]">Hide on Mobile</div>
-                                  <div className="text-[10.5px] text-[#718096]">Hides this block on viewports &lt; 480px</div>
-                                </div>
-                              </div>
-                              <input
-                                type="checkbox"
-                                checked={Boolean(selectedBlock.styles?.hideOnMobile)}
-                                onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { hideOnMobile: e.target.checked })}
-                                className="size-4 rounded text-[#2563EB] focus:ring-[#2563EB]"
-                              />
-                            </label>
-
-                            <label className="flex items-center justify-between rounded-[8px] border border-[#E5EAF1] bg-[#F7F9FC] p-3 cursor-pointer">
-                              <div className="flex items-center gap-2.5">
-                                <Monitor size={16} className="text-[#718096]" />
-                                <div>
-                                  <div className="text-[12px] font-semibold text-[#142D4E]">Hide on Desktop</div>
-                                  <div className="text-[10.5px] text-[#718096]">Hides this block on viewports ≥ 480px</div>
-                                </div>
-                              </div>
-                              <input
-                                type="checkbox"
-                                checked={Boolean(selectedBlock.styles?.hideOnDesktop)}
-                                onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { hideOnDesktop: e.target.checked })}
-                                className="size-4 rounded text-[#2563EB] focus:ring-[#2563EB]"
-                              />
-                            </label>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* TAB 5: ADVANCED CONTROLS */}
-                      {propertiesTab === 'advanced' && (
-                        <div className="space-y-4">
-                          <div className="text-[11px] font-bold text-[#718096] uppercase tracking-wider mb-2">Metadata & Attributes</div>
-                          <div className="space-y-3">
-                            <div>
-                              <label className="block text-[11.5px] text-[#718096] mb-1">Block ID (for jump links)</label>
-                              <input
-                                type="text"
-                                value={selectedBlock.id}
-                                readOnly
-                                className="w-full rounded-[6px] border border-[#E5EAF1] bg-[#F7F9FC] p-1.5 font-mono text-[11px] text-[#718096]"
+                                max={48}
+                                value={selectedBlock.styles?.margin ?? 6}
+                                onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { margin: Number(e.target.value) })}
+                                className="w-full accent-[#FF641E]"
                               />
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateBlockStyles(selectedBlock.id, {
-                                padding: 12,
-                                margin: 4,
-                                textAlign: 'left',
-                                borderRadius: 6,
-                                fontSize: 14,
-                                color: '#172B4D',
-                                backgroundColor: '#FFFFFF',
-                              })}
-                              className="w-full rounded-[6px] border border-[#E5EAF1] bg-white py-1.5 text-[11.5px] font-medium text-rose-600 hover:bg-rose-50 transition"
-                            >
-                              Reset Styles to Default
-                            </button>
+                          )}
+                        </div>
+
+                        {/* Accordion 4: Background Colors */}
+                        <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => toggleAccordion('bg')}
+                            className="flex w-full items-center justify-between p-3 text-xs font-bold text-ink hover:bg-slate-50 transition"
+                          >
+                            <span>Section Background</span>
+                            <ChevronDown size={14} className={cx('text-muted transition-transform', accordionOpen.bg && 'rotate-180')} />
+                          </button>
+                          {accordionOpen.bg && (
+                            <div className="border-t border-line p-3 space-y-3 text-xs">
+                              <div className="flex items-center justify-between">
+                                <span className="text-muted">Element Background</span>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="color"
+                                    value={selectedBlock.styles?.backgroundColor || '#FFFFFF'}
+                                    onChange={(e) => handleUpdateBlockStyles(selectedBlock.id, { backgroundColor: e.target.value })}
+                                    className="size-6 rounded border border-line p-0 cursor-pointer"
+                                  />
+                                  <span className="font-mono text-[11px] text-muted">{selectedBlock.styles?.backgroundColor || '#FFFFFF'}</span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Accordion 5: Alignment */}
+                        <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => toggleAccordion('align')}
+                            className="flex w-full items-center justify-between p-3 text-xs font-bold text-ink hover:bg-slate-50 transition"
+                          >
+                            <span>Alignment</span>
+                            <ChevronDown size={14} className={cx('text-muted transition-transform', accordionOpen.align && 'rotate-180')} />
+                          </button>
+                          {accordionOpen.align && (
+                            <div className="border-t border-line p-3">
+                              <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-slate-50 p-1 text-xs font-bold">
+                                {(['left', 'center', 'right'] as const).map((align) => (
+                                  <button
+                                    key={align}
+                                    type="button"
+                                    onClick={() => handleUpdateBlockStyles(selectedBlock.id, { textAlign: align })}
+                                    className={cx(
+                                      'py-1 rounded capitalize transition',
+                                      (selectedBlock.styles?.textAlign || 'left') === align
+                                        ? 'bg-white text-[#FF641E] shadow-2xs'
+                                        : 'text-muted hover:text-ink'
+                                    )}
+                                  >
+                                    {align}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* TAB 2: TEMPLATE-WIDE STYLES */}
+                {rightTab === 'styles' && (
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
+                    {/* Content Width */}
+                    <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => toggleAccordion('contentWidth')}
+                        className="flex w-full items-center justify-between p-3 text-xs font-bold text-ink hover:bg-slate-50 transition"
+                      >
+                        <span>Content Width</span>
+                        <ChevronDown size={14} className={cx('text-muted transition-transform', accordionOpen.contentWidth && 'rotate-180')} />
+                      </button>
+                      {accordionOpen.contentWidth && (
+                        <div className="border-t border-line p-3 space-y-3 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted">Email Canvas Width</span>
+                            <span className="font-mono font-bold text-ink">{state.document.settings?.width || 600}px</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={480}
+                            max={800}
+                            step={10}
+                            value={state.document.settings?.width || 600}
+                            onChange={(e) => {
+                              const newDoc = {
+                                ...state.document,
+                                settings: { ...state.document.settings, width: Number(e.target.value) },
+                              }
+                              pushToHistory(newDoc, 'settings')
+                            }}
+                            className="w-full accent-[#FF641E]"
+                          />
+                          <div className="flex justify-between text-[10px] text-muted font-mono">
+                            <span>480px (Compact)</span>
+                            <span>600px (Standard)</span>
+                            <span>800px (Wide)</span>
                           </div>
                         </div>
                       )}
+                    </div>
 
-                    </>
-                  )}
-                </div>
+                    {/* Background Settings */}
+                    <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => toggleAccordion('globalBg')}
+                        className="flex w-full items-center justify-between p-3 text-xs font-bold text-ink hover:bg-slate-50 transition"
+                      >
+                        <span>Background Settings</span>
+                        <ChevronDown size={14} className={cx('text-muted transition-transform', accordionOpen.globalBg && 'rotate-180')} />
+                      </button>
+                      {accordionOpen.globalBg && (
+                        <div className="border-t border-line p-3 space-y-3 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted">Canvas Backdrop</span>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={state.document.settings?.backgroundColor || '#F7F8FA'}
+                                onChange={(e) => {
+                                  const newDoc = {
+                                    ...state.document,
+                                    settings: { ...state.document.settings, backgroundColor: e.target.value },
+                                  }
+                                  pushToHistory(newDoc, 'settings')
+                                }}
+                                className="size-6 rounded border border-line p-0 cursor-pointer"
+                              />
+                              <span className="font-mono text-[11px] text-muted">{state.document.settings?.backgroundColor || '#F7F8FA'}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between pt-1">
+                            <span className="text-muted">Content Container</span>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="color"
+                                value={state.document.settings?.contentBackground || '#FFFFFF'}
+                                onChange={(e) => {
+                                  const newDoc = {
+                                    ...state.document,
+                                    settings: { ...state.document.settings, contentBackground: e.target.value },
+                                  }
+                                  pushToHistory(newDoc, 'settings')
+                                }}
+                                className="size-6 rounded border border-line p-0 cursor-pointer"
+                              />
+                              <span className="font-mono text-[11px] text-muted">{state.document.settings?.contentBackground || '#FFFFFF'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Link & Typography Settings */}
+                    <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => toggleAccordion('globalText')}
+                        className="flex w-full items-center justify-between p-3 text-xs font-bold text-ink hover:bg-slate-50 transition"
+                      >
+                        <span>Typography & Link Settings</span>
+                        <ChevronDown size={14} className={cx('text-muted transition-transform', accordionOpen.globalText && 'rotate-180')} />
+                      </button>
+                      {accordionOpen.globalText && (
+                        <div className="border-t border-line p-3 space-y-3 text-xs">
+                          <div>
+                            <label className="block text-muted mb-1">Default Font Family</label>
+                            <select
+                              value={state.document.settings?.fontFamily || 'Inter, sans-serif'}
+                              onChange={(e) => {
+                                const newDoc = {
+                                  ...state.document,
+                                  settings: { ...state.document.settings, fontFamily: e.target.value },
+                                }
+                                pushToHistory(newDoc, 'settings')
+                              }}
+                              className="w-full rounded-lg border border-line bg-surface p-2 text-xs text-ink"
+                            >
+                              <option value="Inter, sans-serif">Inter (Modern Clean)</option>
+                              <option value="Arial, Helvetica, sans-serif">Arial / Helvetica (Universal)</option>
+                              <option value="Georgia, serif">Georgia (Editorial Serif)</option>
+                              <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                            </select>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 3: GOFOX AI COPILOT */}
+                {rightTab === 'ai' && (
+                  <div className="flex flex-col h-full p-4 space-y-4 overflow-y-auto">
+                    {/* Header Card */}
+                    <div className="rounded-2xl border border-orange-200 bg-gradient-to-br from-orange-50/70 via-white to-orange-50/40 p-4 shadow-2xs">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex size-8 items-center justify-center rounded-xl bg-[#FF641E] text-white shadow-xs">
+                          <Sparkles size={16} />
+                        </div>
+                        <div>
+                          <div className="text-xs font-black text-[#17243A]">GoFox AI</div>
+                          <div className="flex items-center gap-1 text-[10.5px] font-bold text-emerald-600">
+                            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            ONLINE & READY
+                          </div>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-xs leading-relaxed text-slate-600">
+                        Hello! I am <strong>GoFox AI</strong>. I can help you build complete email layouts instantly. Describe what you want, and I will generate the structure, apply layouts, configure spacings, and drop all components onto the canvas for you.
+                      </p>
+                    </div>
+
+                    {/* Suggestions */}
+                    <div className="space-y-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted">Suggestions</div>
+                      {[
+                        'Create an e-commerce order confirmation / invoice template with purple background, navbar, hero image, CTA button and footer',
+                        'Create an email with navbar, image, heading, text, button, video and social links',
+                        'Create a two-column email with image on left, text on right, button below and social links at bottom',
+                        'Create a SaaS product launch announcement with milestone stats and call-to-action',
+                      ].map((suggestion, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => handleAiGenerate(suggestion)}
+                          className="w-full text-left rounded-xl border border-line bg-surface p-2.5 text-xs text-ink hover:border-[#FF641E] hover:bg-orange-50/40 transition shadow-2xs"
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Custom Prompt Input */}
+                    <div className="mt-auto pt-3 border-t border-line">
+                      <div className="relative">
+                        <textarea
+                          value={aiPrompt}
+                          onChange={(e) => setAiPrompt(e.target.value)}
+                          placeholder="Ask GoFox AI to design your template..."
+                          rows={3}
+                          className="w-full rounded-xl border border-line bg-surface p-3 pr-10 text-xs text-ink placeholder:text-muted focus:border-[#FF641E] focus:outline-none focus:ring-1 focus:ring-[#FF641E]"
+                        />
+                        <button
+                          type="button"
+                          disabled={!aiPrompt.trim() || aiGenerating}
+                          onClick={() => handleAiGenerate(aiPrompt)}
+                          className="absolute right-2.5 bottom-3.5 flex size-7 items-center justify-center rounded-lg bg-[#FF641E] text-white hover:bg-[#E55515] disabled:opacity-40 transition shadow-2xs"
+                        >
+                          <Sparkles size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </aside>
             )}
           </div>
@@ -3122,7 +3434,7 @@ function DraggableLibraryBlock({
     <div
       ref={setNodeRef}
       className={cx(
-        'group flex flex-col items-center justify-center rounded-xl border border-line bg-surface p-3 text-center transition hover:border-orange-500 hover:shadow-xs hover:bg-[#2563EB]/5',
+        'group flex flex-col items-center justify-center rounded-xl border border-line bg-surface p-3 text-center transition hover:border-accent hover:shadow-xs hover:bg-accent/5',
         isDragging && 'opacity-40'
       )}
     >

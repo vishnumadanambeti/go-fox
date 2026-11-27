@@ -3,37 +3,46 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  ArrowUpDown,
   BookOpen,
   Building2,
   Calendar,
   Check,
   CheckCircle2,
+  CheckSquare,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   DollarSign,
+  Download,
   ExternalLink,
-  FileSpreadsheet,
   FileText,
+  Filter,
   Globe,
+  History,
   Layers,
-  Link2,
+  LayoutGrid,
+  List,
   Mail,
   MapPin,
   Maximize2,
   MessageSquare,
+  MoreHorizontal,
   Pencil,
   Phone,
   Plus,
-  Puzzle,
+  PlusCircle,
   RefreshCw,
   Search,
   Send,
   Settings2,
   Share2,
+  SlidersHorizontal,
   Sparkles,
+  Square,
   Star,
+  Tag,
   Trash2,
   Upload,
   UploadCloud,
@@ -42,12 +51,24 @@ import {
   UserPlus,
   X,
 } from 'lucide-react'
-import { del, patch, post, type Row } from '../lib/api'
+import { del, get, patch, post, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { Link, useNavigate } from '../lib/router'
 import { formatDate, formatDateTime, initials, money } from '../lib/format'
-import { Avatar, Badge, Button, Card, Drawer, EmptyState, FormRow, Modal, Spinner, StatusBadge, Tabs, cx } from '../components/ui'
+import { Avatar, Badge, BrandCheckbox, Button, Card, Drawer, EmptyState, FormRow, Modal, Spinner, StatusBadge, Tabs, TagChipsInput, cx, isValidClientEmail } from '../components/ui'
+import { LeadsWorkspace } from './leads-workspace'
+import { ListsWorkspace } from './lists-workspace'
 import { ActivityFeed, FieldValue, RelatedList, ResourcePage } from '../components/resource'
+import {
+  ManageColumnsModal,
+  DEFAULT_VISIBLE_COLUMNS,
+  ALL_CONTACT_COLUMNS,
+} from '../components/contacts/ManageColumnsModal'
+import { AdvancedFilterDrawer } from '../components/contacts/AdvancedFilterDrawer'
+import { ImportHistoryDrawer } from '../components/contacts/ImportHistoryDrawer'
+import { AddTaskSlideOver } from '../components/contacts/AddTaskSlideOver'
+import { EmailDiscoveryModal } from '../components/contacts/EmailDiscoveryModal'
+import type { FilterGroup } from '../worker/filter-engine'
 
 /* ==========================================================================
    COMPANIES MODULE (Competitor Pages 6 & 7)
@@ -58,7 +79,7 @@ export function CompaniesPage() {
     <ResourcePage
       entity="companies"
       title="Companies"
-      subtitle="Organisations you sell to and support"
+      subtitle="Organizations you sell to and support"
       breadcrumb={
         <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
           <Link to="/" className="hover:text-ink">Home</Link>
@@ -293,6 +314,7 @@ export function CompanyDetailPage({ id }: { id: string }) {
   const navigate = useNavigate()
   const [tab, setTab] = useState('activities')
   const [editing, setEditing] = useState(false)
+  const [quickTaskOpen, setQuickTaskOpen] = useState(false)
   const [newNote, setNewNote] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -303,6 +325,17 @@ export function CompanyDetailPage({ id }: { id: string }) {
 
   const company = data.record
   const owner = meta?.users.find((u) => u.id === company.owner_id)
+  const companyTabs = [
+    { key: 'activities', label: 'Activities', count: data.activity?.length ?? 0 },
+    { key: 'contacts', label: 'Contacts' },
+    { key: 'deals', label: 'Deals' },
+    { key: 'tasks', label: 'Tasks' },
+    { key: 'notes', label: 'Notes' },
+    { key: 'calls', label: 'Calls' },
+  ]
+  const ratingValue = Number(company.rating)
+  const hasRating = company.rating !== null && company.rating !== undefined && String(company.rating).trim() !== '' && Number.isFinite(ratingValue)
+  const rating = hasRating ? Math.max(0, Math.min(5, ratingValue)) : 0
 
   const handleAddNote = async () => {
     if (!newNote.trim()) return
@@ -327,7 +360,6 @@ export function CompanyDetailPage({ id }: { id: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Top Header / Breadcrumb */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-5 py-3">
         <div className="flex items-center gap-2">
           <Link to="/companies" className="text-[12px] text-muted hover:text-ink flex items-center gap-1">
@@ -367,13 +399,10 @@ export function CompanyDetailPage({ id }: { id: string }) {
         </div>
       </div>
 
-      {/* Main 360 View */}
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll">
-        <div className="grid gap-5 p-5 lg:grid-cols-[320px_1fr]">
-          {/* Left Column: Profile & Info Cards */}
+      <div className="w-full">
+        <div className="grid gap-5 p-4 sm:p-5 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_270px] 2xl:grid-cols-[320px_minmax(0,1fr)_300px] w-full max-w-full">
           <div className="space-y-4">
-            {/* Primary Profile Card */}
-            <Card className="p-5 text-center">
+            <Card className="gx-card-hover p-5 text-center">
               <div className="mx-auto mb-3 grid size-16 place-items-center rounded-2xl bg-accent-soft text-accent text-xl font-bold">
                 {initials(String(company.name))}
               </div>
@@ -389,18 +418,19 @@ export function CompanyDetailPage({ id }: { id: string }) {
                 </a>
               ) : null}
 
-              {/* Star Rating */}
-              <div className="mt-2.5 flex items-center justify-center gap-1 text-amber-500">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star
-                    key={star}
-                    size={14}
-                    fill={star <= Number(company.rating ?? 4) ? 'currentColor' : 'none'}
-                    className={star <= Number(company.rating ?? 4) ? 'text-amber-500' : 'text-faint'}
-                  />
-                ))}
-                <span className="ml-1 text-[11.5px] font-semibold text-muted">({Number(company.rating ?? 4.0).toFixed(1)})</span>
-              </div>
+              {hasRating ? (
+                <div className="mt-2.5 flex items-center justify-center gap-1 text-warn">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      size={14}
+                      fill={star <= rating ? 'currentColor' : 'none'}
+                      className={star <= rating ? 'text-warn' : 'text-faint'}
+                    />
+                  ))}
+                  <span className="ml-1 text-[11.5px] font-semibold text-muted">({rating.toFixed(1)})</span>
+                </div>
+              ) : null}
 
               {company.tags ? (
                 <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -414,6 +444,32 @@ export function CompanyDetailPage({ id }: { id: string }) {
                     ))}
                 </div>
               ) : null}
+              <div className="mt-4 grid grid-cols-4 gap-1.5 border-t border-line/70 pt-3">
+                <button type="button" onClick={() => setTab('notes')} className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-muted transition hover:bg-surface-2 hover:text-accent" title="Add a note">
+                  <FileText size={15} /><span className="text-[10px]">Note</span>
+                </button>
+                {company.email ? (
+                  <a href={`mailto:${company.email}`} className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-muted transition hover:bg-surface-2 hover:text-accent" title="Email company">
+                    <Mail size={15} /><span className="text-[10px]">Email</span>
+                  </a>
+                ) : (
+                  <span className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-faint" title="No email on file">
+                    <Mail size={15} /><span className="text-[10px]">Email</span>
+                  </span>
+                )}
+                {company.phone ? (
+                  <a href={`tel:${company.phone}`} className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-muted transition hover:bg-surface-2 hover:text-accent" title="Call company">
+                    <Phone size={15} /><span className="text-[10px]">Call</span>
+                  </a>
+                ) : (
+                  <span className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-faint" title="No phone on file">
+                    <Phone size={15} /><span className="text-[10px]">Call</span>
+                  </span>
+                )}
+                <button type="button" onClick={() => setQuickTaskOpen(true)} className="flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-muted transition hover:bg-surface-2 hover:text-accent" title="Create a task">
+                  <Plus size={15} /><span className="text-[10px]">Task</span>
+                </button>
+              </div>
             </Card>
 
             {/* Basic Information Card */}
@@ -426,7 +482,7 @@ export function CompanyDetailPage({ id }: { id: string }) {
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-muted">Company Size:</span>
-                  <span className="font-medium text-ink">{company.size ?? '11-50 employees'}</span>
+                  <span className="font-medium text-ink">{company.size ?? '—'}</span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-muted">Phone:</span>
@@ -469,28 +525,25 @@ export function CompanyDetailPage({ id }: { id: string }) {
             </Card>
           </div>
 
-          {/* Right Column: 8 Competitor Tabs */}
           <div className="min-w-0">
             <Card className="overflow-hidden">
-              <div className="border-b border-line bg-surface">
-                <Tabs
-                  tabs={[
-                    { key: 'activities', label: 'Activities', count: data.activity.length },
-                    { key: 'contacts', label: 'Contacts' },
-                    { key: 'deals', label: 'Deals' },
-                    { key: 'projects', label: 'Projects' },
-                    { key: 'tasks', label: 'Tasks' },
-                    { key: 'emails', label: 'Emails' },
-                    { key: 'notes', label: 'Notes' },
-                    { key: 'calls', label: 'Calls' },
-                  ]}
-                  active={tab}
-                  onChange={setTab}
-                  className="px-4"
-                />
+              <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-4">
+                <div>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">
+                    {tab === 'activities' ? 'Relationship timeline' : 'Company records'}
+                  </p>
+                  <h2 className="mt-1 text-[16px] font-semibold text-ink">
+                    {companyTabs.find((item) => item.key === tab)?.label ?? 'Activities'}
+                  </h2>
+                </div>
+                {tab === 'activities' ? (
+                  <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted">
+                    {data.activity.length} activities
+                  </span>
+                ) : null}
               </div>
 
-              <div className="p-5">
+              <div key={tab} className="gx-fade-up p-5">
                 {/* Tab: Activities */}
                 {tab === 'activities' ? (
                   <div className="space-y-4">
@@ -535,30 +588,16 @@ export function CompanyDetailPage({ id }: { id: string }) {
                     </div>
                     <RelatedList relation={{ entity: 'deals', foreignKey: 'company_id', label: 'Deals' }} record={company} />
                   </div>
-                ) : tab === 'projects' ? (
-                  <RelatedList relation={{ entity: 'projects', foreignKey: 'company_id', label: 'Projects' }} record={company} />
                 ) : tab === 'tasks' ? (
                   /* Tab: Tasks */
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <h4 className="text-[13px] font-semibold text-ink">Pending & Follow-up Tasks</h4>
-                      <Button size="sm" variant="primary" onClick={() => navigate(`/sales/tasks?company_id=${id}`)}>
+                      <Button size="sm" variant="primary" onClick={() => setQuickTaskOpen(true)}>
                         <Plus size={13} /> Add Task
                       </Button>
                     </div>
                     <RelatedList relation={{ entity: 'tasks', foreignKey: 'related_id', label: 'Tasks', extra: { related_type: 'company' } }} record={company} />
-                  </div>
-                ) : tab === 'emails' ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-[13px] font-semibold text-ink">Email Communication</h4>
-                      {company.email ? (
-                        <a href={`mailto:${company.email}`} className="gx-btn gx-btn-sm gx-btn-primary">
-                          <Mail size={13} /> Send Email
-                        </a>
-                      ) : null}
-                    </div>
-                    <RelatedList relation={{ entity: 'emails', foreignKey: 'company_id', label: 'Emails' }} record={company} />
                   </div>
                 ) : tab === 'notes' ? (
                   <div className="space-y-4">
@@ -593,6 +632,38 @@ export function CompanyDetailPage({ id }: { id: string }) {
               </div>
             </Card>
           </div>
+
+          <aside className="min-w-0">
+            <Card className="overflow-hidden">
+              <div className="border-b border-line px-4 py-3">
+                <h2 className="text-[13px] font-semibold text-ink">Associated records</h2>
+                <p className="mt-0.5 text-[11px] text-muted">Open a related record type for this company.</p>
+              </div>
+              <nav className="space-y-0.5 p-2" aria-label="Company associated records">
+                {companyTabs.map((item) => {
+                  const active = tab === item.key
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setTab(item.key)}
+                      aria-pressed={active}
+                      className={cx(
+                        'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[12px] transition',
+                        active ? 'bg-accent-soft font-semibold text-accent' : 'text-muted hover:bg-surface-2 hover:text-ink',
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      <span className="flex items-center gap-2">
+                        {'count' in item ? <span className="text-[10px]">{item.count}</span> : null}
+                        <ChevronRight size={13} />
+                      </span>
+                    </button>
+                  )
+                })}
+              </nav>
+            </Card>
+          </aside>
         </div>
       </div>
 
@@ -605,6 +676,13 @@ export function CompanyDetailPage({ id }: { id: string }) {
           reload()
         }}
       />
+      <QuickTaskModal
+        open={quickTaskOpen}
+        record={company}
+        relatedType="company"
+        onClose={() => setQuickTaskOpen(false)}
+        onCreated={() => reload()}
+      />
     </div>
   )
 }
@@ -614,41 +692,7 @@ export function CompanyDetailPage({ id }: { id: string }) {
    ========================================================================== */
 
 export function LeadsPage() {
-  const [activeTab, setActiveTab] = useState('all')
-
-  const tabFilters: Record<string, Record<string, string>> = {
-    all: {},
-    raw: { status: 'new' },
-    primary: { status: 'contacted' },
-    qualified: { status: 'qualified' },
-  }
-
-  return (
-    <ResourcePage
-      entity="leads"
-      title="Leads"
-      subtitle="Capture, qualify and convert prospective customers"
-      breadcrumb={
-        <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
-          <Link to="/" className="hover:text-ink">Home</Link>
-          <span>/</span>
-          <span className="font-semibold text-ink">Leads</span>
-        </span>
-      }
-      tabs={[
-        { key: 'all', label: 'All Leads' },
-        { key: 'raw', label: 'Raw' },
-        { key: 'primary', label: 'Primary' },
-        { key: 'qualified', label: 'Qualified' },
-      ]}
-      activeTab={activeTab}
-      onTabChange={setActiveTab}
-      fixedFilters={tabFilters[activeTab]}
-      renderDrawer={({ open, record, onClose, onSaved }) => (
-        <AddLeadDrawer open={open} record={record} onClose={onClose} onSaved={onSaved} />
-      )}
-    />
-  )
+  return <LeadsWorkspace />
 }
 
 export function AddLeadDrawer({
@@ -772,7 +816,7 @@ export function AddLeadDrawer({
               <div className="text-[11px] text-muted">JPG, PNG, GIF or WebP · max 2 MB</div>
             </div>
           </div>
-          <label className="cursor-pointer rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-orange-700 transition">
+          <label className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-accent-hover">
             <Upload size={12} className="inline mr-1.5" />
             <span>Upload photo</span>
             <input
@@ -1148,7 +1192,7 @@ export function LeadDetailPage({ id }: { id: string }) {
       </div>
 
       {/* AI Score Suggestion Card Banner (Page 9 Top) */}
-      <div className="border-b border-line bg-gradient-to-r from-orange-50/60 via-amber-50/40 to-surface px-5 py-3.5">
+      <div className="border-b border-line bg-gradient-to-r from-accent-soft/70 via-teal/5 to-surface px-5 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-white shadow-sm">
@@ -1176,7 +1220,7 @@ export function LeadDetailPage({ id }: { id: string }) {
       </div>
 
       {/* Main Content */}
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll">
+      <div className="w-full">
         <div className="grid gap-5 p-5 lg:grid-cols-[320px_1fr]">
           {/* Left Column: Lead Info */}
           <div className="space-y-4">
@@ -1434,40 +1478,1441 @@ export function LeadDetailPage({ id }: { id: string }) {
    ========================================================================== */
 
 export function ContactsPage() {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const { meta, toast } = useApp()
+  const navigate = useNavigate()
+
+  // Navigation / Drawer states
+  const [selectedContact, setSelectedContact] = useState<Row | null>(null)
+  const [addContactOpen, setAddContactOpen] = useState(false)
+  const [editingContact, setEditingContact] = useState<Row | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [importHistoryOpen, setImportHistoryOpen] = useState(false)
+  const [manageColumnsOpen, setManageColumnsOpen] = useState(false)
+  const [advancedFilterOpen, setAdvancedFilterOpen] = useState(false)
+  const [emailDiscoveryOpen, setEmailDiscoveryOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
 
+  // Filters & Search
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [listFilter, setListFilter] = useState('all')
+  const [datePreset, setDatePreset] = useState('all')
+  const [sortBy, setSortBy] = useState('created_at')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [advancedFilter, setAdvancedFilter] = useState<FilterGroup | null>(null)
+
+  // Floating Dropdown Popover States
+  const [sortDropdownOpen, setSortDropdownOpen] = useState(false)
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false)
+  const [listDropdownOpen, setListDropdownOpen] = useState(false)
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      const el = e.target as HTMLElement
+      if (!el.closest('.crm-popover-anchor')) {
+        setSortDropdownOpen(false)
+        setStatusDropdownOpen(false)
+        setListDropdownOpen(false)
+        setBulkMenuOpen(false)
+      }
+    }
+    window.addEventListener('click', handleOutside)
+    return () => window.removeEventListener('click', handleOutside)
+  }, [])
+
+  // Pagination
+  const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(25)
+
+  // View Mode: Table vs Grid
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>(() => {
+    return (localStorage.getItem('gofox_contacts_view_mode') as 'table' | 'grid') || 'table'
+  })
+
+  // Selection for Bulk Actions (supports page selection + server-aware Select All matching records)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [selectAllMatching, setSelectAllMatching] = useState(false)
+  const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkMenuOpen, setBulkMenuOpen] = useState(false)
+  const [bulkOwnerModalOpen, setBulkOwnerModalOpen] = useState(false)
+  const [bulkStatusModalOpen, setBulkStatusModalOpen] = useState(false)
+  const [bulkListModalOpen, setBulkListModalOpen] = useState(false)
+  const [selectedOwnerId, setSelectedOwnerId] = useState('')
+  const [selectedStatusVal, setSelectedStatusVal] = useState('active')
+  const [selectedListId, setSelectedListId] = useState('')
+  const [bulkActionConfirm, setBulkActionConfirm] = useState<{
+    type: 'delete' | 'status' | 'assign' | 'add_to_list'
+    value?: string
+    label: string
+  } | null>(null)
+
+  // Favorites
+  const [favorites, setFavorites] = useState<Set<string>>(() => {
+    try {
+      const stored = localStorage.getItem('gofox_contact_favorites')
+      return stored ? new Set(JSON.parse(stored)) : new Set()
+    } catch {
+      return new Set()
+    }
+  })
+
+  const toggleFavorite = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setFavorites((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      localStorage.setItem('gofox_contact_favorites', JSON.stringify(Array.from(next)))
+      return next
+    })
+  }
+
+  // Column Configuration
+  const [orderedColumns, setOrderedColumns] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem('gofox_contact_ordered_columns')
+      return stored ? JSON.parse(stored) : ALL_CONTACT_COLUMNS.map((c) => c.key)
+    } catch {
+      return ALL_CONTACT_COLUMNS.map((c) => c.key)
+    }
+  })
+
+  const [visibleColumns, setVisibleColumns] = useState<string[]>(() => {
+    try {
+      const stored = localStorage.getItem('gofox_contact_visible_columns')
+      return stored ? JSON.parse(stored) : DEFAULT_VISIBLE_COLUMNS
+    } catch {
+      return DEFAULT_VISIBLE_COLUMNS
+    }
+  })
+
+  const handleApplyColumns = (newOrdered: string[], newVisible: string[]) => {
+    setOrderedColumns(newOrdered)
+    setVisibleColumns(newVisible)
+    localStorage.setItem('gofox_contact_ordered_columns', JSON.stringify(newOrdered))
+    localStorage.setItem('gofox_contact_visible_columns', JSON.stringify(newVisible))
+    setManageColumnsOpen(false)
+    toast('Column preferences saved', 'good')
+  }
+
+  // Debounce search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim())
+      setPage(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  // Lists lookup
+  const { data: listsData } = useFetch<{ rows: Row[] }>('/api/resources/lists?limit=100', [])
+  const userLists = listsData?.rows || []
+
+  // Construct fetch URL
+  const queryParams = new URLSearchParams()
+  queryParams.set('page', String(page))
+  queryParams.set('limit', String(limit))
+  queryParams.set('sort', sortBy)
+  queryParams.set('dir', sortDir)
+  if (debouncedSearch) queryParams.set('q', debouncedSearch)
+  if (statusFilter !== 'all') queryParams.set('status', statusFilter)
+  if (listFilter !== 'all') queryParams.set('list_id', listFilter)
+  if (datePreset !== 'all') queryParams.set('date_preset', datePreset)
+  if (advancedFilter && advancedFilter.conditions?.length > 0) {
+    queryParams.set('advanced_filter', JSON.stringify(advancedFilter))
+  }
+
+  const { data, loading, error, reload } = useFetch<{
+    rows?: Row[]
+    data?: Row[]
+    total: number
+    page: number
+    pages?: number
+  }>(`/api/resources/contacts?${queryParams.toString()}`, [
+    page,
+    limit,
+    sortBy,
+    sortDir,
+    debouncedSearch,
+    statusFilter,
+    listFilter,
+    datePreset,
+    advancedFilter,
+    refreshKey,
+  ])
+
+  const contacts = (data as any)?.data || (data as any)?.rows || []
+  const totalContacts = data?.total ?? 0
+  const totalPages = (data?.pages ?? Math.ceil(totalContacts / limit)) || 1
+
+  // Clear selection whenever search or filter criteria change (preserve across page/sort)
+  useEffect(() => {
+    setSelectedIds(new Set())
+    setSelectAllMatching(false)
+    setExcludedIds(new Set())
+  }, [debouncedSearch, statusFilter, listFilter, datePreset, advancedFilter])
+
+  const isRowSelected = (id: string) => (selectAllMatching ? !excludedIds.has(id) : selectedIds.has(id))
+  const effectiveSelectedCount = selectAllMatching ? Math.max(0, totalContacts - excludedIds.size) : selectedIds.size
+  const selectedOnPageCount = contacts.filter((c: Row) => isRowSelected(c.id)).length
+  const isAllPageSelected = contacts.length > 0 && selectedOnPageCount === contacts.length
+  const isSomePageSelected = selectedOnPageCount > 0 && selectedOnPageCount < contacts.length
+
+  // Handle row selection
+  const toggleSelectRow = (id: string, e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    if (selectAllMatching) {
+      setExcludedIds((prev) => {
+        const next = new Set(prev)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      })
+      return
+    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelectAllPage = () => {
+    if (selectAllMatching || isAllPageSelected) {
+      setSelectAllMatching(false)
+      setExcludedIds(new Set())
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        contacts.forEach((c: Row) => next.add(c.id))
+        return next
+      })
+    }
+  }
+
+  const selectAllMatchingContacts = () => {
+    setSelectAllMatching(true)
+    setExcludedIds(new Set())
+  }
+
+  const clearSelection = () => {
+    setSelectAllMatching(false)
+    setExcludedIds(new Set())
+    setSelectedIds(new Set())
+  }
+
+  // Bulk execution (supports explicit IDs or server-side Select All with filters + exclusions)
+  const executeBulkAction = async () => {
+    if (!bulkActionConfirm || effectiveSelectedCount === 0) return
+    setBulkBusy(true)
+    try {
+      const ids = Array.from(selectedIds)
+      const { type, value } = bulkActionConfirm
+
+      const activeFilters: Record<string, string> = {}
+      if (debouncedSearch) activeFilters.q = debouncedSearch
+      if (statusFilter !== 'all') activeFilters.status = statusFilter
+      if (listFilter !== 'all') activeFilters.list_id = listFilter
+      if (datePreset !== 'all') activeFilters.date_preset = datePreset
+      if (advancedFilter && advancedFilter.conditions?.length > 0) {
+        activeFilters.advanced_filter = JSON.stringify(advancedFilter)
+      }
+
+      let payload: any = selectAllMatching
+        ? {
+            action: type,
+            selectAll: true,
+            excludedIds: Array.from(excludedIds),
+            filters: activeFilters,
+          }
+        : { action: type, ids }
+
+      if (type === 'assign') {
+        payload.owner_id = value
+        payload.data = { owner_id: value }
+      } else if (type === 'status') {
+        payload.status = value
+        payload.data = { status: value }
+      } else if (type === 'add_to_list') {
+        payload.list_id = value
+        payload.data = { list_id: value }
+      }
+
+      const res = await post('/api/resources/contacts/bulk', payload)
+      const count = res?.count ?? effectiveSelectedCount
+      toast(`Successfully executed ${bulkActionConfirm.label} on ${count} contacts.`, 'good')
+      clearSelection()
+      setBulkActionConfirm(null)
+      reload()
+    } catch (err: any) {
+      console.error('Failed bulk action:', err)
+      toast(err?.message || `Failed to execute ${bulkActionConfirm.label}.`, 'bad')
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  // Export CSV
+  const handleExportCsv = (all = false) => {
+    const rowsToExport = all ? contacts : contacts.filter((c) => effectiveSelectedCount === 0 || isRowSelected(c.id))
+    if (rowsToExport.length === 0) {
+      toast('No contacts available to export.', 'bad')
+      return
+    }
+
+    const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Company', 'Title', 'Status', 'Score', 'Owner', 'Source', 'Created At']
+    const csvContent = [
+      headers.join(','),
+      ...rowsToExport.map((row) => {
+        const comp = meta?.companies.find((c) => c.id === row.company_id)?.name || ''
+        const own = meta?.users.find((u) => u.id === row.owner_id)?.name || ''
+        const fields = [
+          row.first_name ?? '',
+          row.last_name ?? '',
+          row.email ?? '',
+          row.phone ?? '',
+          comp,
+          row.designation ?? '',
+          row.status ?? '',
+          row.score ?? '',
+          own,
+          row.source ?? '',
+          row.created_at ?? '',
+        ]
+        return fields.map((f) => `"${String(f).replace(/"/g, '""')}"`).join(',')
+      }),
+    ].join('\r\n')
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `gofox_contacts_${new Date().toISOString().slice(0, 10)}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    toast(`Exported ${rowsToExport.length} contacts to CSV.`, 'good')
+  }
+
+  const activeFilterCount = advancedFilter?.conditions?.length || 0
+
   return (
-    <>
-      <ResourcePage
-        key={refreshKey}
-        entity="contacts"
-        title="Contacts"
-        subtitle="People, consent state and relationship history"
-        breadcrumb={
-          <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
-            <Link to="/" className="hover:text-ink">Home</Link>
-            <span>/</span>
-            <span className="font-semibold text-ink">Contacts</span>
-          </span>
-        }
-        headerActions={
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={() => setImportOpen(true)}
-            >
-              <Upload size={13} /> Import CSV
-            </Button>
+    <div className="flex flex-col bg-canvas w-full">
+      {/* Top Header Row (Exact match to reference) */}
+      <div className="shrink-0 bg-surface px-6 pt-5 pb-3 w-full border-b border-line/60">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          {/* Left: Title + Green Count Badge + Breadcrumb */}
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-[22px] font-bold tracking-tight text-ink">Contacts</h1>
+              <span className="rounded-full bg-emerald-100/90 text-emerald-800 px-2.5 py-0.5 text-[11.5px] font-bold">
+                {totalContacts}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-[12px] text-muted font-medium">
+              <Link to="/" className="hover:text-ink">Home</Link>
+              <span>&gt;</span>
+              <span className="text-ink font-semibold">Contacts</span>
+            </div>
           </div>
-        }
-        onRowClick={(row) => setSelectedId(row.id)}
-        renderDrawer={({ open, record, onClose, onSaved }) => (
-          <AddContactDrawer open={open} record={record} onClose={onClose} onSaved={onSaved} />
+
+          {/* Right: Action Buttons + Sleek Inline Bulk Actions when rows are selected */}
+          <div className="flex flex-wrap items-center gap-2">
+            {effectiveSelectedCount > 0 && (
+              <div className="flex items-center gap-2 mr-1 animate-in fade-in">
+                <span className="text-[12.5px] font-medium text-ink">
+                  {effectiveSelectedCount.toLocaleString()} selected of {totalContacts.toLocaleString()}.{' '}
+                  {!selectAllMatching && effectiveSelectedCount < totalContacts && (
+                    <button
+                      type="button"
+                      onClick={selectAllMatchingContacts}
+                      className="text-accent underline font-bold hover:opacity-85 cursor-pointer"
+                    >
+                      Select all {totalContacts.toLocaleString()} contacts
+                    </button>
+                  )}
+                </span>
+
+                {/* Bulk actions Dropdown */}
+                <div className="relative crm-popover-anchor">
+                  <button
+                    type="button"
+                    onClick={() => setBulkMenuOpen((v) => !v)}
+                    className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-[12px] font-bold text-ink hover:bg-surface-2 transition shadow-2xs"
+                  >
+                    <span>Bulk actions</span>
+                    <ChevronDown size={12} className="text-muted" />
+                  </button>
+
+                  {bulkMenuOpen && (
+                    <div className="absolute right-0 top-full mt-1.5 z-30 w-52 rounded-xl border border-line bg-surface p-1 shadow-lg animate-in fade-in zoom-in-95">
+                      <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted">Batch Operations</div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkMenuOpen(false)
+                          setBulkOwnerModalOpen(true)
+                        }}
+                        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] rounded-lg text-ink hover:bg-surface-2 transition"
+                      >
+                        <User size={13} className="text-muted" />
+                        <span>Assign Owner</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkMenuOpen(false)
+                          setBulkStatusModalOpen(true)
+                        }}
+                        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] rounded-lg text-ink hover:bg-surface-2 transition"
+                      >
+                        <Activity size={13} className="text-muted" />
+                        <span>Change Status</span>
+                      </button>
+                      {userLists.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBulkMenuOpen(false)
+                            setBulkListModalOpen(true)
+                          }}
+                          className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] rounded-lg text-ink hover:bg-surface-2 transition"
+                        >
+                          <Layers size={13} className="text-muted" />
+                          <span>Add to List</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkMenuOpen(false)
+                          handleExportCsv(false)
+                        }}
+                        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] rounded-lg text-ink hover:bg-surface-2 transition"
+                      >
+                        <Download size={13} className="text-muted" />
+                        <span>Export Selected</span>
+                      </button>
+                      <div className="my-1 border-t border-line" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkMenuOpen(false)
+                          setBulkActionConfirm({
+                            type: 'delete',
+                            label: `Delete ${effectiveSelectedCount} Selected Contacts`,
+                          })
+                        }}
+                        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition font-semibold"
+                      >
+                        <Trash2 size={13} />
+                        <span>Delete Selected</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  className="rounded-xl border border-line bg-surface px-3 py-1.5 text-[12px] font-semibold text-muted hover:text-ink hover:bg-surface-2 transition shadow-2xs"
+                >
+                  Clear
+                </button>
+
+                <div className="h-4 w-px bg-line mx-1" />
+              </div>
+            )}
+
+            <button
+              onClick={() => setImportOpen(true)}
+              className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-[12.5px] font-medium text-ink hover:bg-surface-2 hover:border-line-strong transition shadow-2xs"
+            >
+              <Upload size={14} className="text-muted" />
+              <span>Import CSV / Excel</span>
+            </button>
+
+            <button
+              onClick={() => setImportHistoryOpen(true)}
+              className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-[12.5px] font-medium text-ink hover:bg-surface-2 hover:border-line-strong transition shadow-2xs"
+            >
+              <History size={14} className="text-muted" />
+              <span>Import history</span>
+            </button>
+
+            {/* 3 Icon buttons: Export/Cube, Refresh, Fullscreen */}
+            <button
+              onClick={() => handleExportCsv(true)}
+              title="Export CSV"
+              className="flex size-9 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:text-ink hover:bg-surface-2 transition shadow-2xs"
+            >
+              <Download size={14} />
+            </button>
+
+            <button
+              onClick={() => reload()}
+              title="Refresh records"
+              className="flex size-9 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:text-ink hover:bg-surface-2 transition shadow-2xs"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+
+            <button
+              onClick={() => {
+                if (document.fullscreenElement) document.exitFullscreen()
+                else document.documentElement.requestFullscreen().catch(() => {})
+              }}
+              title="Toggle Fullscreen"
+              className="flex size-9 items-center justify-center rounded-xl border border-line bg-surface text-muted hover:text-ink hover:bg-surface-2 transition shadow-2xs"
+            >
+              <Maximize2 size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Floating Toolbar Card (Exact match to reference) */}
+      <div className="shrink-0 px-6 pt-3 pb-3 w-full bg-canvas">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-2 shadow-xs">
+          {/* Left: Search input, Sort By dropdown, All/Status dropdown */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Search Input */}
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <input
+                type="text"
+                placeholder="Search name, email, phon"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                className="gx-input pl-9 pr-7 py-1.5 text-[12px] rounded-xl w-60 bg-surface border-line"
+              />
+              {searchInput ? (
+                <button
+                  onClick={() => setSearchInput('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
+                >
+                  <X size={12} />
+                </button>
+              ) : null}
+            </div>
+
+            {/* Sort By Dropdown */}
+            <div className="relative crm-popover-anchor">
+              <button
+                type="button"
+                onClick={() => {
+                  setSortDropdownOpen((v) => !v)
+                  setStatusDropdownOpen(false)
+                  setListDropdownOpen(false)
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-surface-2 transition shadow-2xs"
+              >
+                <ArrowUpDown size={12} className="text-muted" />
+                <span>Sort By</span>
+                <ChevronDown size={12} className="text-muted" />
+              </button>
+              {sortDropdownOpen && (
+                <div className="absolute left-0 top-full mt-1.5 z-30 w-48 rounded-xl border border-line bg-surface p-1 shadow-lg animate-in fade-in zoom-in-95">
+                  {[
+                    { key: 'created_at', label: 'Created Date' },
+                    { key: 'first_name', label: 'Contact Name' },
+                    { key: 'email', label: 'Email Address' },
+                    { key: 'score', label: 'Engagement Score' },
+                    { key: 'updated_at', label: 'Last Activity' },
+                    { key: 'status', label: 'Status' },
+                  ].map((s) => (
+                    <button
+                      key={s.key}
+                      onClick={() => {
+                        if (sortBy === s.key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+                        else {
+                          setSortBy(s.key)
+                          setSortDir('desc')
+                        }
+                        setSortDropdownOpen(false)
+                      }}
+                      className={cx(
+                        'flex w-full items-center justify-between px-3 py-1.5 text-left text-[12px] rounded-lg transition',
+                        sortBy === s.key ? 'bg-accent-soft font-semibold text-accent' : 'text-ink hover:bg-surface-2'
+                      )}
+                    >
+                      <span>{s.label}</span>
+                      {sortBy === s.key ? <span className="text-[10px] font-bold uppercase">{sortDir}</span> : null}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Status Filter Dropdown ("All v") */}
+            <div className="relative crm-popover-anchor">
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusDropdownOpen((v) => !v)
+                  setSortDropdownOpen(false)
+                  setListDropdownOpen(false)
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-surface-2 transition shadow-2xs"
+              >
+                <span>{statusFilter === 'all' ? 'All' : titleCase(statusFilter)}</span>
+                <ChevronDown size={12} className="text-muted" />
+              </button>
+              {statusDropdownOpen && (
+                <div className="absolute left-0 top-full mt-1.5 z-30 w-36 rounded-xl border border-line bg-surface p-1 shadow-lg animate-in fade-in zoom-in-95">
+                  {['all', 'active', 'lead', 'customer', 'inactive', 'archived'].map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => {
+                        setStatusFilter(st)
+                        setStatusDropdownOpen(false)
+                        setPage(1)
+                      }}
+                      className={cx(
+                        'flex w-full items-center px-3 py-1.5 text-left text-[12px] rounded-lg transition capitalize',
+                        statusFilter === st ? 'bg-accent-soft font-semibold text-accent' : 'text-ink hover:bg-surface-2'
+                      )}
+                    >
+                      {st === 'all' ? 'All Statuses' : st}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right: Lists, Filter, Manage Columns, View Switcher, Email Discoveries, + Add Contacts */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Lists Dropdown */}
+            <div className="relative crm-popover-anchor">
+              <button
+                type="button"
+                onClick={() => {
+                  setListDropdownOpen((v) => !v)
+                  setSortDropdownOpen(false)
+                  setStatusDropdownOpen(false)
+                }}
+                className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-surface-2 transition shadow-2xs"
+              >
+                <span>{listFilter === 'all' ? 'Lists' : userLists.find((l) => l.id === listFilter)?.name || 'List'}</span>
+                <ChevronDown size={12} className="text-muted" />
+              </button>
+              {listDropdownOpen && (
+                <div className="absolute right-0 top-full mt-1.5 z-30 w-44 rounded-xl border border-line bg-surface p-1 shadow-lg animate-in fade-in zoom-in-95">
+                  <button
+                    onClick={() => {
+                      setListFilter('all')
+                      setListDropdownOpen(false)
+                      setPage(1)
+                    }}
+                    className={cx(
+                      'flex w-full items-center px-3 py-1.5 text-left text-[12px] rounded-lg transition',
+                      listFilter === 'all' ? 'bg-accent-soft font-semibold text-accent' : 'text-ink hover:bg-surface-2'
+                    )}
+                  >
+                    All Lists
+                  </button>
+                  {userLists.map((l) => (
+                    <button
+                      key={l.id}
+                      onClick={() => {
+                        setListFilter(l.id)
+                        setListDropdownOpen(false)
+                        setPage(1)
+                      }}
+                      className={cx(
+                        'flex w-full items-center px-3 py-1.5 text-left text-[12px] rounded-lg transition truncate',
+                        listFilter === l.id ? 'bg-accent-soft font-semibold text-accent' : 'text-ink hover:bg-surface-2'
+                      )}
+                    >
+                      {l.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Filter Button */}
+            <button
+              onClick={() => setAdvancedFilterOpen(true)}
+              className={cx(
+                'flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-[12px] font-medium transition shadow-2xs',
+                activeFilterCount > 0
+                  ? 'bg-accent-soft text-accent border-accent/40 font-semibold'
+                  : 'bg-surface text-ink hover:bg-surface-2'
+              )}
+            >
+              <Filter size={12} className={activeFilterCount > 0 ? 'text-accent' : 'text-muted'} />
+              <span>Filter</span>
+              {activeFilterCount > 0 ? (
+                <span className="ml-0.5 rounded-full bg-accent px-1.5 py-0.2 text-[10px] font-bold text-white">
+                  {activeFilterCount}
+                </span>
+              ) : null}
+            </button>
+
+            {/* Manage Columns Button */}
+            <button
+              onClick={() => setManageColumnsOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-[12px] font-medium text-ink hover:bg-surface-2 transition shadow-2xs"
+            >
+              <SlidersHorizontal size={12} className="text-blue-600" />
+              <span>Manage Columns</span>
+            </button>
+
+            {/* View Switcher: Segmented Toggle Pill */}
+            <div className="flex items-center rounded-xl border border-line bg-surface-2/60 p-0.5 shadow-2xs">
+              <button
+                onClick={() => {
+                  setViewMode('table')
+                  localStorage.setItem('gofox_contacts_view_mode', 'table')
+                }}
+                className={cx(
+                  'flex size-7.5 items-center justify-center rounded-lg transition',
+                  viewMode === 'table' ? 'bg-[#FFEFE6] text-[#FF641E] shadow-2xs' : 'text-muted hover:text-ink'
+                )}
+                title="Table View"
+              >
+                <List size={14} />
+              </button>
+              <button
+                onClick={() => {
+                  setViewMode('grid')
+                  localStorage.setItem('gofox_contacts_view_mode', 'grid')
+                }}
+                className={cx(
+                  'flex size-7.5 items-center justify-center rounded-lg transition',
+                  viewMode === 'grid' ? 'bg-[#FFEFE6] text-[#FF641E] shadow-2xs' : 'text-muted hover:text-ink'
+                )}
+                title="Grid / Cards View"
+              >
+                <LayoutGrid size={14} />
+              </button>
+            </div>
+
+            {/* Email Discoveries (Purple/Indigo soft pill) */}
+            <button
+              onClick={() => setEmailDiscoveryOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl border border-indigo-200/80 bg-indigo-50/90 px-3 py-1.5 text-[12px] font-medium text-indigo-700 hover:bg-indigo-100/90 transition shadow-2xs"
+            >
+              <Mail size={12} className="text-indigo-600" />
+              <span>Email Discoveries</span>
+            </button>
+
+            {/* + Add Contacts (Vibrant GoFox Orange Button with Circle Plus Icon) */}
+            <button
+              onClick={() => {
+                setEditingContact(null)
+                setAddContactOpen(true)
+              }}
+              className="flex items-center gap-1.5 rounded-xl bg-[#FF641E] px-3.5 py-1.5 text-[12px] font-bold text-white hover:bg-[#E55515] transition shadow-xs shadow-orange-500/25 active:scale-[0.98]"
+            >
+              <PlusCircle size={14} strokeWidth={2.5} />
+              <span>Add Contacts</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="min-h-0 flex-1 flex flex-col w-full overflow-hidden">
+        {loading && contacts.length === 0 ? (
+          <div className="flex h-64 flex-col items-center justify-center gap-2 text-muted">
+            <Spinner label="Loading contacts database records..." />
+          </div>
+        ) : error ? (
+          <div className="p-8 text-center text-sm text-danger">
+            Error fetching contacts: {error.message || 'Unknown database error'}.
+          </div>
+        ) : contacts.length === 0 ? (
+          <div className="flex h-96 flex-col items-center justify-center p-8 text-center">
+            <div className="size-14 rounded-2xl bg-accent-soft text-accent flex items-center justify-center mb-4">
+              <User size={28} />
+            </div>
+            <h3 className="text-base font-semibold text-ink">No contacts found</h3>
+            <p className="mt-1 max-w-sm text-xs text-muted">
+              {debouncedSearch || statusFilter !== 'all' || activeFilterCount > 0
+                ? 'No contact records match your selected criteria. Try adjusting or clearing your filters.'
+                : 'Start building your enterprise address book by adding your first contact or importing a CSV file.'}
+            </p>
+            <div className="mt-4 flex items-center gap-2">
+              {debouncedSearch || statusFilter !== 'all' || activeFilterCount > 0 ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSearchInput('')
+                    setStatusFilter('all')
+                    setListFilter('all')
+                    setDatePreset('all')
+                    setAdvancedFilter(null)
+                  }}
+                >
+                  Clear Filters
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setEditingContact(null)
+                  setAddContactOpen(true)
+                }}
+                className="bg-[#FF641E] hover:bg-[#e05616] text-white"
+              >
+                <Plus size={13} /> Add Contact
+              </Button>
+            </div>
+          </div>
+        ) : viewMode === 'table' ? (
+          /* Table View */
+          <div className="w-full">
+            {effectiveSelectedCount > 0 && (
+              <div className="mx-6 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent-soft/70 px-4 py-2 text-[12.5px] text-ink">
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectAllMatching ? (
+                    <span>
+                      All <strong>{effectiveSelectedCount.toLocaleString()}</strong> matching contacts selected across all pages.
+                    </span>
+                  ) : (
+                    <span>
+                      <strong>{effectiveSelectedCount.toLocaleString()}</strong> of{' '}
+                      <strong>{totalContacts.toLocaleString()}</strong> contacts selected
+                      {isAllPageSelected ? ' on this page.' : '.'}
+                    </span>
+                  )}
+                  {!selectAllMatching && totalContacts > effectiveSelectedCount && (
+                    <button
+                      type="button"
+                      onClick={selectAllMatchingContacts}
+                      className="font-semibold text-accent underline underline-offset-2 hover:text-accent-hover cursor-pointer"
+                    >
+                      Select all {totalContacts.toLocaleString()} contacts
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  className="text-[12px] font-semibold text-muted hover:text-ink cursor-pointer"
+                >
+                  Clear selection
+                </button>
+              </div>
+            )}
+            <div className="overflow-x-auto gx-scroll w-full">
+            <table className="min-w-[1050px] w-full text-left border-collapse text-[12.5px]">
+              <thead className="sticky top-0 z-10 border-b border-line bg-surface/95 backdrop-blur-xs text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <tr>
+                  <th className="w-10 px-4 py-3 text-center">
+                    <BrandCheckbox
+                      checked={selectAllMatching || isAllPageSelected}
+                      indeterminate={isSomePageSelected}
+                      onChange={toggleSelectAllPage}
+                      ariaLabel="Select all contacts on this page"
+                    />
+                  </th>
+                  <th className="w-8 px-2 py-3 text-center">
+                    <Star size={13} className="text-muted/60" />
+                  </th>
+
+                  {/* Dynamic Ordered Columns */}
+                  {orderedColumns
+                    .filter((colKey) => visibleColumns.includes(colKey))
+                    .map((colKey) => {
+                      const colDef = ALL_CONTACT_COLUMNS.find((c) => c.key === colKey)
+                      return (
+                        <th
+                          key={colKey}
+                          onClick={() => {
+                            if (sortBy === colKey) {
+                              setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+                            } else {
+                              setSortBy(colKey)
+                              setSortDir('asc')
+                            }
+                          }}
+                          className="px-4 py-3 cursor-pointer hover:text-ink transition select-none"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span>{colDef?.label || colKey}</span>
+                            {sortBy === colKey ? (
+                              <ArrowUpDown size={11} className={cx('text-accent', sortDir === 'asc' ? 'rotate-180' : '')} />
+                            ) : null}
+                          </div>
+                        </th>
+                      )
+                    })}
+
+                  <th className="w-16 px-4 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-line/60 bg-surface">
+                {contacts.map((contact) => {
+                  const isSelected = isRowSelected(contact.id)
+                  const isFav = favorites.has(contact.id)
+                  const fullName = `${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || 'Unnamed Contact'
+                  const company = meta?.companies.find((c) => c.id === contact.company_id)
+                  const owner = meta?.users.find((u) => u.id === contact.owner_id)
+
+                  return (
+                    <tr
+                      key={contact.id}
+                      onClick={() => navigate(`/contacts/${contact.id}`)}
+                      className={cx(
+                        'cursor-pointer transition-colors hover:bg-surface-2/70',
+                        isSelected ? 'bg-accent-soft/30' : ''
+                      )}
+                    >
+                      {/* Checkbox */}
+                      <td className="px-4 py-3 text-center" onClick={(e) => e.stopPropagation()}>
+                        <BrandCheckbox
+                          checked={isSelected}
+                          onChange={() => toggleSelectRow(contact.id)}
+                          ariaLabel={`Select ${fullName}`}
+                        />
+                      </td>
+
+                      {/* Favorite Star */}
+                      <td className="px-2 py-3 text-center" onClick={(e) => toggleFavorite(contact.id, e)}>
+                        <button className="text-muted/50 hover:text-warn transition">
+                          <Star
+                            size={14}
+                            className={cx(
+                              isFav ? 'fill-warn text-warn' : 'hover:text-warn'
+                            )}
+                          />
+                        </button>
+                      </td>
+
+                      {/* Render Visible Columns in User Order */}
+                      {orderedColumns
+                        .filter((colKey) => visibleColumns.includes(colKey))
+                        .map((colKey) => {
+                          if (colKey === 'name') {
+                            const nameHash = ((contact.first_name || 'A').charCodeAt(0) + (contact.last_name || 'B').charCodeAt(0)) % 6
+                            const avatarTones = [
+                              'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300',
+                              'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+                              'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
+                              'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
+                              'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
+                              'bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300',
+                            ]
+                            return (
+                              <td key={colKey} className="px-4 py-3">
+                                <div className="flex items-center gap-3">
+                                  {contact.photo_url ? (
+                                    <img
+                                      src={contact.photo_url}
+                                      alt=""
+                                      className="size-8 rounded-full object-cover border border-line"
+                                    />
+                                  ) : (
+                                    <div className={cx('grid size-8 place-items-center rounded-full text-[11.5px] font-bold shrink-0', avatarTones[nameHash])}>
+                                      {initials(fullName) || 'CN'}
+                                    </div>
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-ink hover:text-accent truncate">
+                                      {fullName}
+                                    </div>
+                                    <div className="text-[11px] text-muted truncate">
+                                      {contact.designation || contact.email || '—'}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'email') {
+                            return (
+                              <td key={colKey} className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                                {contact.email ? (
+                                  <div className="flex items-center gap-1.5 group">
+                                    <a
+                                      href={`mailto:${contact.email}`}
+                                      className="text-ink hover:text-accent font-medium truncate max-w-[200px]"
+                                    >
+                                      {contact.email}
+                                    </a>
+                                    <button
+                                      onClick={() => {
+                                        navigator.clipboard?.writeText(String(contact.email))
+                                        toast('Email copied', 'good')
+                                      }}
+                                      className="opacity-0 group-hover:opacity-100 text-muted hover:text-ink p-0.5 transition"
+                                      title="Copy email"
+                                    >
+                                      <Copy size={11} />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-muted">—</span>
+                                )}
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'phone') {
+                            return (
+                              <td key={colKey} className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                                {contact.phone ? (
+                                  <div className="flex items-center gap-1.5 group">
+                                    <a
+                                      href={`tel:${contact.phone}`}
+                                      className="text-ink hover:text-accent font-medium truncate"
+                                    >
+                                      {contact.phone}
+                                    </a>
+                                    <button
+                                      onClick={() => {
+                                        navigator.clipboard?.writeText(String(contact.phone))
+                                        toast('Phone copied', 'good')
+                                      }}
+                                      className="opacity-0 group-hover:opacity-100 text-muted hover:text-ink p-0.5 transition"
+                                      title="Copy phone"
+                                    >
+                                      <Copy size={11} />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-muted">—</span>
+                                )}
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'company_id') {
+                            return (
+                              <td key={colKey} className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                                {company?.name ? (
+                                  <Link
+                                    to={`/companies/${company.id}`}
+                                    className="font-medium text-ink hover:text-accent truncate block max-w-[180px]"
+                                  >
+                                    {company.name}
+                                  </Link>
+                                ) : (
+                                  <span className="text-muted">—</span>
+                                )}
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'designation') {
+                            return (
+                              <td key={colKey} className="px-4 py-3 text-muted truncate max-w-[160px]">
+                                {contact.designation || '—'}
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'owner_id') {
+                            return (
+                              <td key={colKey} className="px-4 py-3">
+                                {owner ? (
+                                  <div className="flex items-center gap-2">
+                                    <div className="size-5 rounded-full bg-surface-2 border border-line grid place-items-center text-[10px] font-semibold text-muted shrink-0">
+                                      {initials(owner.name)}
+                                    </div>
+                                    <span className="text-ink truncate max-w-[120px]">{owner.name}</span>
+                                  </div>
+                                ) : (
+                                  <span className="text-muted">Unassigned</span>
+                                )}
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'status') {
+                            return (
+                              <td key={colKey} className="px-4 py-3">
+                                <StatusBadge status={String(contact.status || 'lead')} />
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'score') {
+                            const score = Number(contact.score || 0)
+                            const color =
+                              score >= 75
+                                ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                : score >= 40
+                                ? 'text-amber-700 bg-amber-50 border-amber-200'
+                                : 'text-slate-600 bg-slate-50 border-slate-200'
+                            return (
+                              <td key={colKey} className="px-4 py-3">
+                                <span
+                                  className={cx(
+                                    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold',
+                                    color
+                                  )}
+                                >
+                                  ★ {score}
+                                </span>
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'source') {
+                            return (
+                              <td key={colKey} className="px-4 py-3 text-muted text-[11.5px]">
+                                {contact.source || '—'}
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'tags') {
+                            const tags = String(contact.tags || '')
+                              .split(',')
+                              .map((t) => t.trim())
+                              .filter(Boolean)
+                            return (
+                              <td key={colKey} className="px-4 py-3">
+                                <div className="flex flex-wrap items-center gap-1 max-w-[180px]">
+                                  {tags.length > 0 ? (
+                                    tags.slice(0, 2).map((tag, idx) => (
+                                      <span
+                                        key={idx}
+                                        className="rounded-md bg-rose-50 border border-rose-200/80 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800/40 dark:text-rose-300 px-2 py-0.5 text-[10.5px] font-semibold"
+                                      >
+                                        {tag}
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="text-muted">—</span>
+                                  )}
+                                  {tags.length > 2 ? (
+                                    <span className="text-[10px] text-muted">+{tags.length - 2}</span>
+                                  ) : null}
+                                </div>
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'city' || colKey === 'country') {
+                            return (
+                              <td key={colKey} className="px-4 py-3 text-muted">
+                                {contact[colKey] || '—'}
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'created_at' || colKey === 'updated_at') {
+                            return (
+                              <td key={colKey} className="px-4 py-3 text-muted text-[11.5px] whitespace-nowrap">
+                                {contact[colKey] ? formatDate(String(contact[colKey])) : '—'}
+                              </td>
+                            )
+                          }
+
+                          if (colKey === 'email_opt_out') {
+                            return (
+                              <td key={colKey} className="px-4 py-3">
+                                {contact.email_opt_out ? (
+                                  <span className="text-rose-600 font-semibold text-[11px]">Opted Out</span>
+                                ) : (
+                                  <span className="text-emerald-600 text-[11px]">Subscribed</span>
+                                )}
+                              </td>
+                            )
+                          }
+
+                          return (
+                            <td key={colKey} className="px-4 py-3 text-muted">
+                              {String(contact[colKey] ?? '—')}
+                            </td>
+                          )
+                        })}
+
+                      {/* Row Action Buttons */}
+                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1">
+                          {contact.email ? (
+                            <button
+                              onClick={() => window.open(`mailto:${contact.email}`)}
+                              className="size-7 rounded-md border border-line hover:bg-surface-2 flex items-center justify-center text-muted hover:text-ink transition"
+                              title="Send Email"
+                            >
+                              <Mail size={12} />
+                            </button>
+                          ) : null}
+                          {contact.phone ? (
+                            <button
+                              onClick={() => {
+                                window.dispatchEvent(
+                                  new CustomEvent('gofox:dial', {
+                                    detail: { number: contact.phone, contact_id: contact.id },
+                                  })
+                                )
+                              }}
+                              className="size-7 rounded-md border border-line hover:bg-surface-2 flex items-center justify-center text-muted hover:text-emerald-600 transition"
+                              title="Call Contact"
+                            >
+                              <Phone size={12} />
+                            </button>
+                          ) : null}
+                          <button
+                            onClick={() => {
+                              setEditingContact(contact)
+                              setAddContactOpen(true)
+                            }}
+                            className="size-7 rounded-md border border-line hover:bg-surface-2 flex items-center justify-center text-muted hover:text-ink transition"
+                            title="Edit Contact"
+                          >
+                            <Pencil size={12} />
+                          </button>
+                          <button
+                            onClick={async () => {
+                              if (confirm(`Delete contact "${fullName}"?`)) {
+                                await del(`/api/resources/contacts/${contact.id}`)
+                                toast('Contact deleted', 'good')
+                                reload()
+                              }
+                            }}
+                            className="size-7 rounded-md border border-line hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center text-muted hover:text-rose-600 transition"
+                            title="Delete Contact"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            </div>
+          </div>
+        ) : (
+          /* Grid View */
+          <div className="overflow-x-auto gx-scroll w-full p-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {contacts.map((contact) => {
+                const isSelected = isRowSelected(contact.id)
+                const isFav = favorites.has(contact.id)
+                const fullName = `${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || 'Unnamed Contact'
+                const company = meta?.companies.find((c) => c.id === contact.company_id)
+                const owner = meta?.users.find((u) => u.id === contact.owner_id)
+
+                return (
+                  <Card
+                    key={contact.id}
+                    onClick={() => navigate(`/contacts/${contact.id}`)}
+                    className={cx(
+                      'gx-card-hover p-4 cursor-pointer relative flex flex-col justify-between transition-all bg-surface border-line',
+                      isSelected ? 'ring-2 ring-accent border-accent/40 bg-accent-soft/20' : ''
+                    )}
+                  >
+                    <div>
+                      {/* Top Row: Select, Star, Status */}
+                      <div className="flex items-center justify-between gap-2 mb-3" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-2">
+                          <BrandCheckbox
+                            checked={isSelected}
+                            onChange={() => toggleSelectRow(contact.id)}
+                            ariaLabel={`Select ${fullName}`}
+                          />
+                          <button onClick={(e) => toggleFavorite(contact.id, e)}>
+                            <Star
+                              size={14}
+                              className={cx(
+                                isFav ? 'fill-warn text-warn' : 'text-muted/60 hover:text-warn'
+                              )}
+                            />
+                          </button>
+                        </div>
+                        <StatusBadge status={String(contact.status || 'lead')} />
+                      </div>
+
+                      {/* Avatar & Contact Info */}
+                      <div className="flex items-center gap-3 mb-3">
+                        {contact.photo_url ? (
+                          <img
+                            src={contact.photo_url}
+                            alt=""
+                            className="size-11 rounded-full object-cover border border-line"
+                          />
+                        ) : (
+                          <div className="grid size-11 place-items-center rounded-full bg-accent-soft text-accent text-sm font-bold shrink-0">
+                            {initials(fullName) || 'CN'}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <h4 className="font-bold text-[14px] text-ink truncate hover:text-accent">
+                            {fullName}
+                          </h4>
+                          <p className="text-[11.5px] text-muted truncate">
+                            {contact.designation || 'No designation'}
+                          </p>
+                          {company?.name ? (
+                            <p className="text-[11px] font-medium text-accent truncate mt-0.5">
+                              {company.name}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {/* Contact Details */}
+                      <div className="space-y-1.5 text-[11.5px] border-t border-line/60 pt-2.5">
+                        {contact.email ? (
+                          <div className="flex items-center gap-2 text-muted truncate">
+                            <Mail size={12} className="shrink-0 text-muted/70" />
+                            <a
+                              href={`mailto:${contact.email}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="hover:underline truncate text-ink"
+                            >
+                              {contact.email}
+                            </a>
+                          </div>
+                        ) : null}
+                        {contact.phone ? (
+                          <div className="flex items-center gap-2 text-muted truncate">
+                            <Phone size={12} className="shrink-0 text-muted/70" />
+                            <a
+                              href={`tel:${contact.phone}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="hover:underline truncate text-ink"
+                            >
+                              {contact.phone}
+                            </a>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {/* Bottom Row: Score, Owner & Quick Actions */}
+                    <div className="mt-4 pt-3 border-t border-line/60 flex items-center justify-between text-[11px]" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-0.5 font-semibold text-warn">
+                          ★ {contact.score ?? 0}
+                        </span>
+                        {owner ? (
+                          <span className="text-muted truncate max-w-[80px]">· {owner.name}</span>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => {
+                            setEditingContact(contact)
+                            setAddContactOpen(true)
+                          }}
+                          className="size-6 rounded border border-line hover:bg-surface-2 flex items-center justify-center text-muted hover:text-ink transition"
+                          title="Edit"
+                        >
+                          <Pencil size={11} />
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (confirm(`Delete contact "${fullName}"?`)) {
+                              await del(`/api/resources/contacts/${contact.id}`)
+                              toast('Contact deleted', 'good')
+                              reload()
+                            }
+                          }}
+                          className="size-6 rounded border border-line hover:bg-rose-50 flex items-center justify-center text-muted hover:text-rose-600 transition"
+                          title="Delete"
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      </div>
+                    </div>
+                  </Card>
+                )
+              })}
+            </div>
+          </div>
         )}
+      </div>
+
+      {/* Pagination Footer */}
+      <div className="border-t border-line bg-surface px-5 py-3 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[12px] text-muted">
+          <div>
+            Showing{' '}
+            <span className="font-semibold text-ink">
+              {totalContacts === 0 ? 0 : (page - 1) * limit + 1}
+            </span>{' '}
+            to{' '}
+            <span className="font-semibold text-ink">
+              {Math.min(page * limit, totalContacts)}
+            </span>{' '}
+            of <span className="font-semibold text-ink">{totalContacts}</span> contacts
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1.5">
+              <span>Per page:</span>
+              <select
+                value={limit}
+                onChange={(e) => {
+                  setLimit(Number(e.target.value))
+                  setPage(1)
+                }}
+                className="gx-input py-1 px-2 text-[12px] rounded-md bg-surface text-ink cursor-pointer"
+              >
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-8 px-2.5"
+              >
+                <ChevronLeft size={13} /> Previous
+              </Button>
+              <div className="px-2 text-xs font-semibold text-ink">
+                Page {page} of {totalPages}
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-8 px-2.5"
+              >
+                Next <ChevronRight size={13} />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Modals and Drawers */}
+      <ManageColumnsModal
+        open={manageColumnsOpen}
+        onClose={() => setManageColumnsOpen(false)}
+        orderedColumns={orderedColumns}
+        visibleColumns={visibleColumns}
+        onApply={handleApplyColumns}
       />
-      <ContactDrawer id={selectedId} onClose={() => setSelectedId(null)} />
+
+      <AdvancedFilterDrawer
+        open={advancedFilterOpen}
+        onClose={() => setAdvancedFilterOpen(false)}
+        currentFilter={advancedFilter}
+        onApplyFilter={(filter) => {
+          setAdvancedFilter(filter)
+          setPage(1)
+        }}
+      />
+
       <ImportContactsDrawer
         open={importOpen}
         onClose={() => setImportOpen(false)}
@@ -1476,7 +2921,219 @@ export function ContactsPage() {
           setRefreshKey((k) => k + 1)
         }}
       />
-    </>
+
+      <ImportHistoryDrawer
+        open={importHistoryOpen}
+        onClose={() => setImportHistoryOpen(false)}
+      />
+
+      <EmailDiscoveryModal
+        open={emailDiscoveryOpen}
+        onClose={() => setEmailDiscoveryOpen(false)}
+        onSelectEmail={(email) => {
+          setEmailDiscoveryOpen(false)
+          setEditingContact({ email } as any)
+          setAddContactOpen(true)
+        }}
+      />
+
+      <AddContactDrawer
+        open={addContactOpen}
+        record={editingContact}
+        onClose={() => {
+          setAddContactOpen(false)
+          setEditingContact(null)
+        }}
+        onSaved={() => {
+          setAddContactOpen(false)
+          setEditingContact(null)
+          reload()
+        }}
+      />
+
+      {/* Bulk Assign Owner Modal */}
+      {bulkOwnerModalOpen && (
+        <Modal
+          open={bulkOwnerModalOpen}
+          onClose={() => setBulkOwnerModalOpen(false)}
+          title={`Assign Owner for ${selectedIds.size} Contacts`}
+          size="sm"
+        >
+          <div className="space-y-4 p-4 text-[13px]">
+            <p className="text-muted">Select a team member to take ownership of the selected contacts.</p>
+            <div>
+              <label className="block text-xs font-semibold mb-1 text-ink">New Owner</label>
+              <select
+                value={selectedOwnerId}
+                onChange={(e) => setSelectedOwnerId(e.target.value)}
+                className="gx-input w-full p-2 text-xs rounded-xl bg-surface"
+              >
+                <option value="">Select owner...</option>
+                {meta?.users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button size="sm" variant="outline" onClick={() => setBulkOwnerModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!selectedOwnerId}
+                onClick={() => {
+                  const u = meta?.users.find((user) => user.id === selectedOwnerId)
+                  setBulkOwnerModalOpen(false)
+                  setBulkActionConfirm({
+                    type: 'assign',
+                    value: selectedOwnerId,
+                    label: `Assign Owner to ${u?.name || 'Selected User'}`,
+                  })
+                }}
+              >
+                Continue
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Bulk Change Status Modal */}
+      {bulkStatusModalOpen && (
+        <Modal
+          open={bulkStatusModalOpen}
+          onClose={() => setBulkStatusModalOpen(false)}
+          title={`Change Status for ${selectedIds.size} Contacts`}
+          size="sm"
+        >
+          <div className="space-y-4 p-4 text-[13px]">
+            <p className="text-muted">Choose the new lifecycle status to apply across all selected contacts.</p>
+            <div>
+              <label className="block text-xs font-semibold mb-1 text-ink">New Status</label>
+              <select
+                value={selectedStatusVal}
+                onChange={(e) => setSelectedStatusVal(e.target.value)}
+                className="gx-input w-full p-2 text-xs rounded-xl bg-surface"
+              >
+                <option value="active">Active</option>
+                <option value="lead">Lead</option>
+                <option value="customer">Customer</option>
+                <option value="inactive">Inactive</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button size="sm" variant="outline" onClick={() => setBulkStatusModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setBulkStatusModalOpen(false)
+                  setBulkActionConfirm({
+                    type: 'status',
+                    value: selectedStatusVal,
+                    label: `Change Status to "${selectedStatusVal}"`,
+                  })
+                }}
+              >
+                Continue
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Bulk Add to List Modal */}
+      {bulkListModalOpen && (
+        <Modal
+          open={bulkListModalOpen}
+          onClose={() => setBulkListModalOpen(false)}
+          title={`Add ${selectedIds.size} Contacts to List`}
+          size="sm"
+        >
+          <div className="space-y-4 p-4 text-[13px]">
+            <p className="text-muted">Choose target list to segment the selected contacts.</p>
+            <div>
+              <label className="block text-xs font-semibold mb-1 text-ink">Target Segment / List</label>
+              <select
+                value={selectedListId}
+                onChange={(e) => setSelectedListId(e.target.value)}
+                className="gx-input w-full p-2 text-xs rounded-xl bg-surface"
+              >
+                <option value="">Select list...</option>
+                {userLists.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} ({l.type})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button size="sm" variant="outline" onClick={() => setBulkListModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!selectedListId}
+                onClick={() => {
+                  const l = userLists.find((lst) => lst.id === selectedListId)
+                  setBulkListModalOpen(false)
+                  setBulkActionConfirm({
+                    type: 'add_to_list',
+                    value: selectedListId,
+                    label: `Add to List "${l?.name || 'Selected'}"`,
+                  })
+                }}
+              >
+                Continue
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Bulk Action Confirmation Modal */}
+      {bulkActionConfirm ? (
+        <Modal
+          open={Boolean(bulkActionConfirm)}
+          onClose={() => setBulkActionConfirm(null)}
+          title="Confirm Bulk Action"
+          size="sm"
+        >
+          <div className="space-y-4 p-4 text-[13px]">
+            <p className="text-ink">
+              Are you sure you want to perform{' '}
+              <span className="font-semibold">{bulkActionConfirm.label}</span> on{' '}
+              <span className="font-bold text-accent">{selectedIds.size}</span> selected contacts?
+            </p>
+            {bulkActionConfirm.type === 'delete' ? (
+              <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2.5">
+                Warning: Deleted contacts cannot be undone and will be archived/soft-deleted from your CRM database.
+              </p>
+            ) : null}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button size="sm" variant="outline" onClick={() => setBulkActionConfirm(null)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant={bulkActionConfirm.type === 'delete' ? 'danger' : 'primary'}
+                loading={bulkBusy}
+                onClick={executeBulkAction}
+              >
+                Confirm & Apply
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+    </div>
   )
 }
 
@@ -1495,8 +3152,16 @@ export function ImportContactsDrawer({
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([])
   const [csvHeaders, setCsvHeaders] = useState<string[]>([])
   const [fieldMapping, setFieldMapping] = useState<Record<string, string>>({})
+  const [onDuplicate, setOnDuplicate] = useState<'skip' | 'update'>('skip')
   const [importing, setImporting] = useState(false)
-  const [importResult, setImportResult] = useState<{ total: number; inserted: number; skipped: number } | null>(null)
+  const [progress, setProgress] = useState({ current: 0, total: 0, percent: 0, batch: 0, totalBatches: 0 })
+  const [importResult, setImportResult] = useState<{
+    total: number
+    inserted: number
+    updated: number
+    skipped: number
+    failed: { index: number; reason: string }[]
+  } | null>(null)
 
   useEffect(() => {
     if (open) {
@@ -1505,6 +3170,8 @@ export function ImportContactsDrawer({
       setParsedRows([])
       setCsvHeaders([])
       setFieldMapping({})
+      setOnDuplicate('skip')
+      setProgress({ current: 0, total: 0, percent: 0, batch: 0, totalBatches: 0 })
       setImportResult(null)
     }
   }, [open])
@@ -1516,6 +3183,15 @@ export function ImportContactsDrawer({
       return
     }
 
+    // Auto-detect delimiter
+    const firstLine = lines[0]
+    let delimiter = ','
+    if (firstLine.includes('\t') && firstLine.split('\t').length > firstLine.split(',').length) {
+      delimiter = '\t'
+    } else if (firstLine.includes(';') && firstLine.split(';').length > firstLine.split(',').length) {
+      delimiter = ';'
+    }
+
     const splitLine = (line: string) => {
       const result: string[] = []
       let current = ''
@@ -1524,7 +3200,7 @@ export function ImportContactsDrawer({
         const char = line[i]
         if (char === '"') {
           inQuotes = !inQuotes
-        } else if ((char === ',' || char === '\t' || char === ';') && !inQuotes) {
+        } else if (char === delimiter && !inQuotes) {
           result.push(current.trim().replace(/^"|"$/g, ''))
           current = ''
         } else {
@@ -1548,25 +3224,30 @@ export function ImportContactsDrawer({
       rows.push(row)
     }
 
+    if (rows.length > 5000) {
+      toast(`CSV has ${rows.length} rows. Capped to maximum supported batch of 5,000 records.`, 'info')
+      rows.splice(5000)
+    }
+
     setFileName(name)
     setCsvHeaders(headers)
-    setParsedRows(rows.slice(0, 125))
+    setParsedRows(rows)
 
     const initialMapping: Record<string, string> = {}
     headers.forEach((h) => {
-      const low = h.toLowerCase()
+      const low = h.toLowerCase().trim()
       if (low.includes('first') || low === 'fname') initialMapping[h] = 'first_name'
       else if (low.includes('last') || low === 'lname') initialMapping[h] = 'last_name'
       else if (low === 'name' || low === 'full name' || low === 'contact name') initialMapping[h] = 'first_name'
       else if (low.includes('mail')) initialMapping[h] = 'email'
-      else if (low.includes('phone') || low.includes('mobile') || low.includes('cell')) initialMapping[h] = 'phone'
-      else if (low.includes('company') || low.includes('org')) initialMapping[h] = 'company_name'
-      else if (low.includes('title') || low.includes('designation') || low.includes('role')) initialMapping[h] = 'designation'
+      else if (low.includes('phone') || low.includes('mobile') || low.includes('cell') || low.includes('tel')) initialMapping[h] = 'phone'
+      else if (low.includes('company') || low.includes('org') || low.includes('account')) initialMapping[h] = 'company_name'
+      else if (low.includes('title') || low.includes('designation') || low.includes('role') || low.includes('job')) initialMapping[h] = 'designation'
       else if (low.includes('city')) initialMapping[h] = 'city'
-      else if (low.includes('state')) initialMapping[h] = 'state'
+      else if (low.includes('state') || low.includes('province')) initialMapping[h] = 'state'
       else if (low.includes('country')) initialMapping[h] = 'country'
-      else if (low.includes('addr')) initialMapping[h] = 'address'
-      else if (low.includes('source')) initialMapping[h] = 'source'
+      else if (low.includes('addr') || low.includes('street')) initialMapping[h] = 'address'
+      else if (low.includes('source') || low.includes('channel')) initialMapping[h] = 'source'
       else initialMapping[h] = 'skip'
     })
     setFieldMapping(initialMapping)
@@ -1584,73 +3265,130 @@ export function ImportContactsDrawer({
     reader.readAsText(file)
   }
 
-  const loadSampleDataset = () => {
-    const sampleCsv = `First Name,Last Name,Email,Phone,Designation,City,Country
-Pranay,Gadi,pranay.gadi@enterprise.com,+1 (415) 890-1201,Director of IT,San Francisco,United States
-Jaya,Kumar,jaya.kumar@technologies.in,+91 98490 23145,VP Product Engineering,Bengaluru,India
-Saurav,Agrawal,saurav.agrawal@growthcorp.co,+1 (212) 555-0199,Head of Marketing,New York,United States
-Kanna,Hari,kanna.hari@cloudscale.net,+91 97012 34567,Chief Architect,Hyderabad,India
-Ashraf,Khan,ashraf.khan@ventures.io,+971 50 123 4567,Managing Partner,Dubai,United Arab Emirates`
-    parseCsvText(sampleCsv, 'crm_enterprise_prospects.csv')
+  const downloadTemplate = () => {
+    const template = 'First Name,Last Name,Email,Phone,Job Title,Company,City,Country\nJohn,Doe,john.doe@acme.corp,+1 (555) 019-2831,VP Technology,Acme Corp,San Francisco,United States\nSarah,Connor,sarah.c@cyberdyne.io,+1 (555) 014-9922,Director of Operations,Cyberdyne,Austin,United States'
+    const blob = new Blob([template], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'gofox_contacts_template.csv'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
   const executeImport = async () => {
     setImporting(true)
-    try {
-      const mappedRecords = parsedRows.map((row) => {
-        const record: Record<string, unknown> = {}
-        for (const [csvCol, targetField] of Object.entries(fieldMapping)) {
-          if (targetField && targetField !== 'skip' && row[csvCol]) {
-            record[targetField] = row[csvCol]
-          }
+    const mappedRecords = parsedRows.map((row) => {
+      const record: Record<string, unknown> = {}
+      for (const [csvCol, targetField] of Object.entries(fieldMapping)) {
+        if (targetField && targetField !== 'skip' && row[csvCol]) {
+          record[targetField] = row[csvCol]
         }
-        if (record.first_name && !record.last_name && String(record.first_name).includes(' ')) {
-          const parts = String(record.first_name).split(' ')
-          record.first_name = parts[0]
-          record.last_name = parts.slice(1).join(' ')
-        }
-        return record
-      })
+      }
+      if (record.first_name && !record.last_name && String(record.first_name).includes(' ')) {
+        const parts = String(record.first_name).split(' ')
+        record.first_name = parts[0]
+        record.last_name = parts.slice(1).join(' ')
+      }
+      return record
+    })
 
-      const res = await post<{ ok: boolean; count: number; skipped: number; total: number }>(
-        '/api/resources/contacts/import',
-        { records: mappedRecords }
-      )
+    // Enterprise high-throughput chunking (1,000 records/batch with D1 batch inserts)
+    const CHUNK_SIZE = 1000
+    const totalBatches = Math.ceil(mappedRecords.length / CHUNK_SIZE)
+    let totalInserted = 0
+    let totalUpdated = 0
+    let totalSkipped = 0
+    const allFailed: { index: number; reason: string }[] = []
+
+    try {
+      for (let b = 0; b < totalBatches; b++) {
+        const chunk = mappedRecords.slice(b * CHUNK_SIZE, (b + 1) * CHUNK_SIZE)
+        const res = await post<{
+          ok: boolean
+          count: number
+          updated?: number
+          skipped: number
+          total: number
+          failed?: { index: number; reason: string }[]
+        }>('/api/resources/contacts/import', {
+          records: chunk,
+          on_duplicate: onDuplicate,
+          batch_index: b + 1,
+          total_batches: totalBatches,
+        })
+
+        totalInserted += res.count ?? 0
+        totalUpdated += res.updated ?? 0
+        totalSkipped += res.skipped ?? 0
+        if (res.failed && res.failed.length) {
+          allFailed.push(...res.failed.map((f) => ({ ...f, index: b * CHUNK_SIZE + f.index })))
+        }
+
+        const currentCount = Math.min(mappedRecords.length, (b + 1) * CHUNK_SIZE)
+        const percent = Math.round((currentCount / mappedRecords.length) * 100)
+        setProgress({
+          current: currentCount,
+          total: mappedRecords.length,
+          percent,
+          batch: b + 1,
+          totalBatches,
+        })
+      }
 
       setImportResult({
         total: mappedRecords.length,
-        inserted: res.count ?? mappedRecords.length,
-        skipped: res.skipped ?? 0,
+        inserted: totalInserted,
+        updated: totalUpdated,
+        skipped: totalSkipped,
+        failed: allFailed,
       })
       setStep(3)
-      toast(`Successfully imported ${res.count ?? mappedRecords.length} contacts!`, 'good')
+      toast(`Import complete: ${totalInserted} inserted, ${totalUpdated} updated, ${totalSkipped} skipped.`, 'good')
     } catch (err: any) {
-      toast(err?.message ?? 'Import failed. Verify CSV mapping and tenant plan limits.', 'bad')
+      toast(err?.message ?? 'Import chunking failed. Verify CSV mapping.', 'bad')
     } finally {
       setImporting(false)
     }
+  }
+
+  const exportFailedCsv = () => {
+    if (!importResult?.failed?.length) return
+    const header = ['Row Number', 'Reason', ...csvHeaders]
+    const rows = importResult.failed.map((f) => {
+      const origRow = parsedRows[f.index] ?? {}
+      return [f.index + 2, `"${f.reason.replace(/"/g, '""')}"`, ...csvHeaders.map((h) => `"${(origRow[h] ?? '').replace(/"/g, '""')}"`)].join(',')
+    })
+    const csv = [header.join(','), ...rows].join('\r\n')
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `import_failed_rows_${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
   return (
     <Drawer
       open={open}
       onClose={onClose}
-      title="Import contacts"
-      subtitle="Upload a CSV or Excel file, map columns, then import."
+      title="High-Capacity Contact Import"
+      subtitle="Enterprise CSV engine supporting up to 5,000 records per batch."
       wide
       footer={
         <div className="flex w-full items-center justify-between">
           <Button size="sm" onClick={onClose}>
-            Cancel
+            {step === 3 ? 'Close' : 'Cancel'}
           </Button>
           <div className="flex items-center gap-2">
             {step === 2 ? (
               <>
-                <Button size="sm" onClick={() => setStep(1)}>
+                <Button size="sm" onClick={() => setStep(1)} disabled={importing}>
                   <ArrowLeft size={13} /> Back
                 </Button>
                 <Button size="sm" variant="primary" loading={importing} onClick={() => void executeImport()}>
-                  Import {parsedRows.length} Contacts <ArrowRight size={13} />
+                  Start Import ({parsedRows.length.toLocaleString()} Contacts) <ArrowRight size={13} />
                 </Button>
               </>
             ) : step === 3 ? (
@@ -1662,7 +3400,7 @@ Ashraf,Khan,ashraf.khan@ventures.io,+971 50 123 4567,Managing Partner,Dubai,Unit
                   onImported()
                 }}
               >
-                View Contacts <Check size={13} />
+                View Contacts Directory <Check size={13} />
               </Button>
             ) : null}
           </div>
@@ -1670,13 +3408,13 @@ Ashraf,Khan,ashraf.khan@ventures.io,+971 50 123 4567,Managing Partner,Dubai,Unit
       }
     >
       <div className="space-y-5 text-[13px]">
-        {/* Stepper Header (1 Upload -> 2 Map fields -> 3 Done) */}
+        {/* Stepper Header (1 Upload -> 2 Map fields -> 3 Results) */}
         <div className="flex items-center justify-between border-b border-line pb-4">
           {[
-            { num: 1, label: 'Upload' },
-            { num: 2, label: 'Map fields' },
-            { num: 3, label: 'Done' },
-          ].map((st, idx) => {
+            { num: 1, label: 'Upload CSV' },
+            { num: 2, label: 'Map Fields & Settings' },
+            { num: 3, label: 'Completion Report' },
+          ].map((st) => {
             const active = step === st.num
             const done = step > st.num
             return (
@@ -1685,7 +3423,7 @@ Ashraf,Khan,ashraf.khan@ventures.io,+971 50 123 4567,Managing Partner,Dubai,Unit
                   className={cx(
                     'flex size-6 items-center justify-center rounded-full text-[11px] font-bold transition',
                     active
-                      ? 'bg-[#FF5900] text-white'
+                      ? 'bg-accent text-white'
                       : done
                       ? 'bg-emerald-600 text-white'
                       : 'bg-surface-3 text-muted'
@@ -1693,166 +3431,197 @@ Ashraf,Khan,ashraf.khan@ventures.io,+971 50 123 4567,Managing Partner,Dubai,Unit
                 >
                   {done ? '✓' : st.num}
                 </span>
-                <span className={cx('font-medium text-[12.5px]', active ? 'text-ink font-semibold' : 'text-muted')}>
+                <span className={cx('font-medium text-[12.5px]', active ? 'text-ink font-bold' : 'text-muted')}>
                   {st.label}
                 </span>
-                {idx < 2 ? <span className="text-line text-[14px] mx-2">────</span> : null}
               </div>
             )
           })}
         </div>
 
-        {/* Step 1: Upload */}
+        {/* STEP 1: Upload */}
         {step === 1 ? (
           <div className="space-y-4">
-            {/* 3 Information Pills */}
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-3 rounded-xl border border-amber-200/60 bg-amber-50/50 p-3 text-[12px] text-ink">
-                <div className="size-6 rounded bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                  <FileSpreadsheet size={13} />
-                </div>
-                <span>CSV or Excel (<strong>.xlsx / .xls / .csv</strong>) with a header row required.</span>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-xl border border-sky-200/60 bg-sky-50/50 p-3 text-[12px] text-ink">
-                <div className="size-6 rounded bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
-                  <Link2 size={13} />
-                </div>
-                <span>Each contact row needs an <strong>email</strong> or a <strong>mobile number</strong>. Map that column on the next step.</span>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-xl border border-purple-200/60 bg-purple-50/50 p-3 text-[12px] text-ink">
-                <div className="size-6 rounded bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-                  <Puzzle size={13} />
-                </div>
-                <span>Unmapped columns become <strong>custom fields</strong> — pick each one's data type on the next step.</span>
+            <div className="rounded-2xl border-2 border-dashed border-line bg-surface-2/30 p-8 text-center hover:border-accent transition-colors">
+              <UploadCloud size={36} className="mx-auto text-accent mb-3" />
+              <div className="font-bold text-[15px] text-ink">Upload your Contact CSV file</div>
+              <p className="text-[12px] text-muted mt-1 max-w-md mx-auto">
+                Drag and drop your file here or click below. Supports comma, semicolon and tab-delimited files up to 5,000 records.
+              </p>
+              <div className="mt-4 flex items-center justify-center gap-3">
+                <label className="gx-btn gx-btn-primary gx-btn-sm cursor-pointer shadow-xs">
+                  <Upload size={13} /> Select CSV File
+                  <input type="file" accept=".csv,text/csv,text/plain" onChange={handleFileUpload} className="hidden" />
+                </label>
+                <button
+                  type="button"
+                  onClick={downloadTemplate}
+                  className="gx-btn gx-btn-secondary gx-btn-sm text-[12px]"
+                >
+                  <Download size={13} /> Sample Template
+                </button>
               </div>
             </div>
 
-            {/* Plan Capacity Warning Banner */}
-            <div className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50/90 p-3 text-[12px] text-amber-900">
-              <div className="flex items-center gap-2">
-                <div className="size-4 rounded-full bg-amber-500 text-white flex items-center justify-center text-[10px] font-bold">i</div>
-                <span>Up to <strong>125 rows</strong> per upload (25% of your 500 contacts plan limit).</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="h-2 w-16 rounded-full bg-amber-200 overflow-hidden">
-                  <div className="h-full w-1/4 bg-[#FF5900] rounded-full" />
-                </div>
-                <span className="font-bold text-[11px] text-[#FF5900]">25%</span>
-              </div>
-            </div>
-
-            {/* Drag & Drop File Zone */}
-            <label className="relative flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line hover:border-accent bg-surface-2/30 hover:bg-surface-2/60 p-8 text-center cursor-pointer transition">
-              <input type="file" accept=".csv,text/csv,application/vnd.ms-excel" onChange={handleFileUpload} className="hidden" />
-              <div className="size-12 rounded-full bg-amber-100 text-[#FF5900] flex items-center justify-center mb-3 shadow-xs">
-                <UploadCloud size={24} />
-              </div>
-              <div className="text-[14px] font-bold text-ink">Drop your CSV or Excel here</div>
-              <div className="text-[12px] text-accent font-semibold mt-1">or browse files</div>
-              <div className="mt-2 text-[11px] text-faint">.csv / .xlsx · max 125 rows</div>
-            </label>
-
-            {/* Quick 1-Click Sample Dataset Button */}
-            <div className="flex items-center justify-between rounded-xl border border-line bg-surface p-3">
-              <div>
-                <div className="font-semibold text-ink text-[12.5px]">No file on hand?</div>
-                <div className="text-[11.5px] text-muted">Test with our pre-formatted 5-prospect enterprise CRM dataset.</div>
-              </div>
-              <Button size="sm" variant="default" onClick={loadSampleDataset}>
-                <Sparkles size={12} className="text-amber-500" /> Load Sample Contacts
-              </Button>
+            <div className="rounded-xl border border-line bg-surface p-4 text-[12px] text-muted space-y-1.5">
+              <div className="font-bold text-ink">Enterprise Ingestion Capabilities:</div>
+              <div>• <strong>5,000 records per batch:</strong> Ingests up to 5,000 records in high-throughput 1,000-record transactions.</div>
+              <div>• <strong>Email Duplicate Detection:</strong> Automatically identifies matching accounts in your workspace.</div>
+              <div>• <strong>Smart Field Matching:</strong> Detects First Name, Last Name, Email, Phone, Company, Title, and Location.</div>
             </div>
           </div>
-        ) : step === 2 ? (
-          /* Step 2: Map Fields */
-          <div className="space-y-4">
-            <div className="flex items-center justify-between rounded-xl border border-line bg-surface-2 p-3 text-[12px]">
+        ) : null}
+
+        {/* STEP 2: Field Mapping & Duplicate Policy */}
+        {step === 2 ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2/50 p-4">
               <div>
-                <span className="text-muted">Source File:</span>{' '}
-                <span className="font-bold text-ink">{fileName}</span>{' '}
-                <span className="text-muted">({parsedRows.length} rows detected)</span>
+                <div className="font-bold text-[14px] text-ink">{fileName}</div>
+                <div className="text-[12px] text-muted">
+                  <strong>{parsedRows.length.toLocaleString()} records</strong> parsed successfully
+                </div>
               </div>
-              <Badge tone="good">Header row mapped</Badge>
+              <div className="flex items-center gap-3">
+                <label className="text-[12px] font-semibold text-ink">If email exists:</label>
+                <select
+                  className="gx-select text-[12px] py-1"
+                  value={onDuplicate}
+                  onChange={(e) => setOnDuplicate(e.target.value as any)}
+                >
+                  <option value="skip">Skip duplicates (Safe)</option>
+                  <option value="update">Update existing contacts</option>
+                </select>
+              </div>
             </div>
 
-            <div className="rounded-xl border border-line overflow-hidden max-h-[380px] overflow-y-auto gx-scroll">
-              <table className="w-full text-left text-[12.5px]">
-                <thead className="bg-surface-2 border-b border-line text-muted uppercase text-[10.5px] font-bold sticky top-0">
-                  <tr>
-                    <th className="p-3">CSV Column</th>
-                    <th className="p-3">Sample Value (Row 1)</th>
-                    <th className="p-3">Map to GoFox Field</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line bg-surface">
-                  {csvHeaders.map((col) => (
-                    <tr key={col} className="hover:bg-surface-2/40">
-                      <td className="p-3 font-semibold text-ink">{col}</td>
-                      <td className="p-3 text-muted font-mono text-[11.5px] truncate max-w-[180px]">
-                        {parsedRows[0]?.[col] || '—'}
-                      </td>
-                      <td className="p-3">
-                        <select
-                          className="gx-select text-[12px] py-1"
-                          value={fieldMapping[col] || 'skip'}
-                          onChange={(e) => setFieldMapping({ ...fieldMapping, [col]: e.target.value })}
-                        >
-                          <option value="first_name">First Name *</option>
-                          <option value="last_name">Last Name</option>
-                          <option value="email">Email Address *</option>
-                          <option value="phone">Phone Number</option>
-                          <option value="company_name">Company Name</option>
-                          <option value="designation">Designation / Title</option>
-                          <option value="address">Street Address</option>
-                          <option value="city">City</option>
-                          <option value="state">State / Province</option>
-                          <option value="country">Country</option>
-                          <option value="source">Lead Source</option>
-                          <option value="tags">Tags</option>
-                          <option value="skip">-- Do Not Import (Skip) --</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          /* Step 3: Done */
-          <div className="space-y-5 text-center py-6">
-            <div className="mx-auto grid size-16 place-items-center rounded-full bg-emerald-100 text-emerald-600">
-              <CheckCircle2 size={32} />
-            </div>
+            {/* Progress indicator during import */}
+            {importing ? (
+              <div className="rounded-2xl border border-accent/20 bg-accent/5 p-5 space-y-3">
+                <div className="flex items-center justify-between text-[13px] font-bold text-accent">
+                  <span>Importing Contacts in Batches...</span>
+                  <span>{progress.percent}% ({progress.current.toLocaleString()} / {progress.total.toLocaleString()})</span>
+                </div>
+                <div className="h-3 w-full overflow-hidden rounded-full bg-surface-2 p-0.5">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-600 transition-all duration-300"
+                    style={{ width: `${progress.percent}%` }}
+                  />
+                </div>
+                <div className="text-[11.5px] text-muted flex justify-between">
+                  <span>Batch {progress.batch} of {progress.totalBatches}</span>
+                  <span>Processing safely on server with idempotency guard</span>
+                </div>
+              </div>
+            ) : null}
+
             <div>
-              <h3 className="text-lg font-bold text-ink">Contacts Imported Successfully</h3>
-              <p className="mt-1 text-[12.5px] text-muted">
-                Your contacts were parsed, validated, and persisted into the live database.
+              <div className="font-bold text-[13.5px] text-ink mb-2">Column Mapping</div>
+              <div className="overflow-x-auto rounded-xl border border-line">
+                <table className="gx-table">
+                  <thead>
+                    <tr>
+                      <th>CSV Column</th>
+                      <th>Sample Data (Row 1)</th>
+                      <th>Map To CRM Property</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {csvHeaders.map((h) => {
+                      const sampleVal = parsedRows[0]?.[h] ?? '—'
+                      const mapped = fieldMapping[h] ?? 'skip'
+                      return (
+                        <tr key={h}>
+                          <td className="font-semibold text-ink">{h}</td>
+                          <td className="text-muted text-[12px] truncate max-w-[200px]">{sampleVal}</td>
+                          <td>
+                            <select
+                              className="gx-select py-1 text-[12px]"
+                              value={mapped}
+                              onChange={(e) => setFieldMapping({ ...fieldMapping, [h]: e.target.value })}
+                            >
+                              <option value="skip">— Skip column —</option>
+                              <option value="first_name">First Name</option>
+                              <option value="last_name">Last Name</option>
+                              <option value="email">Email Address</option>
+                              <option value="phone">Phone Number</option>
+                              <option value="company_name">Company Name</option>
+                              <option value="designation">Job Title / Designation</option>
+                              <option value="city">City</option>
+                              <option value="state">State / Province</option>
+                              <option value="country">Country</option>
+                              <option value="address">Street Address</option>
+                              <option value="source">Lead Source</option>
+                            </select>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {/* STEP 3: Completion Report */}
+        {step === 3 && importResult ? (
+          <div className="space-y-5">
+            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-6 text-center">
+              <CheckCircle2 size={44} className="mx-auto text-emerald-600 mb-2" />
+              <h3 className="text-xl font-black text-ink">Import Batch Complete!</h3>
+              <p className="text-[12.5px] text-muted mt-1">
+                Your contacts were processed and verified in the database.
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-line bg-surface p-3 text-center">
-                <div className="text-xl font-bold text-good">{importResult?.inserted ?? 0}</div>
-                <div className="text-[11px] text-muted uppercase mt-0.5">Contacts Created</div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-line bg-surface p-3.5 text-center">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted">Total Rows</div>
+                <div className="mt-1 text-2xl font-black text-ink">{importResult.total.toLocaleString()}</div>
               </div>
-              <div className="rounded-xl border border-line bg-surface p-3 text-center">
-                <div className="text-xl font-bold text-ink">{importResult?.total ?? 0}</div>
-                <div className="text-[11px] text-muted uppercase mt-0.5">Rows Processed</div>
+              <div className="rounded-xl border border-line bg-surface p-3.5 text-center">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Inserted</div>
+                <div className="mt-1 text-2xl font-black text-emerald-600">{importResult.inserted.toLocaleString()}</div>
               </div>
-              <div className="rounded-xl border border-line bg-surface p-3 text-center">
-                <div className="text-xl font-bold text-muted">{importResult?.skipped ?? 0}</div>
-                <div className="text-[11px] text-muted uppercase mt-0.5">Duplicates / Skipped</div>
+              <div className="rounded-xl border border-line bg-surface p-3.5 text-center">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Updated</div>
+                <div className="mt-1 text-2xl font-black text-indigo-600">{importResult.updated.toLocaleString()}</div>
+              </div>
+              <div className="rounded-xl border border-line bg-surface p-3.5 text-center">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-600">Skipped</div>
+                <div className="mt-1 text-2xl font-black text-amber-600">{importResult.skipped.toLocaleString()}</div>
               </div>
             </div>
+
+            {importResult.failed.length > 0 ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-rose-700">{importResult.failed.length} rows had validation errors</span>
+                  <button
+                    onClick={exportFailedCsv}
+                    className="gx-btn gx-btn-secondary gx-btn-sm text-[11.5px] border-rose-200 text-rose-700"
+                  >
+                    <Download size={12} /> Export Failed Rows (CSV)
+                  </button>
+                </div>
+                <div className="max-h-36 overflow-y-auto space-y-1 text-[11.5px] text-rose-600 font-mono">
+                  {importResult.failed.slice(0, 10).map((f, i) => (
+                    <div key={i}>Row {f.index + 2}: {f.reason}</div>
+                  ))}
+                  {importResult.failed.length > 10 ? (
+                    <div>...and {importResult.failed.length - 10} more rows</div>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
-        )}
+        ) : null}
       </div>
     </Drawer>
   )
 }
+
 
 export function AddContactDrawer({
   open,
@@ -1865,7 +3634,7 @@ export function AddContactDrawer({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { toast, meta } = useApp()
+  const { toast, meta, refreshMeta } = useApp()
   const [busy, setBusy] = useState(false)
   const [section, setSection] = useState<'basic' | 'address' | 'social' | 'access'>('basic')
   const [form, setForm] = useState<Record<string, any>>({
@@ -1875,13 +3644,13 @@ export function AddContactDrawer({
     phone: record?.phone ?? '',
     designation: record?.designation ?? '',
     company_id: record?.company_id ?? '',
-    source: record?.source ?? 'Direct',
-    owner_id: record?.owner_id ?? meta?.currentUser.id ?? '',
+    source: record?.source ?? '',
+    owner_id: record?.owner_id ?? '',
     address: record?.address ?? '',
     city: record?.city ?? '',
     state: record?.state ?? '',
     postal_code: record?.postal_code ?? '',
-    country: record?.country ?? 'United States',
+    country: record?.country ?? '',
     linkedin: record?.linkedin ?? '',
     twitter: record?.twitter ?? '',
     email_opt_out: record?.email_opt_out ? 1 : 0,
@@ -1900,13 +3669,13 @@ export function AddContactDrawer({
         phone: record?.phone ?? '',
         designation: record?.designation ?? '',
         company_id: record?.company_id ?? '',
-        source: record?.source ?? 'Direct',
-        owner_id: record?.owner_id ?? meta?.currentUser.id ?? '',
+        source: record?.source ?? '',
+        owner_id: record?.owner_id ?? '',
         address: record?.address ?? '',
         city: record?.city ?? '',
         state: record?.state ?? '',
         postal_code: record?.postal_code ?? '',
-        country: record?.country ?? 'United States',
+        country: record?.country ?? '',
         linkedin: record?.linkedin ?? '',
         twitter: record?.twitter ?? '',
         email_opt_out: record?.email_opt_out ? 1 : 0,
@@ -1916,25 +3685,57 @@ export function AddContactDrawer({
         avatar_url: record?.avatar_url ?? record?.photo_url ?? '',
       })
       setSection('basic')
+      setFormErrors({})
     }
-  }, [record, open, meta?.currentUser.id])
+  }, [record, open])
+
+  const [formErrors, setFormErrors] = useState<{ first_name?: string; email?: string }>({})
+
+  const validateContactForm = () => {
+    const errs: { first_name?: string; email?: string } = {}
+    if (!String(form.first_name ?? '').trim()) {
+      errs.first_name = 'First name is required.'
+    }
+    const rawEmail = String(form.email ?? '').trim()
+    if (!rawEmail) {
+      errs.email = 'Email address is required.'
+    } else if (!isValidClientEmail(rawEmail)) {
+      errs.email = 'Enter a valid email address (e.g. name@company.com).'
+    }
+    setFormErrors(errs)
+    return Object.keys(errs).length === 0
+  }
 
   const save = async () => {
-    if (!String(form.first_name).trim() || !String(form.email).trim()) {
-      toast('First name and email are required.', 'bad')
+    if (!validateContactForm()) {
+      toast('Please fix the highlighted validation errors.', 'bad')
       return
+    }
+    const payload = {
+      ...form,
+      first_name: String(form.first_name).trim(),
+      last_name: String(form.last_name ?? '').trim(),
+      email: String(form.email).trim().toLowerCase(),
     }
     setBusy(true)
     try {
       if (record?.id) {
-        await patch(`/api/resources/contacts/${record.id}`, form)
+        await patch(`/api/resources/contacts/${record.id}`, payload)
         toast('Contact updated successfully.', 'good')
       } else {
-        await post('/api/resources/contacts', form)
+        await post('/api/resources/contacts', payload)
         toast('Contact created successfully.', 'good')
       }
+      await refreshMeta()
       onSaved()
     } catch (err: any) {
+      const serverFields = err?.fields as Record<string, string> | undefined
+      if (serverFields?.email || serverFields?.first_name) {
+        setFormErrors({
+          first_name: serverFields.first_name,
+          email: serverFields.email,
+        })
+      }
       toast(err?.message ?? 'Failed to save contact.', 'bad')
     } finally {
       setBusy(false)
@@ -1965,7 +3766,7 @@ export function AddContactDrawer({
       <div className="space-y-4 text-[13px]">
         {/* Basic Info Orange Header Banner matching Competitor Screenshot 5 */}
         <div className="rounded-xl overflow-hidden border border-line bg-surface">
-          <div className="bg-gradient-to-r from-orange-500 to-amber-500 px-4 py-2.5 text-white flex items-center gap-2 shadow-xs">
+          <div className="flex items-center gap-2 bg-gradient-to-r from-accent to-teal px-4 py-2.5 text-white shadow-xs">
             <User size={15} />
             <span className="font-bold text-[13px] tracking-wide">Basic Info</span>
           </div>
@@ -1989,7 +3790,7 @@ export function AddContactDrawer({
                   <div className="text-[11px] text-muted">JPG, PNG, GIF or WebP · max 2 MB</div>
                 </div>
               </div>
-              <label className="cursor-pointer rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-orange-700 transition">
+              <label className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-accent-hover">
                 <Upload size={12} className="inline mr-1.5" />
                 <span>Upload photo</span>
                 <input
@@ -2013,12 +3814,15 @@ export function AddContactDrawer({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormRow label="First Name *">
+              <FormRow label="First Name *" error={formErrors.first_name}>
                 <input
-                  className="gx-input"
+                  className={cx('gx-input', formErrors.first_name && 'border-danger focus:border-danger')}
                   placeholder="e.g. Jane"
                   value={form.first_name}
-                  onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, first_name: e.target.value })
+                    if (formErrors.first_name) setFormErrors((prev) => ({ ...prev, first_name: undefined }))
+                  }}
                   required
                 />
               </FormRow>
@@ -2050,11 +3854,10 @@ export function AddContactDrawer({
                 <div className="flex items-center justify-between">
                   <label className="text-[12px] font-semibold text-ink">Email *</label>
                   <label className="flex items-center gap-1.5 text-[11px] text-muted cursor-pointer">
-                    <input
-                      type="checkbox"
+                    <BrandCheckbox
                       checked={Boolean(form.email_opt_out)}
-                      onChange={(e) => setForm({ ...form, email_opt_out: e.target.checked ? 1 : 0 })}
-                      className="rounded border-line"
+                      onChange={(checked) => setForm({ ...form, email_opt_out: checked ? 1 : 0 })}
+                      ariaLabel="Email Opt Out"
                     />
                     <span>Email Opt Out</span>
                   </label>
@@ -2066,14 +3869,27 @@ export function AddContactDrawer({
                     <option>Personal</option>
                   </select>
                   <input
-                    className="gx-input col-span-2"
+                    className={cx('gx-input col-span-2', formErrors.email && 'border-danger focus:border-danger')}
                     type="email"
                     placeholder="name@gofox.io"
                     value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setForm({ ...form, email: val })
+                      if (formErrors.email && isValidClientEmail(val)) {
+                        setFormErrors((prev) => ({ ...prev, email: undefined }))
+                      }
+                    }}
+                    onBlur={() => {
+                      const trimmed = String(form.email ?? '').trim()
+                      if (trimmed && !isValidClientEmail(trimmed)) {
+                        setFormErrors((prev) => ({ ...prev, email: 'Enter a valid email address (e.g. name@company.com).' }))
+                      }
+                    }}
                     required
                   />
                 </div>
+                {formErrors.email && <p className="text-[11.5px] text-danger">{formErrors.email}</p>}
               </div>
               <div className="sm:col-span-2 space-y-1.5">
                 <label className="text-[12px] font-semibold text-ink">Phone</label>
@@ -2100,11 +3916,11 @@ export function AddContactDrawer({
               </div>
               <div className="sm:col-span-2">
                 <FormRow label="Tags">
-                  <input
-                    className="gx-input"
-                    placeholder="Type a tag and press Enter"
+                  <TagChipsInput
                     value={form.tags}
-                    onChange={(e) => setForm({ ...form, tags: e.target.value })}
+                    onChange={(next) => setForm({ ...form, tags: next })}
+                    placeholder="Type a tag and press Enter or comma"
+                    suggestions={['Lead', 'Enterprise', 'VIP', 'Technology', 'Inbound', 'Customer']}
                   />
                 </FormRow>
               </div>
@@ -2349,23 +4165,36 @@ export function AddContactDrawer({
 function QuickTaskModal({
   open,
   onClose,
-  contact,
+  record,
+  relatedType,
   onCreated,
 }: {
   open: boolean
   onClose: () => void
-  contact: Row
+  record: Row
+  relatedType: 'company' | 'contact'
   onCreated: () => void
 }) {
   const { meta, toast } = useApp()
   const [title, setTitle] = useState('')
   const [priority, setPriority] = useState('medium')
   const [dueDate, setDueDate] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10))
-  const [assigneeId, setAssigneeId] = useState(contact.owner_id ? String(contact.owner_id) : '')
+  const [assigneeId, setAssigneeId] = useState(record.owner_id ? String(record.owner_id) : '')
   const [desc, setDesc] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const fullName = `${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || 'Contact'
+  const recordName = relatedType === 'contact'
+    ? `${record.first_name ?? ''} ${record.last_name ?? ''}`.trim() || 'Contact'
+    : String(record.name ?? 'Company')
+
+  useEffect(() => {
+    if (!open) return
+    setTitle('')
+    setPriority('medium')
+    setDueDate(new Date(Date.now() + 86400000).toISOString().slice(0, 10))
+    setAssigneeId(record.owner_id ? String(record.owner_id) : '')
+    setDesc('')
+  }, [open, record.id, record.owner_id])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -2377,20 +4206,18 @@ function QuickTaskModal({
     try {
       await post('/api/resources/tasks', {
         title: title.trim(),
-        description: desc.trim() || `Follow up with ${fullName}`,
+        description: desc.trim() || `Follow up with ${recordName}`,
         type: 'task',
         priority,
         status: 'open',
         due_date: dueDate,
         assignee_id: assigneeId || null,
-        related_type: 'contact',
-        related_id: contact.id,
+        related_type: relatedType,
+        related_id: record.id,
       })
-      toast(`Task created for ${fullName}.`, 'good')
+      toast(`Task created for ${recordName}.`, 'good')
       onCreated()
       onClose()
-      setTitle('')
-      setDesc('')
     } catch (err: any) {
       toast(err?.message ?? 'Could not create task.', 'bad')
     } finally {
@@ -2399,8 +4226,13 @@ function QuickTaskModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={`Add Task for ${fullName}`} wide>
+    <Modal open={open} onClose={onClose} title={`Add Task for ${recordName}`} wide>
       <form onSubmit={handleSubmit} className="space-y-3.5">
+        <div className="flex items-center gap-2 rounded-lg border border-line bg-surface-2/50 px-3 py-2 text-[12px] text-muted">
+          {relatedType === 'company' ? <Building2 size={14} /> : <User size={14} />}
+          <span>Associated with</span>
+          <span className="font-semibold text-ink">{recordName}</span>
+        </div>
         <FormRow label="Task Title *">
           <input
             className="gx-input"
@@ -2906,7 +4738,8 @@ export function ContactDrawer({ id, onClose }: { id: string | null; onClose: () 
 
       <QuickTaskModal
         open={quickTaskOpen}
-        contact={record}
+        record={record}
+        relatedType="contact"
         onClose={() => setQuickTaskOpen(false)}
         onCreated={() => reload()}
       />
@@ -2940,8 +4773,20 @@ export function ContactDetailPage({ id }: { id: string }) {
   const [editing, setEditing] = useState(false)
   const [newNote, setNewNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [taskSlideOverOpen, setTaskSlideOverOpen] = useState(false)
+  const [tasksRefreshKey, setTasksRefreshKey] = useState(0)
 
   const { data, loading, error, reload } = useFetch<{ record: Row; activity: Row[] }>(`/api/resources/contacts/${id}`)
+
+  // Fetch tasks directly associated with this contact
+  const { data: tasksData, reload: reloadTasks } = useFetch<{ rows?: Row[]; data?: Row[]; total?: number }>(
+    `/api/resources/tasks?related_type=contact&related_id=${id}&limit=100`,
+    [id, tasksRefreshKey]
+  )
+  const contactTasks = ((tasksData as any)?.data || (tasksData as any)?.rows || (Array.isArray(tasksData) ? tasksData : [])) as any[]
+
+  // Fetch real email analytics & tracking activity for Contact 360
+  const { data: emailActivityData } = useFetch<any>(`/api/email-analytics/contact/${id}`, [id])
 
   if (loading) return <Spinner label="Loading contact 360° profile..." />
   if (error || !data) return <div className="p-6 text-sm text-danger">Contact record not found.</div>
@@ -2972,13 +4817,36 @@ export function ContactDetailPage({ id }: { id: string }) {
     }
   }
 
+  const toggleTaskStatus = async (taskId: string, currentStatus: string) => {
+    const nextStatus = currentStatus === 'completed' ? 'open' : 'completed'
+    try {
+      await patch(`/api/resources/tasks/${taskId}`, { status: nextStatus })
+      toast(nextStatus === 'completed' ? 'Task marked complete.' : 'Task re-opened.', 'good')
+      reloadTasks()
+      reload()
+    } catch {
+      toast('Could not update task status.', 'bad')
+    }
+  }
+
+  const deleteTask = async (taskId: string) => {
+    if (!confirm('Delete this task?')) return
+    try {
+      await del(`/api/resources/tasks/${taskId}`)
+      toast('Task deleted.', 'good')
+      reloadTasks()
+      reload()
+    } catch {
+      toast('Could not delete task.', 'bad')
+    }
+  }
+
   const contactTabs = [
     { key: 'activities', label: 'Activities', count: (data.activity?.length || 0) },
     { key: 'calls', label: 'Calls' },
     { key: 'notes', label: 'Notes' },
     { key: 'deals', label: 'Deals' },
-    { key: 'tasks', label: 'Tasks' },
-    { key: 'projects', label: 'Projects' },
+    { key: 'tasks', label: 'Tasks', count: contactTasks.length },
     { key: 'workflows', label: 'Workflows' },
     { key: 'automations', label: 'Automations' },
     { key: 'proposals', label: 'Proposals' },
@@ -2987,19 +4855,18 @@ export function ContactDetailPage({ id }: { id: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-canvas">
-      {/* Header bar - Matching Screenshot 1 */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-5 py-3 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[17px] font-bold text-ink tracking-tight">Contacts</h1>
-            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-700">360°</span>
+            <h1 className="text-[18px] font-semibold tracking-tight text-ink">{fullName}</h1>
+            <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[10.5px] font-semibold text-accent">Contact</span>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-muted mt-0.5">
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
             <Link to="/" className="hover:text-ink">Home</Link>
             <span>&gt;</span>
             <Link to="/contacts" className="hover:text-ink">Contacts</Link>
             <span>&gt;</span>
-            <span className="text-ink font-semibold">{fullName}</span>
+            <span className="font-medium text-ink">{contact.designation || company?.name || 'Contact record'}</span>
           </div>
         </div>
 
@@ -3045,13 +4912,11 @@ export function ContactDetailPage({ id }: { id: string }) {
         </div>
       </div>
 
-      {/* Main Content (Competitor Page 11 & Screenshot 1) */}
-      <div className="min-h-0 flex-1 overflow-auto gx-scroll">
-        <div className="grid gap-5 p-5 lg:grid-cols-[330px_1fr]">
-          {/* Left Column: Contact Profile & Info Cards */}
+      <div className="w-full">
+        <div className="grid gap-5 p-4 sm:p-5 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_270px] 2xl:grid-cols-[320px_minmax(0,1fr)_300px] w-full max-w-full">
           <div className="space-y-4">
             {/* Profile Avatar Card */}
-            <Card className="p-5 text-center bg-surface border-line shadow-xs">
+            <Card className="gx-card-hover p-5 text-center bg-surface border-line shadow-xs">
               {contact.photo_url || contact.avatar_url ? (
                 <img
                   src={contact.photo_url || contact.avatar_url}
@@ -3059,22 +4924,22 @@ export function ContactDetailPage({ id }: { id: string }) {
                   className="mx-auto mb-3 size-16 rounded-full object-cover border border-line shadow-xs"
                 />
               ) : (
-                <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-amber-100 text-amber-700 text-xl font-bold">
+                <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-accent-soft text-accent text-xl font-bold">
                   {initials(fullName) || 'PG'}
                 </div>
               )}
               <h2 className="text-[17px] font-bold text-ink">{fullName}</h2>
 
               <div className="mt-1 flex items-center justify-center gap-2">
-                <span className="rounded-full bg-sky-50 border border-sky-200 px-3 py-0.5 text-[11.5px] font-medium text-sky-600">
+                <span className="rounded-full border border-line bg-surface-2 px-3 py-0.5 text-[11.5px] font-medium text-muted">
                   Contact
                 </span>
-                <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-amber-500">
+                <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-warn">
                   ★ <span className="text-muted font-normal text-[11px]">{contact.score ?? 0}</span>
                 </span>
               </div>
 
-              {/* 5 Distinct Round Quick Action Buttons */}
+              {/* 6 Distinct Round Quick Action Buttons */}
               <div className="mt-4 flex items-center justify-center gap-2.5">
                 <button
                   title="Send Email / Message"
@@ -3101,6 +4966,13 @@ export function ContactDetailPage({ id }: { id: string }) {
                   className="size-9 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 flex items-center justify-center hover:bg-emerald-100 hover:border-emerald-300 transition shadow-xs"
                 >
                   <Phone size={14} />
+                </button>
+                <button
+                  title="Create Task for this Contact"
+                  onClick={() => setTaskSlideOverOpen(true)}
+                  className="size-9 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600 flex items-center justify-center hover:bg-indigo-100 hover:border-indigo-300 transition shadow-xs"
+                >
+                  <CheckSquare size={14} />
                 </button>
                 <button
                   title="Share / Connect"
@@ -3227,88 +5099,88 @@ export function ContactDetailPage({ id }: { id: string }) {
               </div>
             </Card>
 
-            {/* Other Information Card */}
+            {/* Email Marketing & Delivery Intelligence Card */}
             <Card className="overflow-hidden bg-surface border-line shadow-xs">
-              <div className="bg-purple-50/70 border-b border-purple-100 px-4 py-2.5 flex items-center justify-between">
+              <div className="bg-orange-50/70 border-b border-orange-100 px-4 py-2.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Settings2 size={14} className="text-purple-600" />
-                  <span className="text-[13px] font-semibold text-purple-700">Other Information</span>
+                  <Mail size={14} className="text-orange-600" />
+                  <span className="text-[13px] font-semibold text-orange-800">Email Marketing & 360°</span>
                 </div>
+                {emailActivityData?.isOptedOut ? (
+                  <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-600">
+                    Unsubscribed
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                    Active Subscriber
+                  </span>
+                )}
               </div>
-              <div className="p-4 space-y-3 text-[12.5px]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted">Owner</span>
-                  <span className="font-medium text-ink flex items-center gap-1">
-                    {owner?.name || meta?.currentUser?.name || 'Unassigned'}
-                    <ChevronDown size={12} className="text-muted" />
-                  </span>
+              <div className="p-4 space-y-3 text-[12px]">
+                <div className="grid grid-cols-2 gap-2 text-center">
+                  <div className="p-2 rounded-lg bg-surface-2/60 border border-line">
+                    <div className="text-[10px] text-muted uppercase font-bold">Campaigns</div>
+                    <div className="text-base font-black text-ink mt-0.5">
+                      {emailActivityData?.stats?.campaignsReceived ?? 0}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-surface-2/60 border border-line">
+                    <div className="text-[10px] text-muted uppercase font-bold">Unique Opens</div>
+                    <div className="text-base font-black text-emerald-600 mt-0.5">
+                      {emailActivityData?.stats?.opens ?? 0}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-surface-2/60 border border-line">
+                    <div className="text-[10px] text-muted uppercase font-bold">Link Clicks</div>
+                    <div className="text-base font-black text-indigo-600 mt-0.5">
+                      {emailActivityData?.stats?.clicks ?? 0}
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-surface-2/60 border border-line">
+                    <div className="text-[10px] text-muted uppercase font-bold">Bounces</div>
+                    <div className="text-base font-black text-rose-600 mt-0.5">
+                      {emailActivityData?.stats?.bounces ?? 0}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted">Company</span>
-                  <span className="font-semibold text-ink">
-                    {company?.name ? (
-                      <Link to={`/companies/${company.id}`} className="text-accent hover:underline">
-                        {company.name}
-                      </Link>
-                    ) : (
-                      '—'
-                    )}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted">Designation</span>
-                  <span className="font-medium text-ink">{contact.designation || '—'}</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted">Score</span>
-                  <span className="font-semibold text-ink">{contact.score ?? 0}</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted">Source</span>
-                  <span className="font-medium text-ink uppercase">{contact.source ?? 'MANUAL'}</span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted">Last Modified</span>
-                  <span className="text-muted text-[11.5px]">
-                    {formatDateTime(String(contact.updated_at || contact.created_at || ''))}
-                  </span>
-                </div>
+
+                {emailActivityData?.stats?.lastOpenedAt && (
+                  <div className="text-[11px] text-muted flex items-center justify-between pt-1">
+                    <span>Last Opened:</span>
+                    <strong className="text-ink">{new Date(emailActivityData.stats.lastOpenedAt).toLocaleDateString()}</strong>
+                  </div>
+                )}
+                {emailActivityData?.isOptedOut && emailActivityData?.unsubscribeReason && (
+                  <div className="text-[10.5px] text-rose-600 p-2 rounded-lg bg-rose-50/60 border border-rose-200">
+                    Reason: {emailActivityData.unsubscribeReason}
+                  </div>
+                )}
               </div>
             </Card>
+
           </div>
 
-          {/* Right Column: 10 Tabs Ribbon & Activities Stream */}
           <div className="min-w-0">
             <Card className="overflow-hidden bg-surface border-line shadow-xs">
-              {/* Top Horizontal Tabs Ribbon with Orange Underline */}
-              <div className="border-b border-line bg-surface overflow-x-auto gx-scroll">
-                <div className="flex items-center gap-1 px-4 min-w-max">
-                  {contactTabs.map((t) => {
-                    const active = tab === t.key
-                    return (
-                      <button
-                        key={t.key}
-                        onClick={() => setTab(t.key)}
-                        className={cx(
-                          'relative flex items-center gap-2 py-3 px-3 text-[13px] font-medium transition',
-                          active
-                            ? 'text-[#FF5900] font-semibold'
-                            : 'text-muted hover:text-ink'
-                        )}
-                      >
-                        <span className="text-muted/60 text-[11px]">::</span>
-                        <span>{t.label}</span>
-                        {active ? (
-                          <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#FF5900] rounded-t-sm" />
-                        ) : null}
-                      </button>
-                    )
-                  })}
+              <div className="border-b border-line bg-surface px-5 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">
+                      {tab === 'activities' ? 'Relationship timeline' : 'Contact records'}
+                    </p>
+                    <h2 className="mt-1 text-[16px] font-semibold text-ink">
+                      {contactTabs.find((item) => item.key === tab)?.label ?? 'Activities'}
+                    </h2>
+                  </div>
+                  {tab === 'activities' ? (
+                    <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted">
+                      {data.activity?.length || 0} activities
+                    </span>
+                  ) : null}
                 </div>
               </div>
 
-              {/* Tab Content Body */}
-              <div className="p-5">
+              <div key={tab} className="gx-fade-up p-5">
                 {tab === 'activities' ? (
                   <div className="space-y-4">
                     {/* Header + Sub-tabs */}
@@ -3328,12 +5200,12 @@ export function ContactDetailPage({ id }: { id: string }) {
                               onClick={() => setActivitySubTab(key as any)}
                               className={cx(
                                 'pb-2 relative font-medium transition',
-                                active ? 'text-[#FF5900] font-semibold' : 'text-muted hover:text-ink'
+                                active ? 'font-semibold text-accent' : 'text-muted hover:text-ink'
                               )}
                             >
                               {label}
                               {active ? (
-                                <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#FF5900]" />
+                                <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-accent" />
                               ) : null}
                             </button>
                           )
@@ -3483,9 +5355,111 @@ export function ContactDetailPage({ id }: { id: string }) {
                 ) : tab === 'deals' ? (
                   <RelatedList relation={{ entity: 'deals', foreignKey: 'contact_id', label: 'Deals' }} record={contact} />
                 ) : tab === 'tasks' ? (
-                  <RelatedList relation={{ entity: 'tasks', foreignKey: 'related_id', label: 'Tasks', extra: { related_type: 'contact' } }} record={contact} />
-                ) : tab === 'projects' ? (
-                  <RelatedList relation={{ entity: 'projects', foreignKey: 'contact_id', label: 'Projects' }} record={contact} />
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-3 border-b border-line/60 pb-3">
+                      <div>
+                        <h3 className="text-[15px] font-bold text-ink">Assigned Tasks ({contactTasks.length})</h3>
+                        <p className="text-[11.5px] text-muted">
+                          To-dos, follow-ups, calls, and action items linked to {fullName}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setTaskSlideOverOpen(true)}
+                        className="bg-[#FF641E] hover:bg-[#e05616] text-white shadow-xs text-xs"
+                      >
+                        <Plus size={13} /> Add Task
+                      </Button>
+                    </div>
+
+                    {contactTasks.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-line bg-surface-2/30 p-8 text-center space-y-2">
+                        <div className="size-10 rounded-full bg-indigo-50 text-indigo-600 mx-auto flex items-center justify-center">
+                          <CheckSquare size={18} />
+                        </div>
+                        <h4 className="text-[13.5px] font-semibold text-ink">No tasks yet</h4>
+                        <p className="text-[11.5px] text-muted max-w-sm mx-auto">
+                          Create tasks to schedule follow-up emails, phone calls, or deal reviews with this contact.
+                        </p>
+                        <div className="pt-2">
+                          <Button size="sm" variant="outline" onClick={() => setTaskSlideOverOpen(true)}>
+                            <Plus size={12} /> Create First Task
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-line/60 rounded-xl border border-line bg-surface overflow-hidden">
+                        {contactTasks.map((task) => {
+                          const isDone = task.status === 'completed'
+                          const assignee = meta?.users.find((u) => u.id === task.assignee_id)
+                          const priority = String(task.priority || 'medium').toLowerCase()
+                          const prioColor =
+                            priority === 'urgent'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : priority === 'high'
+                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                              : priority === 'low'
+                              ? 'bg-slate-50 text-slate-600 border-slate-200'
+                              : 'bg-blue-50 text-blue-700 border-blue-200'
+
+                          return (
+                            <div
+                              key={task.id}
+                              className={cx(
+                                'flex items-center justify-between gap-3 p-3.5 transition hover:bg-surface-2/50',
+                                isDone ? 'bg-surface-2/20 opacity-75' : ''
+                              )}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <BrandCheckbox
+                                  checked={isDone}
+                                  onChange={() => toggleTaskStatus(task.id, task.status)}
+                                  ariaLabel={isDone ? 'Mark as open' : 'Mark as complete'}
+                                  className="size-5 rounded-md"
+                                />
+                                <div className="min-w-0">
+                                  <div
+                                    className={cx(
+                                      'text-[13px] font-medium text-ink truncate',
+                                      isDone ? 'line-through text-muted' : ''
+                                    )}
+                                  >
+                                    {task.title}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted mt-0.5">
+                                    {task.due_date ? (
+                                      <span className="flex items-center gap-1">
+                                        <Calendar size={11} /> {formatDate(String(task.due_date))}
+                                      </span>
+                                    ) : null}
+                                    {assignee ? (
+                                      <span className="flex items-center gap-1">
+                                        <User size={11} /> {assignee.name}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={cx('rounded-full border px-2 py-0.5 text-[10.5px] font-semibold uppercase', prioColor)}>
+                                  {priority}
+                                </span>
+                                <button
+                                  onClick={() => deleteTask(task.id)}
+                                  className="size-7 rounded border border-line hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center text-muted hover:text-rose-600 transition"
+                                  title="Delete task"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
                 ) : tab === 'workflows' ? (
                   <RelatedList relation={{ entity: 'workflows', foreignKey: 'contact_id', label: 'Workflows' }} record={contact} />
                 ) : tab === 'automations' ? (
@@ -3496,6 +5470,79 @@ export function ContactDetailPage({ id }: { id: string }) {
               </div>
             </Card>
           </div>
+
+          <aside className="min-w-0 space-y-4">
+            <Card className="overflow-hidden bg-surface border-line shadow-xs">
+              <div className="border-b border-line bg-surface-2/60 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <Settings2 size={14} className="text-accent" />
+                  <h2 className="text-[13px] font-semibold text-ink">Contact properties</h2>
+                </div>
+              </div>
+              <div className="space-y-3 p-4 text-[12px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">Owner</span>
+                  <span className="font-medium text-ink">{owner?.name || 'Unassigned'}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">Company</span>
+                  <span className="font-medium text-ink">
+                    {company?.name ? (
+                      <Link to={`/companies/${company.id}`} className="text-accent hover:underline">{company.name}</Link>
+                    ) : '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">Designation</span>
+                  <span className="font-medium text-ink">{contact.designation || '—'}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">Score</span>
+                  <span className="font-medium text-ink">{contact.score ?? '—'}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">Source</span>
+                  <span className="font-medium text-ink">{contact.source || '—'}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">Last modified</span>
+                  <span className="text-right text-[11px] text-muted">
+                    {formatDateTime(String(contact.updated_at || contact.created_at || ''))}
+                  </span>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="overflow-hidden bg-surface border-line shadow-xs">
+              <div className="border-b border-line px-4 py-3">
+                <h2 className="text-[13px] font-semibold text-ink">Associated records</h2>
+                <p className="mt-0.5 text-[11px] text-muted">Open a related record type for this contact.</p>
+              </div>
+              <nav className="space-y-0.5 p-2" aria-label="Contact associated records">
+                {contactTabs.map((item) => {
+                  const active = tab === item.key
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setTab(item.key)}
+                      aria-pressed={active}
+                      className={cx(
+                        'flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[12px] transition',
+                        active ? 'bg-accent-soft font-semibold text-accent' : 'text-muted hover:bg-surface-2 hover:text-ink',
+                      )}
+                    >
+                      <span>{item.label}</span>
+                      <span className="flex items-center gap-2">
+                        {item.key === 'activities' ? <span className="text-[10px]">{item.count}</span> : null}
+                        <ChevronRight size={13} />
+                      </span>
+                    </button>
+                  )
+                })}
+              </nav>
+            </Card>
+          </aside>
         </div>
       </div>
 
@@ -3508,6 +5555,23 @@ export function ContactDetailPage({ id }: { id: string }) {
           reload()
         }}
       />
+
+      <AddTaskSlideOver
+        open={taskSlideOverOpen}
+        onClose={() => setTaskSlideOverOpen(false)}
+        contact={{
+          id: contact.id,
+          first_name: contact.first_name,
+          last_name: contact.last_name,
+          company_id: contact.company_id,
+          company_name: company?.name,
+        }}
+        onTaskCreated={() => {
+          reload()
+          reloadTasks()
+          setTasksRefreshKey((k) => k + 1)
+        }}
+      />
     </div>
   )
 }
@@ -3517,30 +5581,64 @@ export function ContactDetailPage({ id }: { id: string }) {
    ========================================================================== */
 
 export function ListsPage() {
-  const navigate = useNavigate()
-  return (
-    <>
-      <ResourcePage
-        entity="lists"
-        title="Lists"
-        subtitle="Reusable audience segments for campaigns and sequences"
-        breadcrumb={
-          <span className="flex items-center gap-1.5 text-[11.5px] text-muted">
-            <Link to="/" className="hover:text-ink">Home</Link>
-            <span>&gt;</span>
-            <Link to="/marketing" className="hover:text-ink">Marketing</Link>
-            <span>&gt;</span>
-            <span className="font-semibold text-ink">Lists</span>
-          </span>
-        }
-        onRowClick={(row) => navigate(`/lists/${row.id}`)}
-        renderDrawer={({ open, record, onClose, onSaved }) => (
-          <CreateListDrawer open={open} record={record} onClose={onClose} onSaved={onSaved} />
-        )}
-      />
-    </>
-  )
+  return <ListsWorkspace />
 }
+
+const SMART_FIELDS: Array<{ key: string; label: string; kind: 'text' | 'number' | 'date' }> = [
+  { key: 'first_name', label: 'First Name', kind: 'text' },
+  { key: 'last_name', label: 'Last Name', kind: 'text' },
+  { key: 'full_name', label: 'Full Name', kind: 'text' },
+  { key: 'email', label: 'Email', kind: 'text' },
+  { key: 'phone', label: 'Phone', kind: 'text' },
+  { key: 'company', label: 'Company', kind: 'text' },
+  { key: 'job_title', label: 'Job Title', kind: 'text' },
+  { key: 'owner', label: 'Owner', kind: 'text' },
+  { key: 'country', label: 'Country', kind: 'text' },
+  { key: 'state', label: 'State', kind: 'text' },
+  { key: 'city', label: 'City', kind: 'text' },
+  { key: 'lead_source', label: 'Lead Source', kind: 'text' },
+  { key: 'status', label: 'Contact Status', kind: 'text' },
+  { key: 'tags', label: 'Tags', kind: 'text' },
+  { key: 'score', label: 'Score', kind: 'number' },
+  { key: 'created_at', label: 'Created Date', kind: 'date' },
+  { key: 'updated_at', label: 'Updated Date', kind: 'date' },
+  { key: 'last_activity_at', label: 'Last Activity Date', kind: 'date' },
+]
+
+const OPERATORS_BY_KIND: Record<'text' | 'number' | 'date', Array<{ key: string; label: string }>> = {
+  text: [
+    { key: 'is', label: 'Is' },
+    { key: 'is_not', label: 'Is Not' },
+    { key: 'contains', label: 'Contains' },
+    { key: 'does_not_contain', label: 'Does Not Contain' },
+    { key: 'starts_with', label: 'Starts With' },
+    { key: 'ends_with', label: 'Ends With' },
+    { key: 'is_empty', label: 'Is Empty' },
+    { key: 'is_not_empty', label: 'Is Not Empty' },
+    { key: 'in', label: 'Is Any Of (comma)' },
+    { key: 'not_in', label: 'Is None Of (comma)' },
+  ],
+  number: [
+    { key: 'is', label: 'Is' },
+    { key: 'is_not', label: 'Is Not' },
+    { key: 'gt', label: 'Greater Than' },
+    { key: 'lt', label: 'Less Than' },
+    { key: 'between', label: 'Between' },
+    { key: 'is_empty', label: 'Is Empty' },
+    { key: 'is_not_empty', label: 'Is Not Empty' },
+  ],
+  date: [
+    { key: 'is', label: 'Is' },
+    { key: 'before', label: 'Before' },
+    { key: 'after', label: 'After' },
+    { key: 'between', label: 'Between' },
+    { key: 'is_empty', label: 'Is Empty' },
+    { key: 'is_not_empty', label: 'Is Not Empty' },
+  ],
+}
+
+type BuilderCondition = { id: string; field: string; operator: string; value: string; valueTo?: string }
+type BuilderGroup = { id: string; matchType: 'ALL' | 'ANY'; conditions: BuilderCondition[] }
 
 export function CreateListDrawer({
   open,
@@ -3553,30 +5651,135 @@ export function CreateListDrawer({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { toast } = useApp()
+  const { toast, refreshMeta } = useApp()
   const [busy, setBusy] = useState(false)
+  const [previewBusy, setPreviewBusy] = useState(false)
+  const [previewResult, setPreviewResult] = useState<{ total: number; data: Row[] } | null>(null)
+  const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([])
+  const [inlineCatOpen, setInlineCatOpen] = useState(false)
+  const [inlineCatName, setInlineCatName] = useState('')
+  const [staticContactSearch, setStaticContactSearch] = useState('')
+  const [staticSelectedIds, setStaticSelectedIds] = useState<string[]>([])
+  const { data: staticContactsRes } = useFetch<{ data: Row[] }>(
+    open && !record?.id ? '/api/resources/contacts?limit=100&sort=first_name&dir=asc' : null,
+    [open, record?.id],
+  )
   const [form, setForm] = useState({
     name: record?.name ?? '',
-    type: record?.type ?? 'smart',
+    type: record?.type === 'smart' ? 'dynamic' : record?.type ?? 'dynamic',
     category: record?.category ?? 'Registered',
     description: record?.description ?? '',
   })
 
-  // Condition builder state matching Screenshot 2
+  useEffect(() => {
+    if (!open) return
+    get<{ categories: Array<{ id: string; name: string }> }>('/api/list-categories')
+      .then((res) => setCategories(res.categories ?? []))
+      .catch(() => undefined)
+  }, [open])
+
   const [matchType, setMatchType] = useState<'ALL' | 'ANY'>('ALL')
-  const [conditions, setConditions] = useState([
-    { id: '1', field: 'Name', operator: 'is', value: '' }
+  const [groups, setGroups] = useState<BuilderGroup[]>([
+    { id: 'g1', matchType: 'ALL', conditions: [{ id: '1', field: 'status', operator: 'is', value: '' }] },
   ])
 
-  const addFilter = () => {
-    setConditions([
-      ...conditions,
-      { id: String(Date.now()), field: 'Email', operator: 'contains', value: '' }
-    ])
+  useEffect(() => {
+    if (!open) return
+    setPreviewResult(null)
+    let criteria: {
+      matchType?: 'ALL' | 'ANY'
+      conditions?: Array<{ field?: string; operator?: string; value?: string; valueTo?: string }>
+      groups?: Array<{ matchType?: 'ALL' | 'ANY'; conditions?: Array<{ field?: string; operator?: string; value?: string; valueTo?: string }> }>
+    } = {}
+    try {
+      criteria = typeof record?.criteria === 'string'
+        ? (JSON.parse(record.criteria) as typeof criteria)
+        : (record?.criteria as typeof criteria) ?? {}
+    } catch {
+      criteria = {}
+    }
+    setForm({
+      name: String(record?.name ?? ''),
+      type: record?.type === 'smart' ? 'dynamic' : String(record?.type ?? 'dynamic'),
+      category: String(record?.category ?? 'Registered'),
+      description: String(record?.description ?? ''),
+    })
+    setMatchType(criteria.matchType === 'ANY' ? 'ANY' : 'ALL')
+    if (criteria.groups?.length) {
+      setGroups(
+        criteria.groups.map((g, gi) => ({
+          id: `g${gi + 1}`,
+          matchType: g.matchType === 'ANY' ? 'ANY' : 'ALL',
+          conditions: (g.conditions ?? []).map((c, ci) => ({
+            id: `${gi}_${ci}_${Date.now()}`,
+            field: String(c.field ?? 'status'),
+            operator: String(c.operator ?? 'is'),
+            value: String(c.value ?? ''),
+            valueTo: c.valueTo ? String(c.valueTo) : undefined,
+          })),
+        })),
+      )
+    } else if (criteria.conditions?.length) {
+      setGroups([
+        {
+          id: 'g1',
+          matchType: criteria.matchType === 'ANY' ? 'ANY' : 'ALL',
+          conditions: criteria.conditions.map((c, ci) => ({
+            id: `c_${ci}_${Date.now()}`,
+            field: String(c.field ?? 'status'),
+            operator: String(c.operator ?? 'is'),
+            value: String(c.value ?? ''),
+            valueTo: c.valueTo ? String(c.valueTo) : undefined,
+          })),
+        },
+      ])
+    } else {
+      setGroups([{ id: 'g1', matchType: 'ALL', conditions: [{ id: '1', field: 'status', operator: 'is', value: '' }] }])
+    }
+  }, [record, open])
+
+  const buildCriteriaPayload = () => ({
+    matchType,
+    groups: groups.map((g) => ({
+      matchType: g.matchType,
+      conditions: g.conditions.map(({ field, operator, value, valueTo }) => ({
+        field,
+        operator,
+        value: value.trim(),
+        ...(operator === 'between' && valueTo ? { valueTo: valueTo.trim() } : {}),
+      })),
+    })),
+  })
+
+  const validateGroups = () => {
+    for (const g of groups) {
+      if (!g.conditions.length) return false
+      for (const c of g.conditions) {
+        const unary = c.operator === 'is_empty' || c.operator === 'is_not_empty'
+        if (!unary && !c.value.trim()) return false
+        if (c.operator === 'between' && !c.valueTo?.trim()) return false
+      }
+    }
+    return true
   }
 
-  const removeFilter = (id: string) => {
-    setConditions(conditions.filter((c) => c.id !== id))
+  const runLivePreview = async () => {
+    if (!validateGroups()) {
+      toast('Complete all filter values before previewing.', 'bad')
+      return
+    }
+    setPreviewBusy(true)
+    try {
+      const res = await post<{ total: number; data: Row[] }>('/api/lists/preview', {
+        criteria: buildCriteriaPayload(),
+        limit: 10,
+      })
+      setPreviewResult(res)
+    } catch (err: any) {
+      toast(err?.message ?? 'Failed to preview Smart List.', 'bad')
+    } finally {
+      setPreviewBusy(false)
+    }
   }
 
   const save = async () => {
@@ -3584,15 +5787,26 @@ export function CreateListDrawer({
       toast('List name is required.', 'bad')
       return
     }
+    if (form.type === 'dynamic' && !validateGroups()) {
+      toast('Complete every Smart List condition before saving.', 'bad')
+      return
+    }
+    const criteria = form.type === 'dynamic' ? JSON.stringify(buildCriteriaPayload()) : null
     setBusy(true)
     try {
       if (record?.id) {
-        await patch(`/api/resources/lists/${record.id}`, form)
+        await patch(`/api/resources/lists/${record.id}`, { ...form, criteria })
         toast('List updated.', 'good')
       } else {
-        await post('/api/resources/lists', form)
+        const created = await post<{ id?: string; record?: { id: string } }>('/api/resources/lists', { ...form, criteria })
+        const newListId = created?.id ?? created?.record?.id
+        if (form.type === 'static' && newListId && staticSelectedIds.length > 0) {
+          await post(`/api/lists/${newListId}/members`, { contact_ids: staticSelectedIds })
+        }
         toast('List created successfully.', 'good')
       }
+      setStaticSelectedIds([])
+      await refreshMeta()
       onSaved()
     } catch (err: any) {
       toast(err?.message ?? 'Failed to save list.', 'bad')
@@ -3609,7 +5823,7 @@ export function CreateListDrawer({
         {/* Drawer Header - Matching Screenshot 2 */}
         <div className="flex items-start justify-between border-b border-line p-5">
           <div className="flex items-start gap-3">
-            <div className="size-10 rounded-xl bg-orange-50 border border-orange-200 text-[#FF5900] flex items-center justify-center shrink-0">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent-soft text-accent">
               <Layers size={18} />
             </div>
             <div>
@@ -3658,19 +5872,21 @@ export function CreateListDrawer({
             <div className="grid grid-cols-2 gap-3">
               {/* Static List Card */}
               <div
+                role="button"
+                tabIndex={0}
                 onClick={() => setForm({ ...form, type: 'static' })}
                 className={cx(
                   'cursor-pointer rounded-xl border p-3.5 transition flex items-start gap-2.5',
                   form.type === 'static'
-                    ? 'border-[#FF5900] bg-orange-50/10 shadow-xs'
+                    ? 'border-accent bg-accent-soft/50 shadow-xs'
                     : 'border-line bg-surface hover:border-line-strong'
                 )}
               >
                 <div className={cx(
                   'size-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0',
-                  form.type === 'static' ? 'border-[#FF5900]' : 'border-line-strong'
+                  form.type === 'static' ? 'border-accent' : 'border-line-strong'
                 )}>
-                  {form.type === 'static' ? <div className="size-2 rounded-full bg-[#FF5900]" /> : null}
+                  {form.type === 'static' ? <div className="size-2 rounded-full bg-accent" /> : null}
                 </div>
                 <div>
                   <div className="text-[13px] font-bold text-ink">Static List</div>
@@ -3682,24 +5898,26 @@ export function CreateListDrawer({
 
               {/* Smart List Card */}
               <div
-                onClick={() => setForm({ ...form, type: 'smart' })}
+                role="button"
+                tabIndex={0}
+                onClick={() => setForm({ ...form, type: 'dynamic' })}
                 className={cx(
                   'cursor-pointer rounded-xl border p-3.5 transition flex items-start gap-2.5',
-                  form.type === 'smart'
-                    ? 'border-[#FF5900] bg-orange-50/10 shadow-xs ring-1 ring-[#FF5900]/20'
+                  form.type === 'dynamic'
+                    ? 'border-accent bg-accent-soft/50 shadow-xs ring-1 ring-accent/20'
                     : 'border-line bg-surface hover:border-line-strong'
                 )}
               >
                 <div className={cx(
                   'size-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0',
-                  form.type === 'smart' ? 'border-[#FF5900]' : 'border-line-strong'
+                  form.type === 'dynamic' ? 'border-accent' : 'border-line-strong'
                 )}>
-                  {form.type === 'smart' ? <div className="size-2 rounded-full bg-[#FF5900]" /> : null}
+                  {form.type === 'dynamic' ? <div className="size-2 rounded-full bg-accent" /> : null}
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[13px] font-bold text-ink">Smart List</span>
-                    <span className="rounded bg-orange-100 text-[#FF5900] px-1 py-0.2 text-[9.5px] font-bold">
+                    <span className="rounded bg-accent-soft px-1 py-0.2 text-[9.5px] font-bold text-accent">
                       Auto
                     </span>
                   </div>
@@ -3722,20 +5940,63 @@ export function CreateListDrawer({
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               >
-                <option value="Registered">Registered</option>
-                <option value="VIP Customers">VIP Customers</option>
-                <option value="Newsletter">Newsletter</option>
-                <option value="Prospects">Prospects</option>
-                <option value="General">General</option>
+                {categories.length > 0 ? (
+                  categories.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="Registered">Registered</option>
+                    <option value="General">General</option>
+                    <option value="Enterprise">Enterprise</option>
+                    <option value="Newsletter">Newsletter</option>
+                  </>
+                )}
               </select>
               <button
                 type="button"
-                onClick={() => toast('Custom category dialog ready', 'good')}
+                onClick={() => setInlineCatOpen((v) => !v)}
                 className="gx-btn text-[12px] whitespace-nowrap"
               >
-                Add Category
+                {inlineCatOpen ? 'Cancel' : '+ Add Category'}
               </button>
             </div>
+            {inlineCatOpen && (
+              <div className="mt-2 flex items-center gap-2 rounded-xl border border-line bg-surface-2/40 p-2.5">
+                <input
+                  type="text"
+                  value={inlineCatName}
+                  onChange={(e) => setInlineCatName(e.target.value)}
+                  placeholder="New category name…"
+                  className="gx-input flex-1 text-[12px]"
+                />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={async () => {
+                    const clean = inlineCatName.trim()
+                    if (!clean) {
+                      toast('Enter a category name.', 'bad')
+                      return
+                    }
+                    try {
+                      const res = await post<{ categories: Array<{ id: string; name: string }> }>('/api/list-categories', { name: clean })
+                      setCategories(res.categories ?? [])
+                      setForm({ ...form, category: clean })
+                      setInlineCatName('')
+                      setInlineCatOpen(false)
+                      toast(`Category "${clean}" created.`, 'good')
+                    } catch (err: any) {
+                      toast(err?.message ?? 'Could not create category.', 'bad')
+                    }
+                  }}
+                >
+                  Save
+                </Button>
+              </div>
+            )}
 
             {/* Selected category pill box */}
             {form.category ? (
@@ -3752,117 +6013,290 @@ export function CreateListDrawer({
             ) : null}
           </div>
 
-          {/* Smart Condition Builder (Active when Smart List is selected) */}
-          <div className="rounded-xl border border-line bg-surface p-4 space-y-3.5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-[12.5px] font-semibold text-ink">
-                  Meet all of the following conditions
-                </span>
-                <span className="rounded bg-sky-100 text-sky-700 px-1.5 py-0.5 text-[10px] font-bold">
-                  {matchType}
-                </span>
+          {/* Static Contact Picker (when creating a Static List) */}
+          {form.type === 'static' && !record?.id ? (
+            <div className="rounded-xl border border-line bg-surface p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[12.5px] font-semibold text-ink">Select Contacts ({staticSelectedIds.length} selected)</span>
+                {staticSelectedIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setStaticSelectedIds([])}
+                    className="text-[11.5px] font-semibold text-muted hover:text-ink cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
-              <select
-                className="gx-select text-[11.5px] py-1 px-2 w-auto"
-                value={matchType}
-                onChange={(e) => setMatchType(e.target.value as any)}
-              >
-                <option value="ALL">ALL (AND)</option>
-                <option value="ANY">ANY (OR)</option>
-              </select>
+              <input
+                type="text"
+                value={staticContactSearch}
+                onChange={(e) => setStaticContactSearch(e.target.value)}
+                placeholder="Search contacts by name or email…"
+                className="gx-input w-full text-[12px]"
+              />
+              <div className="max-h-52 overflow-y-auto gx-scroll divide-y divide-line rounded-xl border border-line">
+                {(staticContactsRes?.data ?? [])
+                  .filter((c) => {
+                    const q = staticContactSearch.trim().toLowerCase()
+                    if (!q) return true
+                    return (
+                      String(c.first_name ?? '').toLowerCase().includes(q) ||
+                      String(c.last_name ?? '').toLowerCase().includes(q) ||
+                      String(c.email ?? '').toLowerCase().includes(q)
+                    )
+                  })
+                  .map((c) => {
+                    const cid = String(c.id)
+                    const checked = staticSelectedIds.includes(cid)
+                    return (
+                      <label key={cid} className="flex items-center gap-2.5 px-3 py-2 text-[12px] cursor-pointer hover:bg-surface-2/40">
+                        <BrandCheckbox
+                          checked={checked}
+                          onChange={() =>
+                            setStaticSelectedIds((prev) => (checked ? prev.filter((x) => x !== cid) : [...prev, cid]))
+                          }
+                          ariaLabel={`Select ${c.first_name ?? ''} ${c.last_name ?? ''}`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-ink truncate">
+                            {c.first_name} {c.last_name}
+                          </div>
+                          <div className="text-[11px] text-muted truncate">{c.email}</div>
+                        </div>
+                      </label>
+                    )
+                  })}
+              </div>
             </div>
+          ) : null}
 
-            {/* Filter Rules Rows */}
-            <div className="space-y-2.5">
-              {conditions.map((cond) => (
-                <div key={cond.id} className="grid grid-cols-[1fr_120px_100px_32px] gap-2 items-center">
-                  <div>
-                    <label className="block text-[10px] uppercase font-bold text-faint mb-1">VALUE</label>
-                    <input
-                      className="gx-input text-[12px] h-8"
-                      placeholder="Enter value"
-                      value={cond.value}
-                      onChange={(e) => {
-                        const val = e.target.value
-                        setConditions(conditions.map((c) => (c.id === cond.id ? { ...c, value: val } : c)))
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] uppercase font-bold text-faint mb-1">FIELD</label>
-                    <select
-                      className="gx-select text-[12px] h-8"
-                      value={cond.field}
-                      onChange={(e) => {
-                        const f = e.target.value
-                        setConditions(conditions.map((c) => (c.id === cond.id ? { ...c, field: f } : c)))
-                      }}
-                    >
-                      <option value="Name">Name</option>
-                      <option value="Email">Email</option>
-                      <option value="Company">Company</option>
-                      <option value="City">City</option>
-                      <option value="Score">Score</option>
-                      <option value="Status">Status</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] uppercase font-bold text-faint mb-1">OPERATOR</label>
-                    <select
-                      className="gx-select text-[12px] h-8"
-                      value={cond.operator}
-                      onChange={(e) => {
-                        const op = e.target.value
-                        setConditions(conditions.map((c) => (c.id === cond.id ? { ...c, operator: op } : c)))
-                      }}
-                    >
-                      <option value="is">is</option>
-                      <option value="contains">contains</option>
-                      <option value="starts_with">starts with</option>
-                      <option value="is_not">is not</option>
-                    </select>
-                  </div>
-                  <div className="pt-4">
+          {/* Smart Condition Builder (Active when Smart List is selected) */}
+          {form.type === 'dynamic' ? (
+            <div className="rounded-xl border border-line bg-surface p-4 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[12.5px] font-semibold text-ink">
+                    Match {matchType === 'ALL' ? 'all' : 'any'} condition groups
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    className="gx-select text-[11.5px] py-1 px-2 w-auto"
+                    value={matchType}
+                    onChange={(e) => setMatchType(e.target.value as 'ALL' | 'ANY')}
+                  >
+                    <option value="ALL">ALL Groups (AND)</option>
+                    <option value="ANY">ANY Group (OR)</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGroups([{ id: 'g1', matchType: 'ALL', conditions: [{ id: String(Date.now()), field: 'status', operator: 'is', value: '' }] }])
+                      setPreviewResult(null)
+                    }}
+                    className="text-[11px] font-medium text-muted hover:text-ink"
+                  >
+                    Clear all
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {groups.map((group, gi) => (
+                  <div key={group.id} className="rounded-lg border border-line bg-surface-2/40 p-3 space-y-2.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-muted uppercase tracking-wider">Group {gi + 1}</span>
+                      <div className="flex items-center gap-2">
+                        <select
+                          className="gx-select text-[11px] py-0.5 px-2 w-auto"
+                          value={group.matchType}
+                          onChange={(e) =>
+                            setGroups(groups.map((g) => (g.id === group.id ? { ...g, matchType: e.target.value as 'ALL' | 'ANY' } : g)))
+                          }
+                        >
+                          <option value="ALL">Match ALL (AND)</option>
+                          <option value="ANY">Match ANY (OR)</option>
+                        </select>
+                        {groups.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setGroups(groups.filter((g) => g.id !== group.id))}
+                            className="text-muted hover:text-danger"
+                            title="Remove group"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {group.conditions.map((cond) => {
+                      const fieldDef = SMART_FIELDS.find((f) => f.key === cond.field) ?? SMART_FIELDS[0]
+                      const ops = OPERATORS_BY_KIND[fieldDef.kind]
+                      const isUnary = cond.operator === 'is_empty' || cond.operator === 'is_not_empty'
+                      const isBetween = cond.operator === 'between'
+                      return (
+                        <div key={cond.id} className="grid grid-cols-1 sm:grid-cols-[135px_130px_1fr_28px] gap-2 items-center">
+                          <select
+                            className="gx-select text-[12px] h-8"
+                            value={cond.field}
+                            onChange={(e) => {
+                              const nextField = e.target.value
+                              const nextKind = (SMART_FIELDS.find((f) => f.key === nextField) ?? SMART_FIELDS[0]).kind
+                              const validOps = OPERATORS_BY_KIND[nextKind]
+                              const nextOp = validOps.some((o) => o.key === cond.operator) ? cond.operator : validOps[0].key
+                              setGroups(
+                                groups.map((g) =>
+                                  g.id === group.id
+                                    ? { ...g, conditions: g.conditions.map((c) => (c.id === cond.id ? { ...c, field: nextField, operator: nextOp } : c)) }
+                                    : g,
+                                ),
+                              )
+                            }}
+                          >
+                            {SMART_FIELDS.map((f) => (
+                              <option key={f.key} value={f.key}>{f.label}</option>
+                            ))}
+                          </select>
+
+                          <select
+                            className="gx-select text-[12px] h-8"
+                            value={cond.operator}
+                            onChange={(e) => {
+                              const op = e.target.value
+                              setGroups(
+                                groups.map((g) =>
+                                  g.id === group.id
+                                    ? { ...g, conditions: g.conditions.map((c) => (c.id === cond.id ? { ...c, operator: op } : c)) }
+                                    : g,
+                                ),
+                              )
+                            }}
+                          >
+                            {ops.map((o) => (
+                              <option key={o.key} value={o.key}>{o.label}</option>
+                            ))}
+                          </select>
+
+                          {!isUnary ? (
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type={fieldDef.kind === 'date' ? 'date' : fieldDef.kind === 'number' ? 'number' : 'text'}
+                                className="gx-input text-[12px] h-8 flex-1"
+                                placeholder={cond.operator === 'in' || cond.operator === 'not_in' ? 'val1, val2' : 'Enter value'}
+                                value={cond.value}
+                                onChange={(e) => {
+                                  const val = e.target.value
+                                  setGroups(
+                                    groups.map((g) =>
+                                      g.id === group.id
+                                        ? { ...g, conditions: g.conditions.map((c) => (c.id === cond.id ? { ...c, value: val } : c)) }
+                                        : g,
+                                    ),
+                                  )
+                                }}
+                              />
+                              {isBetween && (
+                                <input
+                                  type={fieldDef.kind === 'date' ? 'date' : 'number'}
+                                  className="gx-input text-[12px] h-8 flex-1"
+                                  placeholder="To"
+                                  value={cond.valueTo ?? ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value
+                                    setGroups(
+                                      groups.map((g) =>
+                                        g.id === group.id
+                                          ? { ...g, conditions: g.conditions.map((c) => (c.id === cond.id ? { ...c, valueTo: val } : c)) }
+                                          : g,
+                                      ),
+                                    )
+                                  }}
+                                />
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-faint italic px-2">No value needed</div>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={group.conditions.length === 1}
+                            onClick={() =>
+                              setGroups(
+                                groups.map((g) =>
+                                  g.id === group.id ? { ...g, conditions: g.conditions.filter((c) => c.id !== cond.id) } : g,
+                                ),
+                              )
+                            }
+                            className="size-7 rounded-lg text-muted hover:bg-surface-2 hover:text-danger flex items-center justify-center disabled:opacity-30"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      )
+                    })}
+
                     <button
                       type="button"
-                      onClick={() => removeFilter(cond.id)}
-                      className="size-7 rounded-lg text-muted hover:bg-surface-2 hover:text-danger flex items-center justify-center"
+                      onClick={() =>
+                        setGroups(
+                          groups.map((g) =>
+                            g.id === group.id
+                              ? { ...g, conditions: [...g.conditions, { id: String(Date.now()), field: 'email', operator: 'contains', value: '' }] }
+                              : g,
+                          ),
+                        )
+                      }
+                      className="text-[11.5px] font-semibold text-accent hover:underline"
                     >
-                      <X size={14} />
+                      + Add condition
                     </button>
                   </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Bottom action links */}
-            <div className="flex items-center justify-between border-t border-line/60 pt-3 text-[12px]">
-              <button
-                type="button"
-                onClick={addFilter}
-                className="text-[#FF5900] hover:underline font-semibold flex items-center gap-1"
-              >
-                + Add filter
-              </button>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={addFilter}
-                  className="text-muted hover:text-ink font-medium"
-                >
-                  + Add nested group
-                </button>
-                <button
-                  type="button"
-                  onClick={addFilter}
-                  className="text-muted hover:text-ink font-medium"
-                >
-                  + Add OR group
-                </button>
+                ))}
               </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[12px]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setGroups([
+                      ...groups,
+                      { id: `g_${Date.now()}`, matchType: 'ALL', conditions: [{ id: String(Date.now()), field: 'country', operator: 'is', value: '' }] },
+                    ])
+                  }
+                  className="font-semibold text-accent hover:underline"
+                >
+                  + Add condition group
+                </button>
+                <Button size="sm" onClick={() => void runLivePreview()} loading={previewBusy}>
+                  Live Preview
+                </Button>
+              </div>
+
+              {previewResult && (
+                <div className="rounded-lg border border-line bg-surface-2 p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="font-semibold text-ink">Matching Contacts</span>
+                    <Badge tone="accent">{previewResult.total} matched</Badge>
+                  </div>
+                  {previewResult.data.length === 0 ? (
+                    <p className="text-[11.5px] text-muted">No contacts currently match these conditions.</p>
+                  ) : (
+                    <div className="space-y-1 max-h-36 overflow-y-auto gx-scroll">
+                      {previewResult.data.map((m) => (
+                        <div key={String(m.id)} className="flex items-center justify-between text-[11.5px] text-ink">
+                          <span className="truncate">{`${m.first_name ?? ''} ${m.last_name ?? ''}`.trim() || String(m.email)}</span>
+                          <span className="text-faint truncate ml-2">{String(m.email ?? '')}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          </div>
+          ) : null}
         </div>
 
         {/* Drawer Footer - Cancel & Create List */}
@@ -3873,7 +6307,7 @@ export function CreateListDrawer({
           <button
             onClick={() => void save()}
             disabled={busy}
-            className="gx-btn gx-btn-sm bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-5 rounded-lg shadow-sm"
+            className="gx-btn gx-btn-primary gx-btn-sm rounded-lg px-5 font-semibold text-white shadow-sm"
           >
             {record ? 'Save Changes' : 'Create List →'}
           </button>
@@ -3902,6 +6336,7 @@ export function ListDetailPage({ id }: { id: string }) {
   if (list.loading || members.loading) return <Spinner label="Loading audience list…" />
   if (list.error || !list.data) return <div className="p-5 text-sm text-danger">List not found.</div>
   const record = list.data.record
+  const isSmart = record.type === 'dynamic' || record.type === 'smart'
 
   const add = async () => {
     setBusy(true)
@@ -3920,7 +6355,7 @@ export function ListDetailPage({ id }: { id: string }) {
 
   const remove = async (membershipId: string) => {
     try {
-      await fetch(`/api/lists/${id}/members/${membershipId}`, { method: 'DELETE' })
+      await del(`/api/lists/${id}/members/${membershipId}`)
       toast('Contact removed from list.', 'good')
       members.reload()
     } catch {
@@ -3948,22 +6383,30 @@ export function ListDetailPage({ id }: { id: string }) {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-[17px] font-bold text-ink">{record.name}</h1>
-              <Badge>{record.type}</Badge>
+              <Badge>{isSmart ? 'Smart' : 'Static'}</Badge>
             </div>
             <p className="text-[12.5px] text-muted mt-0.5">
               {record.category} · {members.data?.total ?? 0} audience members
             </p>
           </div>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              onClick={() => {
-                setAddOpen(true)
-                setSelected([])
-              }}
+          <div className="flex gap-2 flex-wrap">
+            <a
+              href={`/api/lists/${id}/export`}
+              className="gx-btn gx-btn-sm inline-flex items-center gap-1.5"
             >
-              <Plus size={14} /> Add Contacts
-            </Button>
+              <Download size={13} /> Export CSV
+            </a>
+            {!isSmart ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setAddOpen(true)
+                  setSelected([])
+                }}
+              >
+                <Plus size={14} /> Add Contacts
+              </Button>
+            ) : null}
             <Button size="sm" variant="primary" onClick={() => navigate('/marketing/campaigns/new')}>
               Use in Campaign
             </Button>
@@ -3988,12 +6431,12 @@ export function ListDetailPage({ id }: { id: string }) {
           <EmptyState
             icon={<User size={18} />}
             title={search ? 'No matching contacts' : 'This list is empty'}
-            description="Add contacts from your workspace to build this marketing audience segment."
-            action={
+            description={isSmart ? 'No contacts currently match this Smart List’s saved conditions.' : 'Add contacts from your workspace to build this marketing audience segment.'}
+            action={!isSmart ? (
               <Button size="sm" variant="primary" onClick={() => setAddOpen(true)}>
                 Add Contacts
               </Button>
-            }
+            ) : undefined}
           />
         ) : (
           <table className="gx-table">
@@ -4026,12 +6469,14 @@ export function ListDetailPage({ id }: { id: string }) {
                     <StatusBadge value={member.status} />
                   </td>
                   <td>
-                    <button
-                      className="text-[11.5px] text-danger hover:underline cursor-pointer"
-                      onClick={() => void remove(member.membership_id)}
-                    >
-                      Remove
-                    </button>
+                    {!isSmart ? (
+                      <button
+                        className="text-[11.5px] text-danger hover:underline cursor-pointer"
+                        onClick={() => void remove(member.membership_id)}
+                      >
+                        Remove
+                      </button>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -4040,7 +6485,7 @@ export function ListDetailPage({ id }: { id: string }) {
         )}
       </div>
 
-      <Modal
+      {!isSmart ? <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
         title="Add contacts to list"
@@ -4135,7 +6580,7 @@ export function ListDetailPage({ id }: { id: string }) {
             )
           })()}
         </div>
-      </Modal>
+      </Modal> : null}
     </div>
   )
 }

@@ -319,7 +319,7 @@ export function EmailAccountsPage() {
             </Button>
             <button
               onClick={() => setAddAccountModalOpen(true)}
-              className="gx-btn gx-btn-sm bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-4 rounded-lg shadow-sm transition flex items-center gap-1.5"
+              className="gx-btn gx-btn-primary gx-btn-sm rounded-lg px-4 font-semibold text-white shadow-sm transition flex items-center gap-1.5"
             >
               <Plus size={14} /> Add Email Account
             </button>
@@ -511,7 +511,7 @@ export function EmailAccountsPage() {
             </Card>
 
             {/* 3. Custom IMAP / SMTP */}
-            <Card className="flex flex-col justify-between overflow-hidden p-5 border-line bg-surface hover:border-[#FF5900]/40 transition shadow-xs">
+            <Card className="flex flex-col justify-between overflow-hidden p-5 border-line bg-surface transition shadow-xs hover:border-accent/40">
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -1012,7 +1012,7 @@ export function EmailAccountsPage() {
                 <button
                   type="submit"
                   disabled={savingImap}
-                  className="gx-btn gx-btn-sm bg-[#FF5900] hover:bg-[#E04F00] text-white font-semibold px-4 rounded-lg shadow-sm transition flex items-center gap-1.5"
+                  className="gx-btn gx-btn-primary gx-btn-sm rounded-lg px-4 font-semibold text-white shadow-sm transition flex items-center gap-1.5"
                 >
                   {savingImap ? <span className="size-3 animate-spin rounded-full border border-current border-t-transparent inline-block" /> : <Check size={13} />} Save Account
                 </button>
