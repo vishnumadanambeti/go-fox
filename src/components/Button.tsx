@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 
-import { cx } from '../lib/cx'
+import { cx } from './ui'
 
 type Variant = 'primary' | 'secondary' | 'ghost'
 type Size = 'md' | 'lg'

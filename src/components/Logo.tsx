@@ -1,4 +1,4 @@
-import { cx } from '../lib/cx'
+import { cx } from './ui'
 import { brand } from '../content'
 
 export function LogoMark({ className }: { className?: string }) {

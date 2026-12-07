@@ -26,6 +26,7 @@ import {
   StatusBadge,
   TableSkeleton,
 } from '../components/ui'
+import { WORKFLOW_TRIGGERS } from '../constants'
 
 type NodeType = 'trigger' | 'condition' | 'action' | 'wait' | 'end'
 type FlowNode = {
@@ -37,20 +38,6 @@ type FlowNode = {
   action?: string
   config?: Record<string, unknown>
 }
-
-export const TRIGGERS = [
-  { value: 'contact.created', label: 'Contact created' },
-  { value: 'contact.updated', label: 'Contact updated' },
-  { value: 'lead.created', label: 'Lead created' },
-  { value: 'lead.status_changed', label: 'Lead status changed' },
-  { value: 'deal.created', label: 'Deal created' },
-  { value: 'deal.stage_changed', label: 'Deal stage changed' },
-  { value: 'task.created', label: 'Task created' },
-  { value: 'task.updated', label: 'Task updated' },
-  { value: 'ticket.created', label: 'Ticket created' },
-  { value: 'ticket.updated', label: 'Ticket updated' },
-  { value: 'form.submitted', label: 'Form submitted' },
-]
 
 
 export function WorkflowsPage({ module }: { module?: string }) {
@@ -69,7 +56,7 @@ export function WorkflowsPage({ module }: { module?: string }) {
       return
     }
     try {
-      const label = TRIGGERS.find((item) => item.value === trigger)?.label ?? 'Trigger'
+      const label = WORKFLOW_TRIGGERS.find((item) => item.value === trigger)?.label ?? 'Trigger'
       const nodes = [{ id: `n${Date.now().toString(36)}`, type: 'trigger', label, config: { trigger }, x: 120, y: 40 }]
       const created = await post<{ record: Row }>('/api/resources/workflows', {
         name,
@@ -80,8 +67,9 @@ export function WorkflowsPage({ module }: { module?: string }) {
       toast('Workflow created as a draft.', 'good')
       setCreating(false)
       navigate(`/marketing/workflows/${created.record.id}`)
-    } catch (err: any) {
-      toast(err?.message ?? 'Could not create the workflow.', 'bad')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not create the workflow.'
+      toast(message, 'bad')
     }
   }
 
@@ -127,7 +115,7 @@ export function WorkflowsPage({ module }: { module?: string }) {
                   </div>
                   <p className="mt-1.5 line-clamp-2 text-[11.5px] text-muted">{workflow.description ?? 'No description'}</p>
                   <div className="mt-2 flex items-center gap-2 rounded-lg bg-surface-2 px-2.5 py-1.5 text-[11px] text-muted">
-                    <GitBranch size={12} /> {TRIGGERS.find((t) => t.value === workflow.trigger_type)?.label ?? workflow.trigger_type}
+                    <GitBranch size={12} /> {WORKFLOW_TRIGGERS.find((t) => t.value === workflow.trigger_type)?.label ?? workflow.trigger_type}
                     <span className="ml-auto">{nodes.length} nodes</span>
                   </div>
                   <div className="mt-auto flex items-center gap-1.5 pt-3">
@@ -139,8 +127,9 @@ export function WorkflowsPage({ module }: { module?: string }) {
                           await post(`/api/workflows/${workflow.id}/status`, { status: workflow.status === 'live' ? 'paused' : 'live' })
                           toast(workflow.status === 'live' ? 'Workflow paused.' : 'Workflow resumed.', 'good')
                           reload()
-                        } catch (err: any) {
-                          toast(err?.message ?? 'Could not update the workflow.', 'bad')
+                        } catch (err: unknown) {
+                          const message = err instanceof Error ? err.message : 'Could not update the workflow.'
+                          toast(message, 'bad')
                         }
                       }}
                     >
@@ -171,7 +160,7 @@ export function WorkflowsPage({ module }: { module?: string }) {
           </FormRow>
           <FormRow label="Start trigger" hint="Exactly one per workflow">
             <select className="gx-select" value={trigger} onChange={(event) => setTrigger(event.target.value)}>
-              {TRIGGERS.map((option) => (
+              {WORKFLOW_TRIGGERS.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </select>

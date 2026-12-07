@@ -206,7 +206,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onMenu={() => setMobileOpen(true)} />
+        <Topbar />
         <main className="min-h-0 flex-1 overflow-y-auto gx-scroll gx-fade pb-[62px] md:pb-0">{children}</main>
         <MobileTabs onMore={() => setMobileOpen(true)} />
       </div>
@@ -260,12 +260,34 @@ function SidebarContent({ collapsed, onCollapse }: { collapsed: boolean; onColla
       return []
     }
   })
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('gofox:expanded-groups') ?? '[]') as string[])
+    } catch {
+      return new Set(['Core', 'Marketing', 'Sales', 'Support', 'Reports', 'Settings'])
+    }
+  })
 
   const togglePin = (to: string) => {
     const next = pins.includes(to) ? pins.filter((item) => item !== to) : [...pins, to]
     setPins(next)
     try {
       localStorage.setItem('gofox:pins', JSON.stringify(next))
+    } catch {
+      /* storage may be blocked */
+    }
+  }
+
+  const toggleGroup = (groupTitle: string) => {
+    const next = new Set(expandedGroups)
+    if (next.has(groupTitle)) {
+      next.delete(groupTitle)
+    } else {
+      next.add(groupTitle)
+    }
+    setExpandedGroups(next)
+    try {
+      localStorage.setItem('gofox:expanded-groups', JSON.stringify(Array.from(next)))
     } catch {
       /* storage may be blocked */
     }
@@ -354,12 +376,25 @@ function SidebarContent({ collapsed, onCollapse }: { collapsed: boolean; onColla
             <div className="space-y-0.5">{pinned.map(item)}</div>
           </div>
         ) : null}
-        {groups.map((group) => (
-          <div key={group.title}>
-            {!collapsed ? <div className="gx-nav-section">{group.title}</div> : <div className="my-2 border-t border-white/10" />}
-            <div className="space-y-0.5">{group.items.map(item)}</div>
-          </div>
-        ))}
+        {groups.map((group) => {
+          const isExpanded = search || expandedGroups.has(group.title)
+          return (
+            <div key={group.title}>
+              {!collapsed ? (
+                <button
+                  className="gx-nav-section flex w-full items-center justify-between gap-1"
+                  onClick={() => !search && toggleGroup(group.title)}
+                >
+                  <span>{group.title}</span>
+                  <ChevronDown size={12} className={cx('transition-transform', isExpanded ? 'rotate-180' : '')} />
+                </button>
+              ) : (
+                <div className="my-2 border-t border-white/10" />
+              )}
+              {isExpanded && <div className="space-y-0.5">{group.items.map(item)}</div>}
+            </div>
+          )
+        })}
         {groups.length === 0 ? (
           <p className="px-2 py-4 text-[11.5px] text-[#7f8fa6]">No pages match “{term}”.</p>
         ) : null}
@@ -387,7 +422,7 @@ function SidebarContent({ collapsed, onCollapse }: { collapsed: boolean; onColla
   )
 }
 
-function Topbar({ onMenu }: { onMenu: () => void }) {
+function Topbar() {
   const { me, dark, toggleTheme, notifications, unread, markRead, logout, toast } = useApp()
   const navigate = useNavigate()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -411,10 +446,6 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   return (
     <>
       <header className="sticky top-0 z-30 flex h-[58px] shrink-0 items-center gap-2 border-b border-line bg-surface/90 px-3 backdrop-blur-md sm:px-4">
-        <IconButton label="Open navigation" className="md:hidden" onClick={onMenu}>
-          <Menu size={17} />
-        </IconButton>
-
         <button
           className="group flex h-9 flex-1 items-center gap-2 rounded-full border border-line bg-surface-2 px-3 text-left text-[12.5px] text-muted transition hover:border-line-strong hover:bg-surface md:max-w-[340px]"
           onClick={() => setSearchOpen(true)}

@@ -15,16 +15,27 @@ import {
  * These values are public identifiers that ship inside every Firebase web client — they are not
  * secrets. Access is controlled by Firebase Security Rules, by the authorised-domain list in
  * Firebase Authentication, and (recommended) by an HTTP-referrer restriction on the API key in
- * Google Cloud Console. Override any value with a VITE_FIREBASE_* build-time variable.
+ * Google Cloud Console. All values must be provided via VITE_FIREBASE_* build-time variables.
  */
 export const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyDnd3_rhaFXrA1OQrxWpcUf9q92_O-ZLGs',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'crm-app-dc6d5.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? 'crm-app-dc6d5',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'crm-app-dc6d5.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_SENDER_ID ?? '1021642655900',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID ?? '1:1021642655900:web:aa5cddc02b3d1cfd8d4559',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ?? 'G-EZ744ND1VT',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+}
+
+// Validate required Firebase configuration at build time
+if (!firebaseConfig.apiKey) {
+  throw new Error('VITE_FIREBASE_API_KEY environment variable is required')
+}
+if (!firebaseConfig.authDomain) {
+  throw new Error('VITE_FIREBASE_AUTH_DOMAIN environment variable is required')
+}
+if (!firebaseConfig.projectId) {
+  throw new Error('VITE_FIREBASE_PROJECT_ID environment variable is required')
 }
 
 let app: FirebaseApp | null = null
