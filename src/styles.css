@@ -10,7 +10,7 @@
 @theme {
   --font-sans: 'Inter', 'Google Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-camnvas: #f7f8fa;
+  --color-canvas: #f7f8fa;
   --color-surface: #ffffff;
   --color-surface-2: #fafafa;
   --color-raised: #ffffff;
