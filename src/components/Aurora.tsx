@@ -1,4 +1,4 @@
-import { cx } from './ui'
+import { cx } from '../lib/cx'
 
 // Slow-moving colour fields behind the hero and the closing call to action.
 // Pure CSS; each blob is a blurred radial gradient on its own animation.

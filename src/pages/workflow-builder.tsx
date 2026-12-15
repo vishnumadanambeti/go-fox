@@ -61,7 +61,7 @@ import { patch, post, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { Badge, Button, Drawer, FormRow, Modal, Spinner, cx } from '../components/ui'
 import { useNavigate } from '../lib/router'
-import { WORKFLOW_TRIGGERS, CATEGORY_COLORS } from '../constants'
+import { TRIGGERS } from './automation'
 
 /* ------------------------------------------------------------------- model */
 
@@ -147,6 +147,14 @@ export const NODE_CATALOG: CatalogItem[] = [
   { key: 'webhook', label: 'Webhook', hint: 'POST the record to a URL', category: 'Developers', panel: 'action', icon: Webhook, node: { kind: 'webhook', label: 'Webhook', hint: 'POST the record to a URL', type: 'action', action: 'webhook', config: baseConfig.webhook } },
 ]
 
+const CATEGORY_COLORS: Record<string, string> = {
+  Common: '#FF7417',
+  Contact: '#159C91',
+  'CRM & Sales': '#7357D9',
+  Ticket: '#1d4ed8',
+  Developers: '#17243A',
+}
+
 function iconFor(kind: string): LucideIcon {
   return NODE_CATALOG.find((item) => item.key === kind)?.icon ?? Zap
 }
@@ -158,8 +166,7 @@ const nodeTypes = { gx: GxNode }
 function GxNode({ data, selected }: NodeProps) {
   const d = data as unknown as GxData
   const Icon = d.type === 'trigger' ? Zap : d.type === 'end' ? CheckCircle2 : iconFor(d.kind)
-  const categoryColors: Record<string, string> = { Common: '#FF7417', ...CATEGORY_COLORS }
-  const color = d.type === 'trigger' ? '#FF7417' : d.type === 'condition' ? '#7357D9' : d.type === 'wait' ? '#1d4ed8' : d.type === 'end' ? '#159C91' : categoryColors[NODE_CATALOG.find((i) => i.key === d.kind)?.category ?? 'Common']
+  const color = d.type === 'trigger' ? '#FF7417' : d.type === 'condition' ? '#7357D9' : d.type === 'wait' ? '#1d4ed8' : d.type === 'end' ? '#159C91' : CATEGORY_COLORS[NODE_CATALOG.find((i) => i.key === d.kind)?.category ?? 'Common']
   return (
     <div className={cx('gx-flow-node', selected && 'is-selected')}>
       {d.type !== 'trigger' ? <Handle type="target" position={Position.Top} className="gx-handle" /> : null}
@@ -426,9 +433,9 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
         data: {
           kind: 'trigger',
           label: 'Start',
-          hint: `Trigger: ${WORKFLOW_TRIGGERS[0].label}`,
+          hint: `Trigger: ${TRIGGERS[0].label}`,
           type: 'trigger',
-          config: { trigger: WORKFLOW_TRIGGERS[0].value },
+          config: { trigger: TRIGGERS[0].value },
         },
         style: { width: 236 },
       },
@@ -693,7 +700,7 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
                         >
                           <span
                             className="flex size-6 shrink-0 items-center justify-center rounded-md"
-                            style={{ background: `${CATEGORY_COLORS[item.category] ?? '#FF7417'}14`, color: CATEGORY_COLORS[item.category] ?? '#FF7417' }}
+                            style={{ background: `${CATEGORY_COLORS[item.category]}14`, color: CATEGORY_COLORS[item.category] }}
                           >
                             <item.icon size={12} />
                           </span>
@@ -830,7 +837,7 @@ export function WorkflowBuilderPage({ id }: { id: string }) {
                         setPaletteOpen(false)
                       }}
                     >
-                      <span className="flex size-7 items-center justify-center rounded-md" style={{ background: `${CATEGORY_COLORS[item.category] ?? '#FF7417'}14`, color: CATEGORY_COLORS[item.category] ?? '#FF7417' }}>
+                      <span className="flex size-7 items-center justify-center rounded-md" style={{ background: `${CATEGORY_COLORS[item.category]}14`, color: CATEGORY_COLORS[item.category] }}>
                         <item.icon size={13} />
                       </span>
                       <span className="min-w-0">
@@ -997,11 +1004,11 @@ function NodeConfig({
                     className="gx-select"
                     value={String(config.trigger ?? '')}
                     onChange={(event) => {
-                      const trigger = WORKFLOW_TRIGGERS.find((item) => item.value === event.target.value)
+                      const trigger = TRIGGERS.find((item) => item.value === event.target.value)
                       onChange({ config: { ...config, trigger: event.target.value }, hint: `Trigger: ${trigger?.label ?? ''}` })
                     }}
                   >
-                    {WORKFLOW_TRIGGERS.map((item) => (
+                    {TRIGGERS.map((item) => (
                       <option key={item.value} value={item.value}>
                         {item.label}
                       </option>

@@ -8,8 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { ApiError, get, patch, post } from './api'
-import type { User, Company, Contact, Stage, List, Template, Form, Deal, Product, Row } from '../types'
+import { ApiError, get, patch, post, type Row } from './api'
 
 export type Me = {
   id: string
@@ -67,16 +66,16 @@ export type Permissions = {
 }
 
 export type Meta = {
-  users: User[]
-  companies: Company[]
-  contacts: Contact[]
-  stages: Stage[]
+  users: Row[]
+  companies: Row[]
+  contacts: Row[]
+  stages: Row[]
   pipelines: Row[]
-  lists: List[]
-  templates: Template[]
-  forms: Form[]
-  deals: Deal[]
-  products: Product[]
+  lists: Row[]
+  templates: Row[]
+  forms: Row[]
+  deals: Row[]
+  products: Row[]
   sla: Row[]
   sequences: Row[]
   documents: Row[]
@@ -297,7 +296,7 @@ export function useApp() {
 
 type FetchState<T> = { data: T | null; loading: boolean; error: ApiError | null; reload: () => void }
 
-export function useFetch<T>(path: string | null, deps: unknown[] = []): FetchState<T> {
+export function useFetch<T = any>(path: string | null, deps: unknown[] = []): FetchState<T> {
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(Boolean(path))
   const [error, setError] = useState<ApiError | null>(null)
@@ -340,11 +339,8 @@ export function labelFor(meta: Meta | null, ref: string | undefined, id: unknown
   const list = (meta as unknown as Record<string, Row[]>)[ref] ?? []
   const row = list.find((item) => item.id === id)
   if (!row) return ''
-  if (ref === 'contacts') {
-    const contact = row as Contact
-    return `${contact.first_name} ${contact.last_name ?? ''}`.trim()
-  }
-  return String((row as { name?: string; number?: string }).name ?? (row as { number?: string }).number ?? row.id)
+  if (ref === 'contacts') return `${row.first_name} ${row.last_name ?? ''}`.trim()
+  return String(row.name ?? row.number ?? row.id)
 }
 
 export function useRefOptions(ref: string | undefined): { value: string; label: string }[] {
@@ -354,7 +350,7 @@ export function useRefOptions(ref: string | undefined): { value: string; label: 
     const list = (meta as unknown as Record<string, Row[]>)[ref] ?? []
     return list.map((row) => ({
       value: String(row.id),
-      label: ref === 'contacts' ? `${(row as Contact).first_name} ${(row as Contact).last_name ?? ''}`.trim() : String((row as { name?: string; number?: string }).name ?? (row as { number?: string }).number ?? row.id),
+      label: ref === 'contacts' ? `${row.first_name} ${row.last_name ?? ''}`.trim() : String(row.name ?? row.number ?? row.id),
     }))
   }, [meta, ref])
 }

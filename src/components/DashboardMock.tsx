@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { BarChart3, Inbox, KanbanSquare, Layers, Target } from 'lucide-react'
 
 import { LogoMark } from './Logo'
-import { cx } from './ui'
+import { cx } from '../lib/cx'
 
 const navItems = [
   { icon: Inbox, label: 'Inbox', count: 4 },

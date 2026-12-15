@@ -1,4 +1,4 @@
-import { cx } from './ui'
+import { cx } from '../lib/cx'
 import { Reveal } from './Reveal'
 
 export function SectionHeading({
