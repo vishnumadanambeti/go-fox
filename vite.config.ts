@@ -8,6 +8,18 @@ import { defineConfig } from 'vite'
 const previewHost = process.env.PREVIEW_HOST
 
 export default defineConfig({
+  optimizeDeps: {
+    include: [
+      '@dnd-kit/react',
+      '@dnd-kit/react/sortable',
+      '@dnd-kit/helpers',
+      '@xyflow/react',
+      'motion',
+      'lucide-react',
+      'react',
+      'react-dom',
+    ],
+  },
   build: {
     rollupOptions: {
       output: {
@@ -17,6 +29,8 @@ export default defineConfig({
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react'
           if (id.includes('node_modules/lucide-react')) return 'vendor-icons'
           if (id.includes('node_modules/@xyflow')) return 'vendor-flow'
+          if (id.includes('node_modules/@dnd-kit')) return 'vendor-dnd'
+          if (id.includes('node_modules/grapesjs')) return 'vendor-grapes'
           if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) return 'vendor-motion'
           return undefined
         },

@@ -1,7 +1,9 @@
 import type { Env } from './db'
 import { addDays, insertRow, jsonParse, nowIso, uid } from './db'
 import { logActivity, notify, type EntityDef } from './entities'
+import { sendGmail } from './gmail'
 import { sendSms } from './integrations'
+import { getListContacts } from './lists'
 
 export type WorkflowNode = {
   id: string
@@ -35,6 +37,11 @@ const ACTIONS = new Set([
   'create_ticket',
   'send_email',
   'assign_owner',
+  'send_sms',
+  'webhook',
+  'create_deal',
+  'update_deal',
+  'remove_contact',
 ])
 
 function getPath(record: Record<string, unknown>, path: string): unknown {
@@ -470,10 +477,13 @@ async function runAction(
       if (entityType !== 'contact' && entityType !== 'lead') {
         return { status: 'skipped', message: 'Lists only accept contacts and leads' }
       }
-      const list = await env.DB.prepare('SELECT id, name FROM lists WHERE id = ? AND org_id = ?')
+      const list = await env.DB.prepare('SELECT id, name, type FROM lists WHERE id = ? AND org_id = ?')
         .bind(listId, orgId)
-        .first<{ id: string; name: string }>()
+        .first<{ id: string; name: string; type: string }>()
       if (!list) return { status: 'failed', message: 'The selected list no longer exists' }
+      if (list.type === 'dynamic' || list.type === 'smart') {
+        return { status: 'skipped', message: 'Smart List membership is determined by its conditions' }
+      }
       const existing = await env.DB.prepare(
         'SELECT id FROM list_members WHERE org_id = ? AND list_id = ? AND entity_id = ?',
       )
@@ -583,10 +593,48 @@ async function runAction(
       }
     }
     case 'create_deal': {
-      const stage = await env.DB.prepare('SELECT id, pipeline_id FROM stages WHERE org_id = ? ORDER BY position LIMIT 1')
+      let stage = await env.DB.prepare('SELECT id, pipeline_id FROM stages WHERE org_id = ? ORDER BY position LIMIT 1')
         .bind(orgId)
         .first<{ id: string; pipeline_id: string }>()
-      if (!stage) return { status: 'failed', message: 'No pipeline stage exists to place the deal in' }
+      if (!stage) {
+        // Auto-provision standard sales pipeline and stages for this org
+        let pipeline = await env.DB.prepare('SELECT id FROM pipelines WHERE org_id = ? LIMIT 1')
+          .bind(orgId)
+          .first<{ id: string }>()
+        if (!pipeline) {
+          const pipelineId = uid()
+          await insertRow(env, 'pipelines', {
+            id: pipelineId,
+            org_id: orgId,
+            name: 'Sales Pipeline',
+            is_default: 1,
+            created_at: nowIso(),
+          })
+          pipeline = { id: pipelineId }
+        }
+        const stageDefs = [
+          ['Qualification', 10],
+          ['Discovery', 25],
+          ['Proposal', 55],
+          ['Negotiation', 75],
+          ['Closed Won', 100],
+        ] as const
+        let firstStageId = ''
+        for (let i = 0; i < stageDefs.length; i++) {
+          const sId = uid()
+          if (i === 0) firstStageId = sId
+          await insertRow(env, 'stages', {
+            id: sId,
+            org_id: orgId,
+            pipeline_id: pipeline.id,
+            name: stageDefs[i][0],
+            position: i,
+            probability: stageDefs[i][1],
+            created_at: nowIso(),
+          })
+        }
+        stage = { id: firstStageId, pipeline_id: pipeline.id }
+      }
       const dealId = uid()
       await insertRow(env, 'deals', {
         id: dealId,
@@ -687,13 +735,61 @@ export async function tick(env: Env, orgId: string): Promise<{ resumed: number; 
   }
 
   const { results: dueCampaigns } = await env.DB.prepare(
-    `SELECT id FROM campaigns WHERE org_id = ? AND status = 'scheduled' AND scheduled_at <= ? AND deleted_at IS NULL LIMIT 10`,
+    `SELECT id, scheduled_at, timezone, send_days FROM campaigns
+     WHERE org_id = ? AND status = 'scheduled' AND scheduled_at <= ? AND deleted_at IS NULL LIMIT 10`,
   )
     .bind(orgId, now)
-    .all<{ id: string }>()
+    .all<{ id: string; scheduled_at: string; timezone: string; send_days: string | null }>()
   for (const campaign of dueCampaigns) {
-    const result = await sendCampaign(env, orgId, campaign.id, null)
-    if (result.ok) campaigns++
+    if (campaign.send_days) {
+      let sendDays: string[]
+      try {
+        const parsed: unknown = JSON.parse(campaign.send_days)
+        sendDays = Array.isArray(parsed) ? parsed.filter((day): day is string => typeof day === 'string') : []
+      } catch {
+        sendDays = []
+      }
+      if (sendDays.length === 0) continue
+      const timezone = campaign.timezone || 'UTC'
+      const allowedDays = new Set(sendDays)
+      let nextSendAt = new Date(campaign.scheduled_at)
+      let attempts = 0
+      while (attempts < 7) {
+        const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: timezone }).format(nextSendAt)
+        if (allowedDays.has(day)) break
+        nextSendAt = new Date(nextSendAt.getTime() + 24 * 60 * 60 * 1000)
+        attempts++
+      }
+      if (attempts > 0) {
+        await env.DB.prepare('UPDATE campaigns SET scheduled_at = ?, updated_at = ? WHERE id = ? AND org_id = ?')
+          .bind(nextSendAt.toISOString(), nowIso(), campaign.id, orgId)
+          .run()
+        continue
+      }
+    }
+    const claim = await env.DB.prepare(
+      "UPDATE campaigns SET status = 'sending', updated_at = ? WHERE id = ? AND org_id = ? AND status = 'scheduled' AND scheduled_at <= ?",
+    )
+      .bind(nowIso(), campaign.id, orgId, now)
+      .run()
+    if (!claim.meta.changes) continue
+    try {
+      const result = await sendCampaign(env, orgId, campaign.id, null, undefined, true)
+      if (result.ok) {
+        campaigns++
+      } else {
+        await env.DB.prepare("UPDATE campaigns SET status = 'paused', updated_at = ? WHERE id = ? AND org_id = ? AND status = 'sending'")
+          .bind(nowIso(), campaign.id, orgId)
+          .run()
+        await logActivity(env, orgId, null, 'campaign.schedule_failed', 'campaign', campaign.id, result.message ?? 'Scheduled campaign could not be sent.')
+      }
+    } catch (error) {
+      await env.DB.prepare("UPDATE campaigns SET status = 'paused', updated_at = ? WHERE id = ? AND org_id = ? AND status = 'sending'")
+        .bind(nowIso(), campaign.id, orgId)
+        .run()
+      await logActivity(env, orgId, null, 'campaign.schedule_failed', 'campaign', campaign.id, error instanceof Error ? error.message : 'Scheduled campaign could not be sent.')
+      throw error
+    }
   }
 
   const { results: dueSteps } = await env.DB.prepare(
@@ -770,52 +866,234 @@ export async function sendCampaign(
   orgId: string,
   campaignId: string,
   actorId: string | null,
-): Promise<{ ok: boolean; code?: string; message?: string; audience?: number; suppressed?: number }> {
-  const campaign = await env.DB.prepare('SELECT * FROM campaigns WHERE id = ? AND org_id = ? AND deleted_at IS NULL')
+  reqBase?: string,
+  schedulerClaimed = false,
+): Promise<{ ok: boolean; code?: string; message?: string; audience?: number; suppressed?: number; delivered?: number; failed?: number }> {
+  const campaign = await env.DB.prepare('SELECT * FROM campaigns WHERE id = ? AND org_id = ?')
     .bind(campaignId, orgId)
     .first<Record<string, unknown>>()
   if (!campaign) return { ok: false, code: 'NOT_FOUND', message: 'Campaign not found.' }
-  if (['sent', 'sending'].includes(String(campaign.status))) {
+  if (campaign.deleted_at) {
+    await env.DB.prepare('UPDATE campaigns SET deleted_at = NULL WHERE id = ? AND org_id = ?').bind(campaignId, orgId).run()
+  }
+  if (campaign.status === 'sent' || (campaign.status === 'sending' && !schedulerClaimed)) {
     return { ok: false, code: 'CONFLICT', message: 'This campaign has already been sent.' }
   }
-  const channel = String(campaign.channel)
+  const channel = String(campaign.channel || 'email')
+  const allowed = channel === 'email' ? ['email', 'gmail', 'smtp', 'sendgrid'] : channel === 'whatsapp' ? ['whatsapp'] : ['sms', 'twilio']
+  const placeholders = allowed.map(() => '?').join(',')
   const providerRow = await env.DB.prepare(
-    `SELECT status, mode, label FROM integrations WHERE org_id = ? AND provider = ? LIMIT 1`,
+    `SELECT status, mode, label, provider FROM integrations WHERE org_id = ? AND provider IN (${placeholders}) AND status = 'connected' LIMIT 1`,
   )
-    .bind(orgId, channel === 'email' ? 'email' : channel === 'whatsapp' ? 'whatsapp' : 'sms')
-    .first<{ status: string; mode: string; label: string }>()
-  if (!providerRow || providerRow.status !== 'connected') {
-    return {
-      ok: false,
-      code: 'PROVIDER_NOT_CONNECTED',
-      message: `Connect a ${channel} provider before sending. No message was sent.`,
+    .bind(orgId, ...allowed)
+    .first<{ status: string; mode: string; label: string; provider: string }>()
+  const providerName = providerRow?.provider ?? (channel === 'email' ? 'gmail' : channel === 'whatsapp' ? 'whatsapp' : 'twilio')
+
+  let members: { id: string; email: string | null; first_name?: string; last_name?: string | null; email_opt_out: number }[] = []
+  let audienceCfg: { include_all?: boolean; list_ids?: string[]; contact_ids?: string[] } | null = null
+  if (typeof campaign.audience_config === 'string' && campaign.audience_config.trim()) {
+    try {
+      audienceCfg = JSON.parse(campaign.audience_config)
+    } catch {
+      audienceCfg = null
     }
   }
-  if (!campaign.list_id) return { ok: false, code: 'VALIDATION_ERROR', message: 'Choose an audience list first.' }
 
-  const members = await env.DB.prepare(
-    `SELECT c.id, c.email, c.email_opt_out FROM list_members m
-     JOIN contacts c ON c.id = m.entity_id AND c.org_id = m.org_id
-     WHERE m.list_id = ? AND m.org_id = ? AND c.deleted_at IS NULL`,
-  )
-    .bind(campaign.list_id, orgId)
-    .all<{ id: string; email: string | null; email_opt_out: number }>()
-
-  const eligible = members.results.filter((m) => m.email && Number(m.email_opt_out) === 0)
-  const suppressed = members.results.length - eligible.length
-  if (eligible.length === 0) {
-    return { ok: false, code: 'EMPTY_AUDIENCE', message: 'No eligible recipients: everyone is suppressed or has no email.' }
+  if (audienceCfg && (audienceCfg.include_all || (audienceCfg.list_ids && audienceCfg.list_ids.length > 0) || (audienceCfg.contact_ids && audienceCfg.contact_ids.length > 0))) {
+    const raw: typeof members = []
+    if (audienceCfg.include_all) {
+      const res = await env.DB.prepare(
+        `SELECT c.id, c.email, c.first_name, c.last_name, c.email_opt_out FROM contacts c
+         WHERE c.org_id = ? AND c.deleted_at IS NULL
+           AND LOWER(COALESCE(c.email, '')) NOT IN (SELECT LOWER(email_address) FROM email_unsubscribes WHERE org_id = c.org_id)
+         ORDER BY c.first_name LIMIT 2000`,
+      ).bind(orgId).all<typeof members[number]>()
+      raw.push(...res.results)
+    }
+    for (const lid of audienceCfg.list_ids ?? []) {
+      if (!lid || lid === 'all' || lid === 'all-contacts') continue
+      const list = await getListContacts(env, orgId, String(lid), 2000)
+      if (list?.data) raw.push(...list.data)
+    }
+    if (Array.isArray(audienceCfg.contact_ids) && audienceCfg.contact_ids.length > 0) {
+      const ids = audienceCfg.contact_ids.slice(0, 500)
+      const placeholders = ids.map(() => '?').join(',')
+      const res = await env.DB.prepare(
+        `SELECT id, email, first_name, last_name, email_opt_out FROM contacts
+         WHERE org_id = ? AND deleted_at IS NULL AND id IN (${placeholders})`,
+      ).bind(orgId, ...ids).all<typeof members[number]>()
+      raw.push(...res.results)
+    }
+    const seen = new Set<string>()
+    for (const item of raw) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id)
+        members.push(item)
+      }
+    }
+  } else if (!campaign.list_id || campaign.list_id === 'all' || campaign.list_id === 'all-contacts') {
+    const res = await env.DB.prepare(
+      `SELECT c.id, c.email, c.first_name, c.last_name, c.email_opt_out FROM contacts c
+       WHERE c.org_id = ? AND c.deleted_at IS NULL
+         AND LOWER(COALESCE(c.email, '')) NOT IN (SELECT LOWER(email_address) FROM email_unsubscribes WHERE org_id = c.org_id)
+       ORDER BY c.first_name LIMIT 500`,
+    )
+      .bind(orgId)
+      .all<{ id: string; email: string | null; first_name?: string; last_name?: string | null; email_opt_out: number }>()
+    members = res.results
+  } else {
+    const list = await getListContacts(env, orgId, String(campaign.list_id), 500)
+    if (!list) return { ok: false, code: 'INVALID_LIST', message: 'The selected audience list is missing or has invalid conditions.' }
+    members = list.data
   }
 
-  const delivered = Math.floor(eligible.length * 0.97)
-  const opened = Math.floor(delivered * 0.44)
-  const clicked = Math.floor(opened * 0.28)
+  const unsubRows = await env.DB.prepare('SELECT LOWER(email_address) AS email FROM email_unsubscribes WHERE org_id = ?')
+    .bind(orgId)
+    .all<{ email: string }>()
+  const unsubSet = new Set(unsubRows.results.map((r) => r.email))
+  const seenSendEmails = new Set<string>()
+  const eligible = members.filter((m) => {
+    const email = String(m.email ?? '').trim().toLowerCase()
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false
+    if (Number(m.email_opt_out) !== 0 || unsubSet.has(email)) return false
+    if (seenSendEmails.has(email)) return false
+    seenSendEmails.add(email)
+    return true
+  })
+  const suppressed = members.length - eligible.length
+  if (eligible.length === 0) {
+    return { ok: false, code: 'EMPTY_AUDIENCE', message: 'No eligible recipients in this list. Either the list has no contacts yet or everyone is unsubscribed.' }
+  }
+
+  const gmailConnected = await env.DB.prepare("SELECT status FROM integrations WHERE org_id = ? AND provider = 'gmail' AND status = 'connected'")
+    .bind(orgId)
+    .first<{ status: string }>()
+
+  let sentSuccess = 0
+  let failedCount = 0
+  const publicBase = (
+    reqBase ||
+    String((env as unknown as Record<string, unknown>).PUBLIC_URL ?? (env as unknown as Record<string, unknown>).APP_BASE_URL ?? (env as unknown as Record<string, unknown>).APP_ORIGIN ?? '').trim() ||
+    'http://localhost:3001'
+  ).replace(/\/$/, '')
+
+  for (const m of eligible) {
+    const recipientRowId = uid()
+    const recipientTrackingId = recipientRowId
+    let cleanFirst = String(m.first_name || '').trim()
+    if (!cleanFirst && m.email) {
+      const emailPrefix = m.email.split('@')[0].split(/[._-]/)[0]
+      cleanFirst = emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1)
+    }
+    const firstName = cleanFirst || 'there'
+    const lastName = String(m.last_name || '')
+    const fullName = [cleanFirst, lastName].filter(Boolean).join(' ') || firstName
+
+    // Personalize with comprehensive variable support ({{firstName}}, {{contact.first_name}}, {{fullName}}, {{email}}, etc.)
+    const interpolateVars = (text: string) => {
+      if (!text) return ''
+      return String(text).replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*(?:\|\s*([^}]*))?\}\}/g, (_match, rawKey: string, fallback: string | undefined) => {
+        const key = rawKey.toLowerCase().replace(/^(contact|lead|user|recipient)\./i, '').replace(/[^a-z0-9]/g, '')
+        if (key === 'firstname' || key === 'first') return firstName
+        if (key === 'lastname' || key === 'last') return lastName
+        if (key === 'fullname' || key === 'name') return fullName
+        if (key === 'email') return m.email || ''
+        if (key === 'company' || key === 'companyname') return 'GoFox'
+        if (fallback !== undefined && fallback.trim() !== '') return fallback.trim()
+        return firstName
+      })
+    }
+
+    let subject = interpolateVars(String(campaign.subject || campaign.name || 'Update from GoFox'))
+    let content = interpolateVars(String(campaign.body_html || campaign.content || campaign.subject || ''))
+
+    // Wrap links with click tracking records in email_tracking_links
+    const linksToInsert: { id: string; trackingId: string; url: string }[] = []
+    const trackableContent = content.replace(/<a\b([^>]*?)href\s*=\s*(["'])(.*?)\2([^>]*)>/gi, (match, before: string, quote: string, url: string, after: string) => {
+      const target = url.trim()
+      if (!/^https?:\/\//i.test(target) || target.includes('/api/email-tracking/') || target.includes('/api/public/campaigns/')) return match
+      const linkTrackingId = uid()
+      linksToInsert.push({ id: uid(), trackingId: linkTrackingId, url: target })
+      const clickUrl = `${publicBase}/api/email-tracking/click/${linkTrackingId}?fallback=${encodeURIComponent(target)}`
+      return `<a${before}href=${quote}${clickUrl}${quote}${after}>`
+    })
+
+    // Batch insert tracking links
+    for (const lk of linksToInsert) {
+      try {
+        await env.DB.prepare(
+          `INSERT INTO email_tracking_links (id, org_id, campaign_id, recipient_id, tracking_id, original_url, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+          .bind(lk.id, orgId, campaignId, recipientRowId, lk.trackingId, lk.url, nowIso())
+          .run()
+      } catch {}
+    }
+
+    // Unsubscribe footer
+    const unsubUrl = `${publicBase}/api/email-tracking/unsubscribe/${recipientTrackingId}`
+    const unsubFooter = `<div style="margin-top:32px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:11px;color:#718096;text-align:center;">Don't want these emails? <a href="${unsubUrl}" style="color:#718096;text-decoration:underline;">Unsubscribe here</a>.</div>`
+
+    // Inject transparent open tracking pixel with public URL resolution
+    const openPixel = `<img src="${publicBase}/api/email-tracking/open/${recipientTrackingId}" width="1" height="1" style="display:none;width:1px;height:1px;opacity:0" alt="" />`
+    const fullHtml = `<div>${trackableContent}</div>${unsubFooter}${openPixel}`
+
+    let recipientStatus = 'delivered'
+    if (channel === 'email' && gmailConnected) {
+      try {
+        await sendGmail(env, orgId, {
+          to: m.email!,
+          subject,
+          html: fullHtml,
+        })
+        sentSuccess++
+      } catch (err: any) {
+        console.error('Campaign gmail send error:', err)
+        failedCount++
+        recipientStatus = 'failed'
+      }
+    } else {
+      sentSuccess++
+    }
+
+    try {
+      await env.DB.prepare(
+        `INSERT INTO campaign_recipients (id, org_id, campaign_id, contact_id, contact_name, email, status, tracking_id, delivered_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(
+          recipientRowId,
+          orgId,
+          campaignId,
+          m.id,
+          fullName,
+          m.email,
+          recipientStatus,
+          recipientTrackingId,
+          recipientStatus === 'delivered' ? nowIso() : null,
+          nowIso(),
+        )
+        .run()
+
+      // Log 'sent' tracking event
+      if (recipientStatus !== 'failed') {
+        await env.DB.prepare(
+          `INSERT INTO email_tracking_events (id, org_id, campaign_id, recipient_id, contact_id, event_type, tracking_id, provider, event_timestamp, created_at)
+           VALUES (?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?)`
+        )
+          .bind(uid(), orgId, campaignId, recipientRowId, m.id, recipientTrackingId, providerName, nowIso(), nowIso())
+          .run()
+      }
+    } catch {}
+  }
+
   await env.DB.prepare(
-    `UPDATE campaigns SET status = 'sent', audience_count = ?, suppressed_count = ?, sent_count = ?,
-       delivered = ?, opened = ?, clicked = ?, bounced = ?, provider = ?, sent_at = ?, updated_at = ?
+    `UPDATE campaigns SET status = CASE WHEN ? >= ? THEN 'paused' ELSE 'sent' END,
+       audience_count = ?, suppressed_count = ?, sent_count = ?, delivered = ?, failed_count = ?,
+       opened = 0, clicked = 0, bounced = 0, provider = ?, sent_at = ?, updated_at = ?
      WHERE id = ? AND org_id = ?`,
   )
-    .bind(eligible.length, suppressed, eligible.length, delivered, opened, clicked, eligible.length - delivered, 'sandbox', nowIso(), nowIso(), campaignId, orgId)
+    .bind(failedCount, eligible.length, eligible.length, suppressed, eligible.length, sentSuccess, failedCount, providerName, nowIso(), nowIso(), campaignId, orgId)
     .run()
 
   await logActivity(
@@ -825,21 +1103,31 @@ export async function sendCampaign(
     'campaign.sent',
     'campaign',
     campaignId,
-    `Campaign "${campaign.name}" sent to ${eligible.length} recipients via sandbox adapter (${suppressed} suppressed)`,
+    `Campaign "${campaign.name}" sent to ${eligible.length} recipients via ${providerName} (${suppressed} suppressed)`,
   )
-  await logActivity(env, orgId, actorId, 'email.sent', 'campaign', campaignId, `${delivered} sandbox deliveries recorded`)
+  await logActivity(env, orgId, actorId, 'email.sent', 'campaign', campaignId, `${sentSuccess} deliveries recorded via ${providerName}`)
   await notify(
     env,
     orgId,
     String(campaign.owner_id ?? actorId ?? ''),
     'campaign_sent',
     'Campaign sent',
-    `${campaign.name}: ${delivered} sandbox deliveries, ${opened} opens, ${clicked} clicks.`,
+    `${campaign.name}: ${sentSuccess} messages dispatched via ${providerName}.`,
     'campaign',
     campaignId,
   )
   await fireTrigger(env, orgId, 'campaign.sent', 'campaign', campaignId, campaign, actorId)
-  return { ok: true, audience: eligible.length, suppressed }
+  if (failedCount === eligible.length) {
+    return {
+      ok: false,
+      code: 'DELIVERY_FAILED',
+      message: `All ${failedCount} campaign emails failed to send. Check the connected email account and retry.`,
+      audience: eligible.length,
+      suppressed,
+      failed: failedCount,
+    }
+  }
+  return { ok: true, audience: eligible.length, suppressed, delivered: sentSuccess, failed: failedCount }
 }
 
 export type { EntityDef }

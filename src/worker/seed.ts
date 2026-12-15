@@ -131,6 +131,8 @@ export async function seed(env: Env) {
         state: null,
         postal_code: String(90000 + i * 13),
         country,
+        size: pick(['1-10', '11-50', '51-200', '201-500', '500+']),
+        rating: pick([3.5, 4, 4.5, 5]),
         owner_id: allReps[i % allReps.length],
         description: `${name} is an established ${industry.toLowerCase()} organisation evaluating GoFox for its revenue and support teams.`,
         tags: ['customer', industry.toLowerCase()].join(','),
@@ -205,6 +207,10 @@ export async function seed(env: Env) {
       owner_id: allReps[i % allReps.length],
       score: 20 + Math.floor(rand() * 70),
       priority: pick(['low', 'medium', 'high']),
+      lead_type: i % 4 === 0 ? 'organization' : 'person',
+      value: (10 + Math.floor(rand() * 40)) * 500,
+      currency: 'USD',
+      industry: pick(['Logistics', 'Healthcare', 'Software', 'Manufacturing', 'Robotics']),
       address: null,
       website: null,
       description: 'Inbound enquiry captured from the pricing page.',
@@ -451,22 +457,6 @@ export async function seed(env: Env) {
   )
 
   // ------------------------------------------------------------ marketing data
-  const templateRows = ['Welcome — product tour', 'Quarterly product update', 'Renewal reminder', 'Webinar invite', 'Trial day 3 nudge'].map(
-    (name, i) => ({
-      id: uid(),
-      org_id: orgId,
-      name,
-      category: pick(['Lifecycle', 'Announcement', 'Sales']),
-      subject: i === 0 ? 'Welcome to {{company_name}} 👋' : `${name.split(' — ')[0]} for {{first_name}}`,
-      preview_text: 'A short, useful note from the Northwind team.',
-      body: `<p>Hi {{first_name}},</p><p>${name}. Reply to this email if you would like a walkthrough.</p><p>— The team</p><p style="color:#888;font-size:12px">Unsubscribe: {{unsubscribe_url}}</p>`,
-      status: 'active',
-      owner_id: userIds.marketer,
-      created_at: iso(addDays(now, -70 + i * 4)),
-      updated_at: iso(addDays(now, -4)),
-    }),
-  )
-  await insertMany(env, 'email_templates', templateRows)
 
   const listIds: string[] = []
   const listDefs = [
@@ -516,7 +506,6 @@ export async function seed(env: Env) {
       channel: 'email',
       status: 'sent',
       list_id: listIds[0],
-      template_id: templateRows[1].id,
       subject: 'What shipped in October',
       sent_count: 1200,
       delivered: 1164,
@@ -530,7 +519,6 @@ export async function seed(env: Env) {
       channel: 'email',
       status: 'sent',
       list_id: listIds[2],
-      template_id: templateRows[3].id,
       subject: 'Live: automate your follow-ups in 30 minutes',
       sent_count: 640,
       delivered: 624,
@@ -544,7 +532,6 @@ export async function seed(env: Env) {
       channel: 'email',
       status: 'scheduled',
       list_id: listIds[3],
-      template_id: templateRows[2].id,
       subject: 'Your renewal is coming up',
       sent_count: 0,
       scheduled_at: iso(addDays(now, 3)),
@@ -554,7 +541,6 @@ export async function seed(env: Env) {
       channel: 'email',
       status: 'draft',
       list_id: listIds[4],
-      template_id: templateRows[4].id,
       subject: 'Need a hand getting set up?',
     },
     {
@@ -569,7 +555,6 @@ export async function seed(env: Env) {
       channel: 'email',
       status: 'paused',
       list_id: listIds[1],
-      template_id: templateRows[0].id,
       subject: 'Still interested in a walkthrough?',
     },
   ].map((c) => ({
@@ -581,7 +566,7 @@ export async function seed(env: Env) {
     category: 'Marketing',
     sender: 'Northwind <hello@northwind.example.com>',
     list_id: c.list_id,
-    template_id: c.template_id ?? null,
+    template_id: null,
     subject: c.subject ?? null,
     content: null,
     scheduled_at: c.scheduled_at ?? null,

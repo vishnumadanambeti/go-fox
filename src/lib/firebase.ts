@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   getAuth,
   getRedirectResult,
+  sendPasswordResetEmail,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -15,27 +16,16 @@ import {
  * These values are public identifiers that ship inside every Firebase web client — they are not
  * secrets. Access is controlled by Firebase Security Rules, by the authorised-domain list in
  * Firebase Authentication, and (recommended) by an HTTP-referrer restriction on the API key in
- * Google Cloud Console. All values must be provided via VITE_FIREBASE_* build-time variables.
+ * Google Cloud Console. Override any value with a VITE_FIREBASE_* build-time variable.
  */
 export const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
-}
-
-// Validate required Firebase configuration at build time
-if (!firebaseConfig.apiKey) {
-  throw new Error('VITE_FIREBASE_API_KEY environment variable is required')
-}
-if (!firebaseConfig.authDomain) {
-  throw new Error('VITE_FIREBASE_AUTH_DOMAIN environment variable is required')
-}
-if (!firebaseConfig.projectId) {
-  throw new Error('VITE_FIREBASE_PROJECT_ID environment variable is required')
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyDnd3_rhaFXrA1OQrxWpcUf9q92_O-ZLGs',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'crm-app-dc6d5.firebaseapp.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? 'crm-app-dc6d5',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'crm-app-dc6d5.firebasestorage.app',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_SENDER_ID ?? '1021642655900',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID ?? '1:1021642655900:web:aa5cddc02b3d1cfd8d4559',
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ?? 'G-EZ744ND1VT',
 }
 
 let app: FirebaseApp | null = null
@@ -93,6 +83,17 @@ export async function firebaseSignOut(): Promise<void> {
   if (auth) await signOut(auth).catch(() => undefined)
 }
 
+/** Triggers a real Firebase Authentication password-reset email. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  const cleanEmail = email.trim()
+  const actionUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined
+  await sendPasswordResetEmail(
+    firebaseAuth(),
+    cleanEmail,
+    actionUrl ? { url: actionUrl, handleCodeInApp: false } : undefined,
+  )
+}
+
 /** Human-readable messages for the Firebase error codes a user can actually hit. */
 export function firebaseErrorText(error: unknown): string {
   const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : ''
@@ -112,6 +113,14 @@ export function firebaseErrorText(error: unknown): string {
       return 'That email already exists with a different sign-in method.'
     case 'auth/too-many-requests':
       return 'Too many attempts. Wait a moment and try again.'
+    case 'auth/invalid-email':
+    case 'auth/missing-email':
+      return 'Enter a valid email address.'
+    case 'auth/user-not-found':
+      return 'No Firebase Auth user found for this email address.'
+    case 'auth/unauthorized-continue-uri':
+    case 'auth/invalid-continue-uri':
+      return 'The password-reset redirect URL is not authorised in Firebase Authentication → Settings → Authorised domains.'
     default:
       return error instanceof Error ? error.message : 'Google sign-in failed.'
   }
