@@ -1,11 +1,30 @@
+const CURRENCY_LOCALES: Record<string, string> = {
+  USD: 'en-US',
+  INR: 'en-IN',
+  EUR: 'en-IE',
+  GBP: 'en-GB',
+  AED: 'en-AE',
+  CAD: 'en-CA',
+  AUD: 'en-AU',
+  SGD: 'en-SG',
+  JPY: 'ja-JP',
+}
+
 export function money(value: unknown, currency = 'USD', compact = false): string {
   const amount = Number(value ?? 0)
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    notation: compact && Math.abs(amount) >= 10_000 ? 'compact' : 'standard',
-    maximumFractionDigits: compact ? 1 : 2,
-  }).format(amount)
+  const code = String(currency || 'USD').toUpperCase()
+  const locale = CURRENCY_LOCALES[code] || 'en-US'
+  const zeroDec = code === 'JPY'
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: code,
+      notation: compact && Math.abs(amount) >= 10_000 ? 'compact' : 'standard',
+      maximumFractionDigits: zeroDec ? 0 : compact ? 1 : 2,
+    }).format(amount)
+  } catch {
+    return `${code} ${amount.toFixed(2)}`
+  }
 }
 
 export function number(value: unknown): string {

@@ -3,7 +3,7 @@ import { setCookie, deleteCookie } from 'hono/cookie'
 import type { Env } from './db'
 import { nowIso, uid } from './db'
 
-export type Role = 'owner' | 'admin' | 'manager' | 'sales' | 'marketer' | 'support'
+export type Role = 'platform_admin' | 'owner' | 'admin' | 'manager' | 'sales' | 'marketer' | 'support'
 
 export type SessionUser = {
   id: string
@@ -12,7 +12,10 @@ export type SessionUser = {
   name: string
   role: Role
   title: string | null
+  phone?: string | null
   avatar_hue: number
+  avatar_url?: string | null
+  photo_url?: string | null
   theme: string
   locale: string
   timezone: string | null
@@ -24,6 +27,22 @@ export type SessionUser = {
 export type Vars = { user: SessionUser }
 
 const ROLE_PERMS: Record<Role, string[]> = {
+  platform_admin: [
+    'platform.*',
+    'platform.organizations.read',
+    'platform.organizations.write',
+    'platform.subscriptions.read',
+    'platform.subscriptions.write',
+    'platform.plans.read',
+    'platform.plans.write',
+    'platform.billing.read',
+    'platform.billing.write',
+    'platform.audit.read',
+    'platform.security.read',
+    'platform.security.write',
+    'platform.health.read',
+    'platform.impersonate',
+  ],
   owner: ['*'],
   admin: [
     'crm.write', 'marketing.write', 'sales.write', 'support.write', 'finance.write',
@@ -34,9 +53,9 @@ const ROLE_PERMS: Record<Role, string[]> = {
     'crm.write', 'marketing.write', 'sales.write', 'support.write', 'workflows.write',
     'data.delete', 'data.export', 'audit.read', 'ai.use',
   ],
-  sales: ['crm.write', 'sales.write', 'workflows.write', 'ai.use'],
-  marketer: ['crm.write', 'marketing.write', 'workflows.write', 'ai.use'],
-  support: ['crm.write', 'support.write', 'ai.use'],
+  sales: ['crm.write', 'sales.write', 'workflows.write', 'data.delete', 'ai.use'],
+  marketer: ['crm.write', 'marketing.write', 'workflows.write', 'data.delete', 'ai.use'],
+  support: ['crm.write', 'support.write', 'data.delete', 'ai.use'],
 }
 
 export function can(role: Role, permission: string): boolean {
@@ -45,6 +64,7 @@ export function can(role: Role, permission: string): boolean {
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
+  platform_admin: 'Platform Administrator',
   owner: 'Account owner',
   admin: 'Administrator',
   manager: 'Manager',
@@ -88,6 +108,51 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0
 }
 
+export async function encryptSecret(secretKey: string, plaintext: string): Promise<string> {
+  const enc = new TextEncoder()
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secretKey.padEnd(32, '0').slice(0, 32)),
+    { name: 'AES-GCM' },
+    false,
+    ['encrypt'],
+  )
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const encrypted = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv },
+    keyMaterial,
+    enc.encode(plaintext),
+  )
+  const combined = new Uint8Array(iv.length + encrypted.byteLength)
+  combined.set(iv, 0)
+  combined.set(new Uint8Array(encrypted), iv.length)
+  return btoa(String.fromCharCode(...combined))
+}
+
+export async function decryptSecret(secretKey: string, ciphertext: string): Promise<string | null> {
+  try {
+    const raw = Uint8Array.from(atob(ciphertext), (c) => c.charCodeAt(0))
+    const iv = raw.slice(0, 12)
+    const data = raw.slice(12)
+    const enc = new TextEncoder()
+    const keyMaterial = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(secretKey.padEnd(32, '0').slice(0, 32)),
+      { name: 'AES-GCM' },
+      false,
+      ['decrypt'],
+    )
+    const decrypted = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      keyMaterial,
+      data,
+    )
+    return new TextDecoder().decode(decrypted)
+  } catch {
+    return null
+  }
+}
+
 export const SESSION_COOKIE = 'gofox_session'
 const SESSION_DAYS = 7
 
@@ -118,7 +183,7 @@ export function clearSessionCookie(c: Context) {
 }
 
 const USER_SELECT = `
-  SELECT u.id, u.org_id, u.email, u.name, u.role, u.title, u.avatar_hue, u.theme, u.locale,
+  SELECT u.id, u.org_id, u.email, u.name, u.role, u.title, u.avatar_hue, u.avatar_url, u.avatar_url AS photo_url, u.theme, u.locale,
          u.timezone, o.name AS org_name, o.currency, o.timezone AS org_timezone
   FROM users u JOIN orgs o ON o.id = u.org_id
   WHERE u.status = 'active'`
@@ -139,9 +204,11 @@ export async function resolveUser(env: Env, request: Request): Promise<SessionUs
   const token = readCookie(request, SESSION_COOKIE) || bearer
   if (!token) return null
   const hash = await sha256(token)
+
+  // 1. First check regular tenant users
   const row = await env.DB.prepare(
     `SELECT s.expires_at AS session_expires, u.id, u.org_id, u.email, u.name, u.role, u.title,
-            u.avatar_hue, u.theme, u.locale, u.timezone, o.name AS org_name, o.currency,
+            u.avatar_hue, u.avatar_url, u.avatar_url AS photo_url, u.theme, u.locale, u.timezone, o.name AS org_name, o.currency,
             o.timezone AS org_timezone
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -151,11 +218,36 @@ export async function resolveUser(env: Env, request: Request): Promise<SessionUs
   )
     .bind(hash)
     .first<SessionUser & { session_expires: string }>()
-  if (!row) return null
-  if (new Date(row.session_expires).getTime() < Date.now()) return null
-  const { session_expires: _drop, ...user } = row
-  void _drop
-  return user
+
+  if (row) {
+    if (new Date(row.session_expires).getTime() < Date.now()) return null
+    const { session_expires: _drop, ...user } = row
+    void _drop
+    return user
+  }
+
+  // 2. Check platform administrators (Super Admin)
+  const adminRow = await env.DB.prepare(
+    `SELECT s.expires_at AS session_expires, a.id, 'platform' AS org_id, a.email, a.name, 'platform_admin' AS role,
+            'Platform Administrator' AS title, '#FF641E' AS avatar_hue, NULL AS avatar_url, NULL AS photo_url,
+            'system' AS theme, 'en' AS locale, 'UTC' AS timezone, 'GoFox Platform' AS org_name, 'USD' AS currency,
+            'UTC' AS org_timezone
+     FROM sessions s
+     JOIN platform_admins a ON a.id = s.user_id
+     WHERE s.token_hash = ? AND a.status = 'active'
+     LIMIT 1`,
+  )
+    .bind(hash)
+    .first<SessionUser & { session_expires: string }>()
+
+  if (adminRow) {
+    if (new Date(adminRow.session_expires).getTime() < Date.now()) return null
+    const { session_expires: _drop, ...adminUser } = adminRow
+    void _drop
+    return adminUser
+  }
+
+  return null
 }
 
 /** Login check: password hash + active status + tenant context. */

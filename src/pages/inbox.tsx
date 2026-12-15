@@ -124,7 +124,7 @@ export function InboxPage() {
   const pages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col bg-canvas p-4 sm:p-5 space-y-4">
       <PageHeader
         title="Inbox"
         subtitle={connected ? `${gmail?.account} · ${gmail?.counts?.inbox ?? 0} inbox · ${gmail?.counts?.sent ?? 0} sent` : 'Connect a mailbox to synchronise real email'}
@@ -167,7 +167,7 @@ export function InboxPage() {
           </Card>
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] rounded-[24px] border border-line bg-surface overflow-hidden shadow-xs">
           <div className="flex min-h-0 flex-col border-r border-line bg-surface">
             <div className="flex items-center gap-2 border-b border-line px-3 py-2">
               <div className="flex items-center gap-1 rounded-lg border border-line bg-surface-2 p-0.5">

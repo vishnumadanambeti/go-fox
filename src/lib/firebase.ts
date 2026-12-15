@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   getAuth,
   getRedirectResult,
+  sendPasswordResetEmail,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -82,6 +83,17 @@ export async function firebaseSignOut(): Promise<void> {
   if (auth) await signOut(auth).catch(() => undefined)
 }
 
+/** Triggers a real Firebase Authentication password-reset email. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  const cleanEmail = email.trim()
+  const actionUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined
+  await sendPasswordResetEmail(
+    firebaseAuth(),
+    cleanEmail,
+    actionUrl ? { url: actionUrl, handleCodeInApp: false } : undefined,
+  )
+}
+
 /** Human-readable messages for the Firebase error codes a user can actually hit. */
 export function firebaseErrorText(error: unknown): string {
   const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : ''
@@ -101,6 +113,14 @@ export function firebaseErrorText(error: unknown): string {
       return 'That email already exists with a different sign-in method.'
     case 'auth/too-many-requests':
       return 'Too many attempts. Wait a moment and try again.'
+    case 'auth/invalid-email':
+    case 'auth/missing-email':
+      return 'Enter a valid email address.'
+    case 'auth/user-not-found':
+      return 'No Firebase Auth user found for this email address.'
+    case 'auth/unauthorized-continue-uri':
+    case 'auth/invalid-continue-uri':
+      return 'The password-reset redirect URL is not authorised in Firebase Authentication → Settings → Authorised domains.'
     default:
       return error instanceof Error ? error.message : 'Google sign-in failed.'
   }

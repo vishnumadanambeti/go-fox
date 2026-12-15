@@ -63,18 +63,20 @@ export const ENTITIES: Record<string, EntityDef> = {
     singular: 'Company',
     module: 'crm',
     permission: 'crm.write',
-    search: ['name', 'domain', 'industry', 'city', 'email'],
+    search: ['name', 'domain', 'industry', 'city', 'email', 'phone'],
     sort: 'created_at',
     dir: 'desc',
     detailPath: '/companies',
     softDelete: true,
     unique: [{ columns: ['name'], label: 'company name' }],
-    filters: ['status', 'industry', 'country'],
-    list: ['name', 'domain', 'industry', 'city', 'country', 'status', 'updated_at'],
+    filters: ['status', 'industry', 'size', 'country'],
+    list: ['name', 'email', 'domain', 'industry', 'size', 'phone', 'tags'],
     fields: [
       { key: 'name', label: 'Company name', required: true, half: true },
       { key: 'domain', label: 'Website / domain', half: true, placeholder: 'acme.com' },
-      { key: 'industry', label: 'Industry', half: true },
+      { key: 'industry', label: 'Industry', half: true, type: 'select', options: ['Logistics', 'Manufacturing', 'Healthcare', 'Financial Services', 'Robotics', 'Media', 'Software', 'Food & Beverage', 'Construction', 'Energy', 'Retail', 'Travel', 'Other'] },
+      { key: 'size', label: 'Company size', half: true, type: 'select', options: ['1-10', '11-50', '51-200', '201-500', '500+'] },
+      { key: 'rating', label: 'Rating (1-5)', type: 'number', half: true },
       { key: 'phone', label: 'Phone', type: 'tel', half: true },
       { key: 'email', label: 'Email', type: 'email', half: true },
       { key: 'status', label: 'Status', type: 'select', options: ['active', 'prospect', 'churned'], half: true },
@@ -118,6 +120,8 @@ export const ENTITIES: Record<string, EntityDef> = {
       { key: 'address', label: 'Address', half: true },
       { key: 'city', label: 'City', half: true },
       { key: 'country', label: 'Country', half: true },
+      { key: 'photo_url', label: 'Photo' },
+      { key: 'avatar_url', label: 'Avatar' },
       { key: 'description', label: 'Notes', type: 'textarea' },
     ],
     transform: (v) => ({ ...v, email_opt_out: v.email_opt_out ? 1 : 0 }),
@@ -128,29 +132,36 @@ export const ENTITIES: Record<string, EntityDef> = {
     singular: 'Lead',
     module: 'crm',
     permission: 'crm.write',
-    search: ['first_name', 'last_name', 'email', 'company_name', 'phone'],
+    search: ['first_name', 'last_name', 'email', 'company_name', 'phone', 'industry'],
     sort: 'created_at',
     dir: 'desc',
     detailPath: '/leads',
     softDelete: true,
-    filters: ['status', 'source', 'priority'],
-    list: ['first_name', 'last_name', 'company_name', 'email', 'source', 'status', 'score', 'owner_id', 'created_at'],
+    filters: ['status', 'source', 'priority', 'lead_type'],
+    list: ['first_name', 'last_name', 'company_name', 'email', 'phone', 'source', 'status', 'score', 'owner_id', 'created_at'],
     fields: [
+      { key: 'lead_type', label: 'Lead type', type: 'select', options: ['person', 'organization'], half: true },
       { key: 'first_name', label: 'First name', required: true, half: true },
       { key: 'last_name', label: 'Last name', half: true },
       { key: 'email', label: 'Email', type: 'email', half: true },
       { key: 'phone', label: 'Phone', type: 'tel', half: true },
       { key: 'company_name', label: 'Company', half: true },
       { key: 'job_title', label: 'Job title', half: true },
+      { key: 'industry', label: 'Industry', half: true },
       { key: 'source', label: 'Source', type: 'select', options: ['Website form', 'Outbound', 'Referral', 'Webinar', 'LinkedIn', 'Google Ads', 'Manual'], half: true },
       { key: 'status', label: 'Status', type: 'select', options: ['new', 'contacted', 'qualified', 'unqualified', 'converted'], half: true },
       { key: 'priority', label: 'Priority', type: 'select', options: PRIORITY, half: true },
+      { key: 'value', label: 'Lead value', type: 'money', half: true },
+      { key: 'currency', label: 'Currency', type: 'select', options: ['USD', 'EUR', 'GBP', 'INR', 'AED'], half: true },
       { key: 'score', label: 'Score', type: 'number', half: true },
+      { key: 'birthday', label: 'Date of birth', type: 'date', half: true },
       { key: 'owner_id', label: 'Owner', type: 'ref', ref: 'users', half: true },
       { key: 'opt_out', label: 'Opted out of marketing', type: 'checkbox', half: true },
       { key: 'tags', label: 'Tags', type: 'tags', half: true },
       { key: 'website', label: 'Website', type: 'url', half: true },
       { key: 'address', label: 'Address', half: true },
+      { key: 'photo_url', label: 'Photo' },
+      { key: 'avatar_url', label: 'Avatar' },
       { key: 'description', label: 'Description', type: 'textarea' },
     ],
     transform: (v) => ({ ...v, opt_out: v.opt_out ? 1 : 0 }),
@@ -164,6 +175,7 @@ export const ENTITIES: Record<string, EntityDef> = {
     search: ['name', 'category', 'description'],
     sort: 'created_at',
     dir: 'desc',
+    detailPath: '/lists',
     softDelete: true,
     unique: [{ columns: ['name'], label: 'list name' }],
     list: ['name', 'category', 'type', 'owner_id', 'created_at'],
@@ -171,6 +183,7 @@ export const ENTITIES: Record<string, EntityDef> = {
       { key: 'name', label: 'List name', required: true },
       { key: 'category', label: 'Category', half: true },
       { key: 'type', label: 'Type', type: 'select', options: ['static', 'dynamic'], half: true },
+      { key: 'criteria', label: 'Criteria', type: 'json' },
       { key: 'owner_id', label: 'Owner', type: 'ref', ref: 'users', half: true },
       { key: 'description', label: 'Description', type: 'textarea' },
     ],
@@ -366,13 +379,16 @@ export const ENTITIES: Record<string, EntityDef> = {
       { key: 'channel', label: 'Channel', type: 'select', options: ['email', 'sms', 'whatsapp'], half: true },
       { key: 'category', label: 'Category', half: true },
       { key: 'list_id', label: 'Audience list', type: 'ref', ref: 'lists', half: true },
+      { key: 'audience_config', label: 'Audience config', type: 'textarea', hidden: true },
       { key: 'template_id', label: 'Email template', type: 'ref', ref: 'templates', half: true },
       { key: 'subject', label: 'Subject', half: true },
       { key: 'sender', label: 'Sender', half: true },
       { key: 'scheduled_at', label: 'Schedule', type: 'datetime', half: true },
       { key: 'timezone', label: 'Timezone', half: true },
+      { key: 'send_days', label: 'Allowed sending days', type: 'json' },
       { key: 'status', label: 'Status', type: 'select', options: ['draft', 'scheduled', 'sending', 'sent', 'paused', 'cancelled'], half: true },
       { key: 'content', label: 'Content', type: 'textarea' },
+      { key: 'body_html', label: 'Body HTML' },
     ],
   },
   email_templates: {
@@ -391,7 +407,7 @@ export const ENTITIES: Record<string, EntityDef> = {
       { key: 'name', label: 'Template name', required: true },
       { key: 'category', label: 'Category', half: true },
       { key: 'status', label: 'Status', type: 'select', options: ['draft', 'active', 'archived'], half: true },
-      { key: 'subject', label: 'Subject line', required: true },
+      { key: 'subject', label: 'Subject line', half: true },
       { key: 'preview_text', label: 'Preview text', half: true },
       { key: 'body', label: 'HTML body', type: 'textarea' },
       { key: 'html', label: 'Designed HTML', type: 'textarea' },
@@ -431,7 +447,7 @@ export const ENTITIES: Record<string, EntityDef> = {
     dir: 'desc',
     softDelete: true,
     filters: ['status', 'mapping'],
-    list: ['name', 'slug', 'mapping', 'status', 'submission_count', 'updated_at'],
+    list: ['name', 'slug', 'mapping', 'status', 'view_count', 'submission_count', 'updated_at'],
     fields: [
       { key: 'name', label: 'Form name', required: true },
       { key: 'slug', label: 'Public slug', required: true, half: true },
@@ -614,7 +630,26 @@ export const ENTITIES: Record<string, EntityDef> = {
 
 export const ENTITY_KEYS = Object.keys(ENTITIES)
 
+export function applyCreateDefaults(
+  record: Record<string, unknown>,
+  defaults: Record<string, unknown>,
+): Record<string, unknown> {
+  for (const [key, value] of Object.entries(defaults)) {
+    if (record[key] == null) record[key] = value
+  }
+  return record
+}
+
 /** Value coercion and validation shared by create and update. */
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+export function isValidEmail(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  const trimmed = value.trim()
+  if (!trimmed || /\s/.test(trimmed)) return false
+  return EMAIL_REGEX.test(trimmed)
+}
+
 export function validateValues(
   def: EntityDef,
   input: Record<string, unknown>,
@@ -625,7 +660,8 @@ export function validateValues(
   for (const field of def.fields) {
     if (!(field.key in input)) continue
     const raw = input[field.key]
-    const empty = raw === '' || raw === null || raw === undefined
+    const trimmed = typeof raw === 'string' ? raw.trim() : raw
+    const empty = trimmed === '' || trimmed === null || trimmed === undefined
     if (empty) {
       if (field.required) errors[field.key] = `${field.label} is required.`
       values[field.key] = null
@@ -641,8 +677,8 @@ export function validateValues(
         break
       }
       case 'email':
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(raw))) errors[field.key] = 'Enter a valid email address.'
-        else values[field.key] = String(raw).trim()
+        if (!isValidEmail(String(raw))) errors[field.key] = 'Enter a valid email address (e.g. name@company.com).'
+        else values[field.key] = String(raw).trim().toLowerCase()
         break
       case 'url':
         if (!/^https?:\/\/[^\s.]+\.\S+/.test(String(raw))) errors[field.key] = 'Enter a full URL starting with http(s)://'
