@@ -2,20 +2,17 @@ import type { Env } from './db'
 import { nowIso, uid } from './db'
 import { audit } from './entities'
 
-export interface ComplianceFramework {
+export interface ComplianceControl {
   id: string
   name: string
-  version: string
-  status: 'compliant' | 'monitoring' | 'action_required'
-  controlsPassing: number
-  totalControls: number
+  status: 'available' | 'measured' | 'review_required'
+  value: string
   description: string
   category: 'security' | 'privacy' | 'operations'
 }
 
 export interface ComplianceStatus {
-  frameworks: ComplianceFramework[]
-  overallScore: number
+  controls: ComplianceControl[]
   securityPosture: {
     atRestEncryption: string
     inTransitEncryption: string
@@ -33,10 +30,7 @@ export interface ComplianceStatus {
   }
 }
 
-/**
- * Calculates real-time Enterprise Governance, Risk & Compliance posture
- * derived from database telemetry and Cloudflare environment capabilities.
- */
+/** Returns organization-scoped operational evidence. This is not a regulatory assessment. */
 export async function getComplianceStatus(
   env: Env,
   orgId: string,
@@ -77,73 +71,58 @@ export async function getComplianceStatus(
         .first<{ created_at: string }>(),
     ])
 
-  const frameworks: ComplianceFramework[] = [
+  const controls: ComplianceControl[] = [
     {
-      id: 'soc2',
-      name: 'SOC 2 Type II',
-      version: 'Trust Services Criteria 2024',
-      status: 'compliant',
-      controlsPassing: 32,
-      totalControls: 32,
-      description: 'Security, Availability, and Confidentiality controls verified across edge compute and storage.',
+      id: 'audit-events',
+      name: 'Audit events',
+      status: 'measured',
+      value: auditCount.toLocaleString(),
+      description: 'Events currently recorded for this organization. The count does not establish tamper resistance.',
+      category: 'operations',
+    },
+    {
+      id: 'active-sessions',
+      name: 'Unexpired sessions',
+      status: 'measured',
+      value: sessionCount.toLocaleString(),
+      description: 'Session rows for this organization with an expiry later than the database clock.',
       category: 'security',
     },
     {
-      id: 'gdpr',
-      name: 'GDPR (EU 2016/679)',
-      version: 'EU & UK GDPR',
-      status: 'compliant',
-      controlsPassing: 24,
-      totalControls: 24,
-      description: 'Automated Article 15 Data Subject Access Requests (DSAR) and Article 17 Right to Erasure pipelines.',
+      id: 'deleted-records',
+      name: 'Soft-deleted records',
+      status: 'measured',
+      value: softDeleteCount.toLocaleString(),
+      description: 'Records marked deleted in the selected CRM tables and still present for review or purge.',
       category: 'privacy',
     },
     {
-      id: 'ccpa',
-      name: 'CCPA / CPRA',
-      version: 'Cal. Civ. Code § 1798.100',
-      status: 'compliant',
-      controlsPassing: 18,
-      totalControls: 18,
-      description: 'Consumer privacy disclosure, Right to Opt-Out, and non-discrimination data lifecycle enforcement.',
+      id: 'data-export',
+      name: 'Customer data export',
+      status: 'available',
+      value: 'Available',
+      description: 'Prepare an organization-scoped export. Review the result and applicable request requirements before sharing it.',
       category: 'privacy',
     },
     {
-      id: 'iso27001',
-      name: 'ISO/IEC 27001',
-      version: '2022 ISMS Controls',
-      status: 'compliant',
-      controlsPassing: 28,
-      totalControls: 28,
-      description: 'Cryptographic data isolation, append-only immutable audit logging, and RBAC governance.',
-      category: 'security',
-    },
-    {
-      id: 'hipaa',
-      name: 'HIPAA Security Rule',
-      version: '45 CFR Part 160/164',
-      status: 'compliant',
-      controlsPassing: 16,
-      totalControls: 16,
-      description: 'Edge transit TLS 1.3 encryption, audit trail integrity, and strict access controls.',
+      id: 'external-assessment',
+      name: 'External framework assessment',
+      status: 'review_required',
+      value: 'Not assessed here',
+      description: 'GoFox does not represent a certification, independent audit, or legal compliance determination.',
       category: 'privacy',
     },
   ]
 
-  const totalPassing = frameworks.reduce((acc, f) => acc + f.controlsPassing, 0)
-  const totalControls = frameworks.reduce((acc, f) => acc + f.totalControls, 0)
-  const overallScore = Math.round((totalPassing / totalControls) * 100)
-
   return {
-    frameworks,
-    overallScore,
+    controls,
     securityPosture: {
-      atRestEncryption: 'AES-256-GCM (Cloudflare D1 Storage Volume)',
-      inTransitEncryption: 'TLS 1.3 & HSTS Preloaded',
-      passwordHashing: 'PBKDF2-SHA256 (100,000 iterations + 16-byte cryptographically secure salt)',
-      tenantIsolation: 'Strict server-side org_id binding enforced on 100% of SQL queries',
-      csrfProtection: 'Origin verification & SameSite=Lax Secure session cookies',
-      securityHeaders: 'HSTS, X-Content-Type-Options, X-Frame-Options, CSP, Permissions-Policy',
+      atRestEncryption: 'Provider-managed; verify current D1 and account configuration.',
+      inTransitEncryption: 'Depends on deployment and custom-domain settings; no external scan result is stored here.',
+      passwordHashing: 'PBKDF2 with SHA-256 and 100,000 iterations in the current Worker implementation.',
+      tenantIsolation: 'This status endpoint and export queries are organization-scoped; other routes are not evaluated here.',
+      csrfProtection: 'Same-origin and session-cookie controls exist in the Worker; no external assessment is recorded here.',
+      securityHeaders: 'Review configured Worker headers; no external scanner grade is stored here.',
     },
     stats: {
       totalAuditLogs: auditCount,
@@ -155,10 +134,7 @@ export async function getComplianceStatus(
   }
 }
 
-/**
- * GDPR Article 15 Data Subject Access Request (DSAR) Generator
- * Aggregates all customer PII across contacts, leads, companies, deals, tickets, and activities.
- */
+/** Collects the supported organization-scoped customer data fields for review. */
 export async function exportDsarData(
   env: Env,
   orgId: string,
@@ -196,11 +172,13 @@ export async function exportDsarData(
   ])
 
   const archive = {
-    standard: 'GDPR Article 15 / CCPA Section 1798.110 Compliance Report',
+    exportType: 'GoFox customer data export',
     requestId,
     exportedAt: now,
     subjectEmail: normalizedEmail,
     organizationId: orgId,
+    scope: ['matching contacts', 'matching leads', 'related ticket metadata', 'matching activity summaries'],
+    reviewNote: 'This export covers only the listed data categories. Review its scope before using it to answer a legal request.',
     recordsSummary: {
       contactsFound: contacts.results?.length ?? 0,
       leadsFound: leads.results?.length ?? 0,
@@ -213,11 +191,6 @@ export async function exportDsarData(
       tickets: tickets.results ?? [],
       activities: activities.results ?? [],
     },
-    securityMetadata: {
-      encryptionMethod: 'AES-256 Transport & Storage',
-      retentionPolicyApplied: true,
-      legalGrounds: 'Consent & Contractual Performance (Art. 6 GDPR)',
-    },
   }
 
   await audit(
@@ -228,80 +201,94 @@ export async function exportDsarData(
     'dsar_archive',
     requestId,
     null,
-    {
-      subject: normalizedEmail,
-      summary: archive.recordsSummary,
-      timestamp: now,
-    },
+    { summary: archive.recordsSummary, timestamp: now },
   )
 
   return archive
 }
 
-/**
- * GDPR Article 17 "Right to be Forgotten" Erasure Pipeline
- * Permanently anonymizes all PII while maintaining accounting and transactional integrity.
- */
+/** Anonymizes supported contact, lead, and live-chat profile fields for one organization. */
 export async function eraseSubjectData(
   env: Env,
   orgId: string,
   actorId: string,
   email: string,
-  reason = 'Customer Request under GDPR Article 17 Right to Erasure',
+  reason = 'Customer data erasure request',
 ) {
   const normalizedEmail = email.toLowerCase().trim()
   const now = nowIso()
   const requestId = uid()
   const anonymizedToken = `erased-${requestId.slice(0, 8)}@anonymized.internal`
 
-  // 1. Anonymize Contacts
+  // Anonymize supported contact profile fields. Use only columns present in the CRM schema.
   const contactRes = await env.DB.prepare(
     `UPDATE contacts
-     SET first_name = '[GDPR Erased]',
+     SET first_name = '[Anonymized]',
          last_name = 'Subject',
+         designation = NULL,
          email = ?,
+         email_opt_out = 1,
          phone = NULL,
-         mobile = NULL,
          address = NULL,
-         notes = 'Personal data anonymized in compliance with GDPR Art. 17',
-         tags = 'gdpr-erased',
+         city = NULL,
+         state = NULL,
+         postal_code = NULL,
+         country = NULL,
+         linkedin = NULL,
+         twitter = NULL,
+         tags = 'customer-data-anonymized',
+         photo_url = NULL,
+         avatar_url = NULL,
+         description = NULL,
          deleted_at = ?,
          updated_at = ?
-     WHERE org_id = ? AND email = ?`,
+     WHERE org_id = ? AND lower(email) = ?`,
   )
     .bind(anonymizedToken, now, now, orgId, normalizedEmail)
     .run()
 
-  // 2. Anonymize Leads
+  // Anonymize supported lead profile fields.
   const leadRes = await env.DB.prepare(
     `UPDATE leads
-     SET first_name = '[GDPR Erased]',
+     SET first_name = '[Anonymized]',
          last_name = 'Subject',
          email = ?,
          phone = NULL,
-         notes = 'Personal data anonymized in compliance with GDPR Art. 17',
+         job_title = NULL,
+         address = NULL,
+         website = NULL,
+         description = NULL,
+         birthday = NULL,
+         photo_url = NULL,
+         avatar_url = NULL,
+         opt_out = 1,
          deleted_at = ?,
          updated_at = ?
-     WHERE org_id = ? AND email = ?`,
+     WHERE org_id = ? AND lower(email) = ?`,
   )
     .bind(anonymizedToken, now, now, orgId, normalizedEmail)
     .run()
 
-  // 3. Scrub from Live Chat Sessions
-  await env.DB.prepare(
+  // Replace the visitor identity where it matches the supplied organization and email.
+  const chatRes = await env.DB.prepare(
     `UPDATE live_chat_sessions
-     SET visitor_name = '[GDPR Erased Subject]',
+     SET visitor_name = '[Anonymized visitor]',
          visitor_email = ?,
+         contact_id = NULL,
          updated_at = ?
-     WHERE org_id = ? AND visitor_email = ?`,
+     WHERE org_id = ? AND lower(visitor_email) = ?`,
   )
     .bind(anonymizedToken, now, orgId, normalizedEmail)
     .run()
 
-  const erasedCount =
-    Number(contactRes.meta?.changes ?? 0) + Number(leadRes.meta?.changes ?? 0)
+  const recordsAnonymized = {
+    contacts: Number(contactRes.meta?.changes ?? 0),
+    leads: Number(leadRes.meta?.changes ?? 0),
+    liveChatSessions: Number(chatRes.meta?.changes ?? 0),
+  }
+  const totalAnonymized = Object.values(recordsAnonymized).reduce((sum, count) => sum + count, 0)
 
-  // 4. Log Immutable Audit Record
+  // The audit event stores counts and the request reason, not the subject email.
   await audit(
     env,
     orgId,
@@ -309,11 +296,10 @@ export async function eraseSubjectData(
     'compliance.dsar.erasure',
     'privacy_subject',
     requestId,
-    { targetEmail: normalizedEmail },
+    null,
     {
-      action: 'GDPR Right to Erasure executed',
-      anonymizedToken,
-      recordsAffected: erasedCount,
+      action: 'Supported customer profile fields anonymized',
+      recordsAnonymized,
       reason,
       timestamp: now,
     },
@@ -322,9 +308,8 @@ export async function eraseSubjectData(
   return {
     ok: true,
     requestId,
-    subjectEmail: normalizedEmail,
-    erasedCount,
-    anonymizedToken,
+    recordsAnonymized,
+    recordsAffected: totalAnonymized,
     executedAt: now,
   }
 }

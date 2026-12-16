@@ -1,25 +1,9 @@
 import { useState } from 'react'
-import {
-  CreditCard,
-  DollarSign,
-  TrendingUp,
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Download,
-  Calendar,
-  Building2,
-  FileText,
-  Search,
-  Filter,
-  RefreshCw,
-  Ban,
-  Check,
-} from 'lucide-react'
-import { get, post, type Row } from '../../lib/api'
+import { CreditCard, DollarSign, CheckCircle2, Clock, Search, RefreshCw, Ban, Check } from 'lucide-react'
+import { post, type Row } from '../../lib/api'
 import { useFetch, useApp } from '../../lib/app-context'
 import { money, formatDate } from '../../lib/format'
-import { Card, Button, Badge, Spinner, EmptyState, Modal, cx } from '../../components/ui'
+import { Card, Button, Spinner, EmptyState, cx } from '../../components/ui'
 
 export function PlatformBillingPage() {
   const { toast } = useApp()

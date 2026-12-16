@@ -8,7 +8,6 @@ import {
   isBotUserAgent,
   validateRedirectUrl,
   handleOpenTracking,
-  handleClickTracking,
   handleUnsubscribe,
 } from './email-tracking'
 import {
@@ -155,7 +154,7 @@ describe('Email Tracking Engine — Security & Validation', () => {
 
     const mockDb = {
       prepare: (sql: string) => ({
-        bind: (...args: unknown[]) => ({
+        bind: (..._args: unknown[]) => ({
           first: async <T>() => {
             if (sql.includes('SELECT r.id, r.org_id')) {
               return {

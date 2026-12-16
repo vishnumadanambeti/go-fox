@@ -1,65 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import {
-  Activity,
-  AlertCircle,
-  AlertTriangle,
-  ArrowRight,
-  ArrowUp,
-  BarChart3,
-  BookOpen,
-  Bot,
-  Building2,
-  Calendar,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  Code2,
-  ExternalLink,
-  Eye,
-  FileCode,
-  FileText,
-  Filter,
-  Globe,
-  Headphones,
-  HeartHandshake,
-  Inbox,
-  Layers,
-  LayoutDashboard,
-  LifeBuoy,
-  Lock,
-  Mail,
-  Maximize2,
-  Megaphone,
-  Menu,
-  MessageCircle,
-  MessageSquare,
-  Play,
-  Plus,
-  RefreshCw,
-  Rocket,
-  Search,
-  Send,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  Star,
-  Timer,
-  Trash2,
-  TrendingUp,
-  User,
-  UserCheck,
-  Users,
-  Webhook,
-  Workflow,
-  X,
-  Zap,
-} from 'lucide-react'
+import { ArrowRight, ArrowUp, Bot, Check, CheckCircle2, ChevronDown, Globe, Headphones, HeartHandshake, LayoutDashboard, Lock, Megaphone, Menu, MessageCircle, Rocket, Send, Shield, ShieldCheck, Star, TrendingUp, Workflow, X } from 'lucide-react'
 import { Link } from '../lib/router'
 import { useApp } from '../lib/app-context'
+import type { BillingFrequency } from '../lib/commercial-plans'
+import { getPublicPlanCards } from '../lib/public-pricing'
 
 type ModuleKey = 'support' | 'sales' | 'marketing' | 'automation' | 'compliance'
 
@@ -74,7 +18,7 @@ export function SitePage() {
   ])
   const [chatInput, setChatInput] = useState('')
   const [demoConvoIndex, setDemoConvoIndex] = useState(0)
-  const [billingPeriod, setBillingPeriod] = useState<'monthly' | 'annual'>('annual')
+  const [billingPeriod, setBillingPeriod] = useState<BillingFrequency>('yearly')
   const [scrollProgress, setScrollProgress] = useState(0)
   const [showScrollTop, setShowScrollTop] = useState(false)
 
@@ -105,8 +49,8 @@ export function SitePage() {
       time: '1m ago',
       messages: [
         { sender: 'Marcus Vance', text: 'We are deploying automated webhooks and seeing 429 rate limit triggers during peak 5k row ingestion.', time: '10:14 AM' },
-        { sender: 'GoFox AI Copilot', text: 'Marcus, checking your Cloudflare D1 cluster telemetry. The dedicated batch buffer is now provisioned for 1,000 records/sec with zero latency.', time: '10:15 AM', isBot: true },
-        { sender: 'Sarah (Support Lead)', text: 'I verified your burst concurrency is live. Batch processing is running smoothly.', time: '10:16 AM', isAgent: true },
+        { sender: 'Example assistant', text: 'I can summarize the request, find related CRM records and suggest a follow-up task.', time: '10:15 AM', isBot: true },
+        { sender: 'Sarah (Support Lead)', text: 'Thanks for the details. Our team can review the batch size, rate limits, and retry guidance, then follow up with recommended settings.', time: '10:16 AM', isAgent: true },
       ],
     },
     {
@@ -144,13 +88,13 @@ export function SitePage() {
     setDemoChatMessages((prev) => [...prev, userMsg])
     setChatInput('')
 
-    // Auto AI Bot Reply simulation
+    // The public-site widget is a sample preview; it does not send messages to a workspace.
     setTimeout(() => {
       setDemoChatMessages((prev) => [
         ...prev,
         {
-          sender: 'GoFox AI Bot',
-          text: 'Thanks for asking! GoFox Support 360 integrates omnichannel live chat, automated ticket conversion, knowledge retrieval, and SLA tracking into one unified edge workspace. Click "Explore Platform" above to see the live console!',
+          sender: 'Sample preview',
+          text: 'This preview illustrates a support conversation. Connect a provider and configure your workspace to use automated replies.',
           isBot: true,
           time: 'Just now',
         },
@@ -159,6 +103,7 @@ export function SitePage() {
   }
 
   const currentConvo = demoConversations[demoConvoIndex]
+  const publicPlans = getPublicPlanCards(billingPeriod)
 
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#172B4D] selection:bg-[#FF6B2C] selection:text-white font-sans scroll-smooth">
@@ -257,7 +202,7 @@ export function SitePage() {
                         </div>
                         <div>
                           <div className="font-bold text-xs text-[#142B4A]">Visual Workflow Engine</div>
-                          <p className="text-[11px] text-[#64748B] mt-0.5">Edge-triggered automation with zero latency</p>
+                          <p className="text-[11px] text-[#64748B] mt-0.5">Event-triggered workflow automation</p>
                         </div>
                       </div>
                     </div>
@@ -294,7 +239,7 @@ export function SitePage() {
                       </a>
                       <a href="#solutions" onClick={() => setActiveDropdown(null)} className="block p-2.5 rounded-xl hover:bg-[#F7F9FC] transition">
                         <span className="font-bold text-xs text-[#142B4A] block">Regulated & FinTech Orgs</span>
-                        <span className="text-[11px] text-[#64748B]">GDPR Art. 15/17 & SOC 2 compliant</span>
+                        <span className="text-[11px] text-[#64748B]">Data export tools and audit events</span>
                       </a>
                     </div>
                   </div>
@@ -409,7 +354,7 @@ export function SitePage() {
               <span className="flex size-2 rounded-full bg-[#FF6B2C] animate-pulse" />
               <span>GoFox 2026 Enterprise Suite</span>
               <span className="text-[#64748B]">·</span>
-              <span className="text-[#FF6B2C] font-bold">HubSpot × Intercom × Stripe Standard</span>
+              <span className="text-[#FF6B2C] font-bold">Sales · Service · Marketing</span>
             </div>
 
             {/* Headline */}
@@ -423,7 +368,7 @@ export function SitePage() {
 
             {/* Subtitle */}
             <p className="gf-fade-up gf-fade-up-d2 text-base sm:text-lg text-[#64748B] leading-relaxed max-w-2xl mx-auto">
-              Unify sales pipelines, customer conversations, marketing automation and AI operations in one lightning-fast workspace with zero dummy data.
+              Bring sales pipelines, customer conversations and marketing work into one shared CRM workspace. Connect providers when you are ready to use them.
             </p>
 
             {/* CTAs */}
@@ -441,7 +386,7 @@ export function SitePage() {
                 className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white/95 hover:bg-[#F7F9FC] border border-[#E5EAF1] text-[#142B4A] font-bold text-sm shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <MessageCircle size={16} className="text-[#FF6B2C]" />
-                <span>Open Live Messenger Demo</span>
+                <span>Open Chat Preview</span>
               </button>
             </div>
           </div>
@@ -474,7 +419,7 @@ export function SitePage() {
                   <div className="size-3 rounded-full bg-red-400" />
                   <div className="size-3 rounded-full bg-amber-400" />
                   <div className="size-3 rounded-full bg-emerald-400" />
-                  <span className="ml-2 text-xs font-mono font-semibold text-[#64748B]">app.gofox.dev / enterprise-workspace</span>
+                  <span className="ml-2 text-xs font-mono font-semibold text-[#64748B]">Illustrative workspace · sample data</span>
                 </div>
                 <div className="flex items-center gap-1.5 bg-[#F7F9FC] p-1 rounded-xl border border-[#E5EAF1] text-xs font-bold">
                   {(['support', 'sales', 'marketing'] as const).map((m) => (
@@ -498,32 +443,32 @@ export function SitePage() {
                   <div className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                       <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Resolution SLA</span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Example resolution SLA</span>
                         <div className="mt-1 text-2xl font-black text-[#142B4A]">99.4%</div>
-                        <span className="text-[10px] text-emerald-600 font-bold">↑ +1.2% this month</span>
+                        <span className="text-[10px] text-[#64748B] font-medium">Sample value · not live account data</span>
                       </div>
                       <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">First Response Speed</span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Example first response time</span>
                         <div className="mt-1 text-2xl font-black text-[#142B4A]">1m 24s</div>
-                        <span className="text-[10px] text-emerald-600 font-bold">4.2x Industry Standard</span>
+                        <span className="text-[10px] text-[#64748B] font-medium">Sample value · not a benchmark</span>
                       </div>
                       <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Active Conversations</span>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Example conversation queue</span>
                         <div className="mt-1 text-2xl font-black text-[#142B4A]">142 In Queue</div>
-                        <span className="text-[10px] text-[#64748B]">12 Agents Active</span>
+                        <span className="text-[10px] text-[#64748B]">Illustrative sample</span>
                       </div>
                     </div>
 
                     <div className="p-4 rounded-xl border border-[#E5EAF1] bg-white text-xs space-y-2">
                       <div className="flex items-center justify-between pb-2 border-b border-[#E5EAF1]">
-                        <span className="font-bold text-[#142B4A]">Live Ticket #TICK-8842: CloudScale Inc.</span>
-                        <span className="font-mono text-emerald-600 font-bold">SLA: 00:04:12 Remaining</span>
+                        <span className="font-bold text-[#142B4A]">Sample ticket · #TICK-8842</span>
+                        <span className="font-mono text-emerald-600 font-bold">Example SLA: 00:04:12 remaining</span>
                       </div>
                       <p className="text-[11.5px] text-[#64748B]">
                         Marcus Vance: "We are scaling our webhook workers and need higher concurrent throughput."
                       </p>
                       <div className="p-2.5 rounded-lg bg-[#FF6B2C]/10 text-[#142B4A] text-[11px]">
-                        <strong>GoFox AI Copilot:</strong> "Allocated dedicated edge buffer. Throughput upgraded to 1,000 req/sec."
+                        <strong>Example assistant reply:</strong> "I can help summarize the request and prepare next steps."
                       </div>
                     </div>
                   </div>
@@ -541,8 +486,8 @@ export function SitePage() {
                     </div>
                     <div className="p-4 rounded-xl border border-[#E5EAF1] bg-white text-xs flex justify-between items-center">
                       <div>
-                        <span className="font-bold text-[#142B4A]">Enterprise Pipeline Health</span>
-                        <p className="text-[11px] text-[#64748B] mt-0.5">Weighted forecast accuracy: 94.2% across 48 live deals</p>
+                        <span className="font-bold text-[#142B4A]">Example pipeline summary</span>
+                        <p className="text-[11px] text-[#64748B] mt-0.5">Illustrative stages and values · replace with your workspace data</p>
                       </div>
                       <Link to="/sales/deals" className="px-3 py-1.5 rounded-lg bg-[#FF6B2C] text-white font-bold text-xs">
                         View Pipeline →
@@ -555,15 +500,15 @@ export function SitePage() {
                   <div className="space-y-4">
                     <div className="grid grid-cols-3 gap-3 text-xs">
                       <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
-                        <span className="text-[11px] font-bold text-[#64748B]">Email Delivery Rate</span>
+                        <span className="text-[11px] font-bold text-[#64748B]">Example delivery metric</span>
                         <div className="text-2xl font-black text-[#142B4A] mt-1">99.8%</div>
                       </div>
                       <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
-                        <span className="text-[11px] font-bold text-[#64748B]">Audience Subscribers</span>
+                        <span className="text-[11px] font-bold text-[#64748B]">Example audience size</span>
                         <div className="text-2xl font-black text-[#142B4A] mt-1">24,500+</div>
                       </div>
                       <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1]">
-                        <span className="text-[11px] font-bold text-[#64748B]">Form Conversions</span>
+                        <span className="text-[11px] font-bold text-[#64748B]">Example form conversion</span>
                         <div className="text-2xl font-black text-[#142B4A] mt-1">14.2%</div>
                       </div>
                     </div>
@@ -578,8 +523,8 @@ export function SitePage() {
                 <Star size={18} fill="#F59E0B" />
               </span>
               <div>
-                <span className="text-xs font-bold text-[#142B4A] block">98.4% CSAT Rating</span>
-                <span className="text-[10px] text-[#64748B]">14,800+ Verified Surveys</span>
+                <span className="text-xs font-bold text-[#142B4A] block">Sample CSAT metric</span>
+                <span className="text-[10px] text-[#64748B]">Illustrative value · not customer data</span>
               </div>
             </div>
 
@@ -588,8 +533,8 @@ export function SitePage() {
                 <Bot size={18} />
               </span>
               <div>
-                <span className="text-xs font-bold text-[#142B4A] block">68.4% AI Autonomous Resolution</span>
-                <span className="text-[10px] text-[#64748B]">Knowledge-Grounded Retrieval</span>
+                <span className="text-xs font-bold text-[#142B4A] block">Example AI resolution metric</span>
+                <span className="text-[10px] text-[#64748B]">Illustrative value · depends on provider setup</span>
               </div>
             </div>
           </div>
@@ -601,19 +546,19 @@ export function SitePage() {
         <div className="gf-marquee-track flex items-center gap-8 text-xs font-bold text-[#64748B]">
           {[
             '⚡ Cloudflare D1 Edge Runtime',
-            '🦊 Foxy AI Autonomous Triage',
-            '💬 3-Panel Omnichannel Live Chat',
-            '📊 Real-Time Revenue Forecasting',
-            '🔄 Visual Drag-and-Drop Workflows',
-            '🛡️ SOC 2 Type II & GDPR Verified',
+            '🦊 AI-assisted workflows',
+            '💬 Omnichannel support workspace',
+            '📊 Pipeline forecasting',
+            '🔄 Visual workflow builder',
+            '🛡️ Role-based access controls',
             '🌍 Multi-Currency Global Billing',
             '🎯 Dynamic Smart Lists & Sync',
             '⚡ Cloudflare D1 Edge Runtime',
-            '🦊 Foxy AI Autonomous Triage',
-            '💬 3-Panel Omnichannel Live Chat',
-            '📊 Real-Time Revenue Forecasting',
-            '🔄 Visual Drag-and-Drop Workflows',
-            '🛡️ SOC 2 Type II & GDPR Verified',
+            '🦊 AI-assisted workflows',
+            '💬 Omnichannel support workspace',
+            '📊 Pipeline forecasting',
+            '🔄 Visual workflow builder',
+            '🛡️ Organization-scoped records',
             '🌍 Multi-Currency Global Billing',
             '🎯 Dynamic Smart Lists & Sync',
           ].map((item, idx) => (
@@ -628,12 +573,12 @@ export function SitePage() {
       <section id="platform-showcase" className="py-20 bg-white border-y border-[#E5EAF1]">
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="text-center max-w-2xl mx-auto space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Live Capabilities</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Product Preview · Sample Data</span>
             <h2 className="text-3xl sm:text-4xl font-black text-[#142B4A]">
               Interactive Platform Demonstrations
             </h2>
             <p className="text-sm text-[#64748B]">
-              Experience how GoFox connects every stage of the customer lifecycle in real time.
+              Explore example screens and workflows. Figures and conversations in this preview are illustrative, not live customer data.
             </p>
           </div>
 
@@ -674,7 +619,7 @@ export function SitePage() {
                   <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Flagship Module</span>
                   <h3 className="text-2xl font-black text-[#142B4A]">Omnichannel Customer Support 360</h3>
                   <p className="text-xs text-[#64748B] leading-relaxed">
-                    Operate your entire support department with real-time live chat, knowledge base grounding, automated ticket lifecycles, and strict SLA commitments.
+                    Manage support conversations, ticket workflows, knowledge content, and response policies in one workspace.
                   </p>
                   <ul className="space-y-2 text-xs font-semibold text-[#142B4A]">
                     <li className="flex items-center gap-2">
@@ -687,7 +632,7 @@ export function SitePage() {
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle2 size={16} className="text-emerald-500" />
-                      <span>Automated GDPR Article 15/17 compliance</span>
+                      <span>Data export and erasure workflows</span>
                     </li>
                   </ul>
                   <div className="pt-2 flex gap-3">
@@ -758,9 +703,9 @@ export function SitePage() {
                         </div>
                       </div>
                       <div className="pt-2 border-t border-[#E5EAF1] flex justify-between text-[10px] text-[#64748B]">
-                        <span>SLA Status: 100% On-Track</span>
+                        <span>Illustrative sample status · on track</span>
                         <Link to="/support/inbox" className="font-bold text-[#FF6B2C] hover:underline">
-                          Open Live Console →
+                          Explore Support Console →
                         </Link>
                       </div>
                     </div>
@@ -821,8 +766,8 @@ export function SitePage() {
                 </div>
                 <div className="lg:col-span-7 p-5 rounded-2xl bg-white border border-[#E5EAF1] shadow-md space-y-3 text-xs">
                   <div className="flex justify-between items-center pb-2 border-b border-[#E5EAF1]">
-                    <span className="font-bold text-[#142B4A]">Active Sequences & Campaigns</span>
-                    <span className="text-purple-600 font-bold">24,500 Delivered</span>
+                    <span className="font-bold text-[#142B4A]">Example sequences & campaigns</span>
+                    <span className="text-purple-600 font-bold">Sample: 24,500 delivered</span>
                   </div>
                   <div className="space-y-2">
                     <div className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E5EAF1] flex justify-between items-center">
@@ -843,7 +788,7 @@ export function SitePage() {
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">Visual Engine</span>
                   <h3 className="text-2xl font-black text-[#142B4A]">Drag-and-Drop Workflow Canvas</h3>
                   <p className="text-xs text-[#64748B] leading-relaxed">
-                    Connect triggers, condition branches, and edge worker actions with real-time idempotent execution logs.
+                    Build trigger-based workflows with conditions, actions, and execution history. External actions require a connected provider.
                   </p>
                   <Link to="/marketing/workflows" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B2C] text-white font-bold text-xs shadow-xs hover:bg-[#EA580C]">
                     Open Workflow Canvas →
@@ -871,7 +816,7 @@ export function SitePage() {
                   <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">Trust & Security</span>
                   <h3 className="text-2xl font-black text-[#142B4A]">Governance, Risk & Compliance (GRC)</h3>
                   <p className="text-xs text-[#64748B] leading-relaxed">
-                    Pre-configured continuous security controls covering SOC 2 Type II, ISO/IEC 27001, GDPR Article 15/17, and HIPAA Security Rules.
+                    Review the security, privacy and audit features available in the product. Your organization remains responsible for configuration and compliance validation.
                   </p>
                   <Link to="/settings/compliance" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B2C] text-white font-bold text-xs shadow-xs hover:bg-[#EA580C]">
                     View Compliance Hub →
@@ -880,17 +825,17 @@ export function SitePage() {
                 <div className="lg:col-span-7 p-5 rounded-2xl bg-white border border-[#E5EAF1] shadow-md text-xs space-y-2">
                   <div className="p-3 rounded-xl border border-[#E5EAF1] flex justify-between items-center">
                     <div>
-                      <span className="font-bold text-[#142B4A] block">SOC 2 Type II Controls</span>
-                      <span className="text-[11px] text-[#64748B]">Trust Services Criteria 2024 · 32/32 Passing</span>
+                      <span className="font-bold text-[#142B4A] block">Access and audit controls</span>
+                      <span className="text-[11px] text-[#64748B]">Role-aware routes and recorded audit events</span>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">100% Compliant</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">Product capability</span>
                   </div>
                   <div className="p-3 rounded-xl border border-[#E5EAF1] flex justify-between items-center">
                     <div>
-                      <span className="font-bold text-[#142B4A] block">GDPR Art. 15/17 Automation</span>
-                      <span className="text-[11px] text-[#64748B]">One-Click DSAR JSON Export & Cryptographic Erasure</span>
+                      <span className="font-bold text-[#142B4A] block">Data request tools</span>
+                      <span className="text-[11px] text-[#64748B]">Export and erasure workflows require review before use</span>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">Verified</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">Available</span>
                   </div>
                 </div>
               </div>
@@ -904,8 +849,8 @@ export function SitePage() {
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Industry Blueprints</span>
-            <h2 className="text-3xl sm:text-4xl font-black text-[#142B4A]">Tailored for Enterprise Scale</h2>
-            <p className="text-sm text-[#64748B]">Proven deployment patterns for modern business models.</p>
+            <h2 className="text-3xl sm:text-4xl font-black text-[#142B4A]">Workflows for Different Teams</h2>
+            <p className="text-sm text-[#64748B]">Example ways teams can organize customer, sales, and support work.</p>
           </div>
 
           <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -916,11 +861,11 @@ export function SitePage() {
                 </span>
                 <h3 className="font-bold text-base text-[#142B4A]">High-Growth SaaS</h3>
                 <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
-                  Convert website visitors with live chat, manage trial-to-paid pipelines, and handle support at scale with deterministic AI bots.
+                  Capture inbound interest, manage trial-to-paid pipelines, and route support conversations. AI assistance depends on provider setup.
                 </p>
               </div>
               <div className="mt-6 pt-4 border-t border-[#E5EAF1] text-xs font-bold text-[#FF6B2C]">
-                4.2x Faster First Response →
+                Track first response times →
               </div>
             </div>
 
@@ -931,11 +876,11 @@ export function SitePage() {
                 </span>
                 <h3 className="font-bold text-base text-[#142B4A]">Enterprise Support BPO</h3>
                 <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
-                  Multi-tier support agent rosters, round-robin routing, SLA breach notifications, and real-time live operations command centers.
+                  Organize support teams, route conversations, configure response targets, and review ticket activity.
                 </p>
               </div>
               <div className="mt-6 pt-4 border-t border-[#E5EAF1] text-xs font-bold text-blue-600">
-                99.8% SLA Compliance →
+                Explore support workflows →
               </div>
             </div>
 
@@ -946,11 +891,11 @@ export function SitePage() {
                 </span>
                 <h3 className="font-bold text-base text-[#142B4A]">Regulated & FinTech Orgs</h3>
                 <p className="text-xs text-[#64748B] mt-2 leading-relaxed">
-                  Strict tenant query isolation, immutable SQLite audit trails, PBKDF2 password stretching, and automated GDPR subject rights.
+                  Organization-scoped records, administrative audit history, and data export and erasure tools.
                 </p>
               </div>
               <div className="mt-6 pt-4 border-t border-[#E5EAF1] text-xs font-bold text-emerald-600">
-                SOC 2 & GDPR Verified →
+                View privacy features →
               </div>
             </div>
           </div>
@@ -963,51 +908,56 @@ export function SitePage() {
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-bold uppercase tracking-wider text-[#FF6B2C]">Transparent Pricing</span>
             <h2 className="text-3xl sm:text-4xl font-black text-[#142B4A]">Predictable Plans for Every Stage</h2>
-            <p className="text-sm text-[#64748B]">Zero hidden fees. Unlimited contacts and live chat sessions.</p>
+            <p className="text-sm text-[#64748B]">Compare plans with published seat, record and message limits.</p>
 
             <div className="pt-4 flex items-center justify-center gap-2 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setBillingPeriod('monthly')}
+                aria-pressed={billingPeriod === 'monthly'}
                 className={`px-3 py-1.5 rounded-lg cursor-pointer ${billingPeriod === 'monthly' ? 'bg-[#142B4A] text-white' : 'text-[#64748B]'}`}
               >
                 Monthly
               </button>
               <button
                 type="button"
-                onClick={() => setBillingPeriod('annual')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer ${billingPeriod === 'annual' ? 'bg-[#142B4A] text-white' : 'text-[#64748B]'}`}
+                onClick={() => setBillingPeriod('yearly')}
+                aria-pressed={billingPeriod === 'yearly'}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${billingPeriod === 'yearly' ? 'bg-[#142B4A] text-white' : 'text-[#64748B]'}`}
               >
-                Annual (20% Off)
+                Annual (10% off)
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingPeriod('biennial')}
+                aria-pressed={billingPeriod === 'biennial'}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${billingPeriod === 'biennial' ? 'bg-[#142B4A] text-white' : 'text-[#64748B]'}`}
+              >
+                2 years (20% off)
               </button>
             </div>
           </div>
 
           <div className="mt-12 grid grid-cols-1 md:grid-cols-4 gap-6">
-            {[
-              { name: 'Launch', price: '$0.00', period: 'Forever Free', desc: '5 users included · 250 contacts · 100 leads/mo.', cta: 'Start with Launch', features: ['5 Included Seats', '250 Contacts & Companies', '100 Leads / month', '500 Email Sends / month', 'Live Chat with AI Bot'] },
-              { name: 'Core', price: billingPeriod === 'annual' ? '$10.39' : '$12.99', period: 'per user / month', desc: '1 included user · 2,500 contacts · 1,000 leads/mo.', cta: 'Select Core', features: ['1 Included Seat (+$5.20 extra seat)', '2,500 Contacts & Companies', '1,000 Leads / month', '5,000 Email Sends / month', '10 AI Landing Pages & 20 Forms'] },
-              { name: 'Prime', price: billingPeriod === 'annual' ? '$39.99' : '$49.99', period: 'per user / month', desc: '2 included users · 15,000 contacts · 5,000 leads/mo.', popular: true, cta: 'Pay Now / Start Prime', features: ['2 Included Seats (+$20 extra seat)', '15,000 Contacts & Companies', '5,000 Leads / month', '30,000 Email Sends / month', '50 AI Landing Pages & Workflows', 'Full SLA & Omnichannel Support'] },
-              { name: 'Elite', price: billingPeriod === 'annual' ? '$63.99' : '$79.99', period: 'per user / month', desc: '2 included users · 100,000 contacts · 10,000 leads/mo.', cta: 'Select Elite', features: ['2 Included Seats (+$32 extra seat)', '100,000 Contacts & Companies', '10,000 Leads / month', '200,000 Email Sends / month', '100 AI Landing Pages & Workflows', 'Dedicated Account Manager & Uptime SLA'] },
-            ].map((plan) => (
+            {publicPlans.map((plan) => (
               <div
-                key={plan.name}
+                key={plan.id}
                 className={`p-6 rounded-3xl border flex flex-col justify-between relative bg-white gf-card-lift ${
-                  plan.popular ? 'border-[#FF6B2C] shadow-xl ring-2 ring-[#FF6B2C]/25' : 'border-[#E5EAF1] shadow-2xs hover:border-[#FF6B2C]/30'
+                  plan.featured ? 'border-[#FF6B2C] shadow-xl ring-2 ring-[#FF6B2C]/25' : 'border-[#E5EAF1] shadow-2xs hover:border-[#FF6B2C]/30'
                 }`}
               >
-                {plan.popular && (
+                {plan.featured && (
                   <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#FF6B2C] text-white px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
-                    Most Popular
+                    Featured
                   </span>
                 )}
                 <div>
                   <h3 className="font-bold text-base text-[#142B4A]">{plan.name}</h3>
                   <div className="mt-3 flex items-baseline gap-1">
                     <span className="text-3xl font-black text-[#142B4A]">{plan.price}</span>
-                    <span className="text-xs text-[#64748B]">{plan.period}</span>
+                    <span className="text-xs text-[#64748B]">{plan.billingNote}</span>
                   </div>
-                  <p className="text-xs text-[#64748B] mt-2 leading-relaxed">{plan.desc}</p>
+                  <p className="text-xs text-[#64748B] mt-2 leading-relaxed">{plan.description}</p>
 
                   <ul className="mt-6 space-y-2 text-xs text-[#142B4A]">
                     {plan.features.map((f) => (
@@ -1023,12 +973,12 @@ export function SitePage() {
                   <Link
                     to="/membership-plans"
                     className={`block w-full py-2.5 rounded-xl text-center text-xs font-bold transition ${
-                      plan.popular
+                      plan.featured
                         ? 'bg-[#FF6B2C] text-white hover:bg-[#EA580C] shadow-sm'
                         : 'bg-[#F7F9FC] text-[#142B4A] hover:bg-[#E5EAF1]'
                     }`}
                   >
-                    {plan.cta}
+                    {plan.name === 'Launch' ? 'Start with Launch' : `View ${plan.name} plan`}
                   </Link>
                 </div>
               </div>
@@ -1040,7 +990,7 @@ export function SitePage() {
               to="/membership-plans"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#142B4A] text-white font-bold text-xs hover:bg-black shadow-md transition transform hover:-translate-y-0.5"
             >
-              <span>Compare All 75+ Commercial Features across All-in-One, Marketing Fox & Sales Fox</span>
+              <span>Compare plan features across All-in-One, Marketing Fox & Sales Fox</span>
               <ArrowRight size={15} />
             </Link>
           </div>
@@ -1050,34 +1000,34 @@ export function SitePage() {
       {/* ================================================================= COMPLIANCE & TRUST */}
       <section id="compliance" className="py-16 bg-[#F7F9FC] border-t border-[#E5EAF1]">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 text-center space-y-6">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Enterprise Governance & Compliance</span>
-          <h2 className="text-2xl sm:text-3xl font-black text-[#142B4A]">Built for High-Stakes Production Trust</h2>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">Security & Administration</span>
+          <h2 className="text-2xl sm:text-3xl font-black text-[#142B4A]">Controls for Managing Customer Data</h2>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-4 max-w-4xl mx-auto text-xs">
             <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-[#FF6B2C]/35">
               <ShieldCheck className="mx-auto text-[#FF6B2C] mb-2" size={24} />
-              <span className="font-bold text-[#142B4A] block">SOC 2 Type II</span>
-              <span className="text-[10px] text-[#64748B]">32/32 Criteria Passing</span>
+              <span className="font-bold text-[#142B4A] block">Role permissions</span>
+              <span className="text-[10px] text-[#64748B]">Server-side access checks</span>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-[#2563EB]/35">
               <Lock className="mx-auto text-[#2563EB] mb-2" size={24} />
-              <span className="font-bold text-[#142B4A] block">GDPR Art. 15/17</span>
-              <span className="text-[10px] text-[#64748B]">DSAR & Erasure Engine</span>
+              <span className="font-bold text-[#142B4A] block">Data requests</span>
+              <span className="text-[10px] text-[#64748B]">Export and erasure workflows</span>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-emerald-500/35">
               <Globe className="mx-auto text-emerald-600 mb-2" size={24} />
-              <span className="font-bold text-[#142B4A] block">ISO/IEC 27001</span>
-              <span className="text-[10px] text-[#64748B]">Information Security</span>
+              <span className="font-bold text-[#142B4A] block">Audit history</span>
+              <span className="text-[10px] text-[#64748B]">Organization activity records</span>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-indigo-500/35">
               <Shield className="mx-auto text-indigo-600 mb-2" size={24} />
-              <span className="font-bold text-[#142B4A] block">CCPA / CPRA</span>
-              <span className="text-[10px] text-[#64748B]">Consumer Privacy Rights</span>
+              <span className="font-bold text-[#142B4A] block">Tenant isolation</span>
+              <span className="text-[10px] text-[#64748B]">Organization-scoped CRM records</span>
             </div>
             <div className="p-4 rounded-2xl bg-white border border-[#E5EAF1] shadow-2xs gf-card-lift hover:border-teal-500/35">
               <HeartHandshake className="mx-auto text-teal-600 mb-2" size={24} />
-              <span className="font-bold text-[#142B4A] block">HIPAA Security</span>
-              <span className="text-[10px] text-[#64748B]">TLS 1.3 & At-Rest Encryption</span>
+              <span className="font-bold text-[#142B4A] block">Connected apps</span>
+              <span className="text-[10px] text-[#64748B]">Provider setup and access status</span>
             </div>
           </div>
         </div>
@@ -1091,7 +1041,7 @@ export function SitePage() {
             Ready for World-Class Support & CRM?
           </h2>
           <p className="text-sm sm:text-base text-neutral-300 max-w-xl mx-auto">
-            Experience the modern customer support and sales platform built for enterprise reliability.
+            Bring customer conversations, sales activity, and marketing operations into one workspace.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
@@ -1145,8 +1095,8 @@ export function SitePage() {
                   <img src="/brand/gofox-fox-icon.png" alt="Foxy AI" className="size-full object-contain" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold">Foxy AI Live Support</div>
-                  <div className="text-[10px] text-emerald-400">● Live Agents &amp; AI Bot Online</div>
+                  <div className="text-xs font-bold">Foxy AI Chat Preview</div>
+                  <div className="text-[10px] text-emerald-400">Sample conversation · illustrative replies</div>
                 </div>
               </div>
               <button
@@ -1221,7 +1171,7 @@ export function SitePage() {
             </span>
             <span className="flex flex-col text-left">
               <span className="text-[12px] font-bold leading-tight">Foxy AI Bot</span>
-              <span className="text-[10px] text-emerald-300 font-medium leading-tight">Online · Ask anything</span>
+              <span className="text-[10px] text-emerald-300 font-medium leading-tight">Sample chat preview</span>
             </span>
           </button>
         </div>

@@ -114,7 +114,7 @@ export function LandingPageGrapesEditor({ id }: { id: string }) {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title={String(data.record.name ?? 'Landing page')}
-        subtitle={`/p/${data.record.slug} · ${data.record.status}`}
+        subtitle={`/p/${data.record.org_id ? `${data.record.org_id}/` : ''}${data.record.slug} · ${data.record.status}`}
         breadcrumb={
           <Link to="/marketing/landing-pages" className="text-[11.5px] text-muted hover:text-ink">
             ← Landing pages

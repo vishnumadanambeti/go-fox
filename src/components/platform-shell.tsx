@@ -1,21 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import {
-  LayoutDashboard,
-  Building2,
-  Sparkles,
-  CreditCard,
-  ShieldCheck,
-  FileText,
-  Settings,
-  LogOut,
-  ArrowLeft,
-  ExternalLink,
-  Cpu,
-  Menu,
-  X,
-  Server,
-  Zap,
-} from 'lucide-react'
+import { LayoutDashboard, Building2, Sparkles, CreditCard, ShieldCheck, FileText, Settings, LogOut, ArrowLeft, ExternalLink, Cpu, Menu, X, Server } from 'lucide-react'
 import { Link, useNavigate, usePath } from '../lib/router'
 import { post, get } from '../lib/api'
 import { useApp } from '../lib/app-context'

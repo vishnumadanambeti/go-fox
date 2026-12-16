@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, ShieldCheck, User } from 'lucide-react'
-import { useApp } from '../lib/app-context'
+import { ArrowRight, Check, Eye, EyeOff, Lock, Mail, User } from 'lucide-react'
 import { Link, useNavigate } from '../lib/router'
 import { Button, BrandCheckbox, FormRow, isValidClientEmail } from '../components/ui'
 import { initAnalytics, signInWithGoogle } from '../lib/firebase'
@@ -27,7 +26,6 @@ function passwordStrength(password: string): { score: number; label: string } {
 }
 
 export function SignupPage() {
-  const { loginWithToken } = useApp()
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')

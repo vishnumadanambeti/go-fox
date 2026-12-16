@@ -1207,9 +1207,9 @@ export function EmailBuilder({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#F7F8FA] font-sans text-ink">
+    <div className="gx-nutshell-workspace flex h-full min-h-0 flex-col bg-[#F7F8FA] font-sans text-ink">
       {/* 1. TOP TOOLBAR - Mathematically Isolated 3-Track Grid Layout (Zero Overlap Guaranteed) */}
-      <header className="relative z-30 grid grid-cols-[1fr_auto_1fr] h-16 shrink-0 items-center border-b border-line bg-white px-3 sm:px-5 shadow-xs gap-2 sm:gap-4">
+      <header className="foxy-banner relative z-30 grid grid-cols-[1fr_auto_1fr] h-16 shrink-0 items-center border-b border-orange-100/80 px-3 sm:px-5 shadow-xs gap-2 sm:gap-4">
         {/* Left Track: Back + GoFox Logo + Name + Subject */}
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 overflow-hidden justify-start">
           {onBack && (
@@ -1686,7 +1686,7 @@ export function EmailBuilder({
                           className={cx(
                             'rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize whitespace-nowrap transition',
                             activeCategory === cat
-                              ? 'bg-[#2563EB] text-white'
+                              ? 'bg-[#F97316] text-white'
                               : 'bg-surface text-muted border border-line hover:text-ink'
                           )}
                         >
@@ -1891,7 +1891,7 @@ export function EmailBuilder({
                     <div className="mt-5 flex gap-2">
                       <button
                         onClick={() => handleAddSection([100])}
-                        className="rounded-xl bg-[#2563EB] px-4 py-2 text-[12px] font-semibold text-white shadow-sm hover:bg-[#1D4ED8] transition"
+                        className="btn-foxy rounded-xl bg-[#F97316] px-4 py-2 text-[12px] font-semibold text-white shadow-sm hover:bg-[#EA580C] transition"
                       >
                         + 1 Column Section
                       </button>

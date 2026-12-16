@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowUpRight, ChevronDown, Minus, RefreshCw } from 'lucide-react'
 import { Link } from '../lib/router'
 import { cx } from './ui'
@@ -26,11 +26,24 @@ export function DashboardHeader({
   onRefresh?: () => void
   refreshing?: boolean
 }) {
+  const isExecutiveHome = typeof window !== 'undefined' && window.location.pathname === '/home'
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
+    <div
+      className={cx(
+        'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4',
+        !isExecutiveHome && 'foxy-banner -mx-5 -mt-5 lg:-mx-8 px-5 lg:px-8 pt-5 pb-5 border-orange-100/80 mb-1'
+      )}
+    >
       <div className="min-w-0">
         {meta ? <div className="mb-1 flex items-center gap-2 text-[11.5px] font-medium text-faint">{meta}</div> : null}
-        <h1 className="text-[24px] font-semibold tracking-tight text-ink leading-tight">{title}</h1>
+        <h1
+          className={cx(
+            'leading-tight tracking-tight text-ink',
+            isExecutiveHome ? 'gx-exec-h1 text-[24px] font-semibold' : 'font-display text-[26px] font-bold text-slate-900'
+          )}
+        >
+          {title}
+        </h1>
         {subtitle ? <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -88,10 +101,52 @@ export function PeriodPills<T extends string>({
 
 export function KpiGrid({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cx('grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4', className)}>
+    <div className={cx('gx-kpi-stagger grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4', className)}>
       {children}
     </div>
   )
+}
+
+function AnimatedMetricValue({ value }: { value: ReactNode }) {
+  const raw = typeof value === 'string' || typeof value === 'number' ? String(value) : null
+  const match = raw ? raw.match(/^([^0-9.\-+]*)([-+]?\d[\d,]*(?:\.\d+)?)(.*)$/) : null
+  const target = match ? Number(match[2].replace(/,/g, '')) : NaN
+  const [display, setDisplay] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!match || !Number.isFinite(target) || typeof window === 'undefined') {
+      setDisplay(null)
+      return
+    }
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduced || target === 0) {
+      setDisplay(raw)
+      return
+    }
+    const [, prefix, numStr, suffix] = match
+    const decimals = numStr.includes('.') ? numStr.split('.')[1].length : 0
+    const hasCommas = numStr.includes(',')
+    const duration = 550
+    const start = performance.now()
+    let raf = 0
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - t, 3)
+      const cur = target * eased
+      const formatted = decimals > 0
+        ? cur.toFixed(decimals)
+        : hasCommas
+          ? Math.round(cur).toLocaleString('en-US')
+          : String(Math.round(cur))
+      setDisplay(`${prefix}${formatted}${suffix}`)
+      if (t < 1) raf = requestAnimationFrame(tick)
+      else setDisplay(raw)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [raw])
+
+  return <>{display ?? value}</>
 }
 
 export function EnterpriseKpiCard({
@@ -127,15 +182,15 @@ export function EnterpriseKpiCard({
   const content = (
     <div
       className={cx(
-        'group flex flex-col justify-between rounded-xl border border-line bg-surface p-4 transition-colors',
-        (to || onClick) && 'cursor-pointer hover:border-line-strong'
+        'gx-kpi-card group flex flex-col justify-between rounded-xl border border-line bg-surface p-4',
+        (to || onClick) && 'cursor-pointer'
       )}
       onClick={onClick}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-medium text-muted truncate">{label}</span>
         {icon ? (
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted group-hover:text-ink transition-colors">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-muted group-hover:border-[#FFD8C4] group-hover:bg-[#FFF4EE] group-hover:text-[#FF641E] transition-colors">
             {icon}
           </span>
         ) : null}
@@ -143,7 +198,7 @@ export function EnterpriseKpiCard({
 
       <div className="mt-2.5 flex items-end justify-between gap-3">
         <div className="text-[26px] font-semibold tracking-tight text-ink tabular-nums leading-none">
-          {value}
+          <AnimatedMetricValue value={value} />
         </div>
         {sparkline && sparkline.length > 1 ? <MiniSparkline values={sparkline} trend={trend} /> : null}
       </div>
@@ -191,7 +246,16 @@ function MiniSparkline({ values, trend }: { values: number[]; trend: 'up' | 'dow
 
   return (
     <svg width="64" height="22" viewBox="0 0 64 22" className="shrink-0 overflow-visible" aria-hidden="true">
-      <polyline fill="none" stroke={stroke} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" points={pts} />
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pathLength={100}
+        className="gx-sparkline-path"
+        points={pts}
+      />
     </svg>
   )
 }
@@ -212,7 +276,7 @@ export function DashboardPanel({
   bodyClassName?: string
 }) {
   return (
-    <section className={cx('rounded-xl border border-line bg-surface overflow-hidden', className)}>
+    <section className={cx('gx-panel-enter rounded-xl border border-line bg-surface overflow-hidden', className)}>
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
         <div className="min-w-0">
           <h2 className="text-[13.5px] font-semibold text-ink truncate">{title}</h2>

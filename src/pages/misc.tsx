@@ -893,8 +893,9 @@ export function InboxPage() {
 }
 
 /* ------------------------------------------------------------- public pages */
-export function PublicFormPage({ slug }: { slug: string }) {
-  const { data, loading, error } = useFetch<{ form: Row }>(`/api/public/forms/${slug}`)
+export function PublicFormPage({ slug, orgId }: { slug: string; orgId?: string }) {
+  const endpoint = orgId ? `/api/public/forms/${orgId}/${slug}` : `/api/public/forms/${slug}`
+  const { data, loading, error } = useFetch<{ form: Row }>(endpoint)
   const [values, setValues] = useState<Row>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [done, setDone] = useState<string | null>(null)
@@ -905,12 +906,14 @@ export function PublicFormPage({ slug }: { slug: string }) {
 
   const fields = JSON.parse(String(data.form.fields ?? '[]')) as Row[]
   const hasConsentField = fields.some((field) => String(field.key ?? field.id ?? '') === 'consent' && field.type === 'checkbox')
+  const effectiveOrgId = orgId ?? (data.form.org_id ? String(data.form.org_id) : undefined)
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true)
     setErrors({})
     try {
-      const response = await fetch(`/api/public/forms/${slug}/submit`, {
+      const submitUrl = effectiveOrgId ? `/api/public/forms/${effectiveOrgId}/${slug}/submit` : `/api/public/forms/${slug}/submit`
+      const response = await fetch(submitUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(values),
@@ -987,8 +990,9 @@ export function PublicFormPage({ slug }: { slug: string }) {
   )
 }
 
-export function PublicLandingPage({ slug }: { slug: string }) {
-  const { data, loading, error } = useFetch<{ page: Row; form: Row | null }>(`/api/public/pages/${slug}`)
+export function PublicLandingPage({ slug, orgId }: { slug: string; orgId?: string }) {
+  const endpoint = orgId ? `/api/public/pages/${orgId}/${slug}` : `/api/public/pages/${slug}`
+  const { data, loading, error } = useFetch<{ page: Row; form: Row | null }>(endpoint)
   const [values, setValues] = useState<Row>({})
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -1018,7 +1022,9 @@ export function PublicLandingPage({ slug }: { slug: string }) {
     setBusy(true)
     setErrorMessage(null)
     try {
-      const response = await fetch(`/api/public/forms/${data.form.slug}/submit`, {
+      const formOrg = orgId ?? (data.page.org_id ? String(data.page.org_id) : undefined)
+      const submitUrl = formOrg ? `/api/public/forms/${formOrg}/${data.form.slug}/submit` : `/api/public/forms/${data.form.slug}/submit`
+      const response = await fetch(submitUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(values),

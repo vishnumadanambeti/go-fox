@@ -2,7 +2,6 @@ import type { Env } from './db'
 import {
   type PlanTier,
   type ProductFamily,
-  COMMERCIAL_PLANS,
   getPlan,
 } from '../lib/commercial-plans'
 

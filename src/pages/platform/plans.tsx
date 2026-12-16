@@ -1,28 +1,10 @@
 import { useState } from 'react'
-import {
-  CreditCard,
-  Plus,
-  Edit,
-  Trash2,
-  Check,
-  X,
-  Save,
-  Layers,
-  DollarSign,
-  Users,
-  Mail,
-  MessageSquare,
-  Bot,
-  Database,
-  Shield,
-  Zap,
-} from 'lucide-react'
-import { get, post, patch, del, type Row } from '../../lib/api'
+import { Plus, Edit, Check, Users, Mail, Database } from 'lucide-react'
+import { post, patch, type Row } from '../../lib/api'
 import { useFetch, useApp } from '../../lib/app-context'
-import { Card, CardHeader, Button, Badge, Spinner, EmptyState, Modal, FormRow, cx } from '../../components/ui'
+import { Card, Button, Spinner, EmptyState, Modal, cx } from '../../components/ui'
 
 export function PlatformPlansPage() {
-  const { toast } = useApp()
   const [editModal, setEditModal] = useState<{ plan?: Row; mode: 'create' | 'edit' } | null>(null)
   const plans = useFetch<{ plans: Row[] }>('/api/platform/plans')
 
@@ -88,7 +70,6 @@ export function PlatformPlansPage() {
 
 function PlanCard({ plan, onEdit }: { plan: Row; onEdit: () => void }) {
   const features = typeof plan.features === 'string' ? JSON.parse(plan.features) : plan.features || {}
-  const limits = typeof plan.limits === 'string' ? JSON.parse(plan.limits) : plan.limits || {}
   const isActive = plan.status === 'active'
 
   return (

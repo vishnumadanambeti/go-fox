@@ -1,56 +1,21 @@
 import { useEffect, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  Check,
-  CheckCircle2,
-  Clock,
-  Download,
-  FileCheck2,
-  FileCode,
-  HardDrive,
-  Key,
-  Layers,
-  Lock,
-  RefreshCw,
-  Search,
-  Server,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Trash2,
-  UserCheck,
-  UserX,
-} from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, Clock, Download, FileCheck2, FileCode, HardDrive, Lock, RefreshCw, Search, Server, Shield, ShieldCheck, Trash2, UserX } from 'lucide-react'
 import { get, post, type Row } from '../lib/api'
 import { useApp } from '../lib/app-context'
 import { formatDateTime } from '../lib/format'
-import {
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  FormRow,
-  Kpi,
-  Modal,
-  PageHeader,
-  Spinner,
-} from '../components/ui'
+import { Badge, Button, Card, Modal, PageHeader, Spinner } from '../components/ui'
 
-interface Framework {
+interface ComplianceControl {
   id: string
   name: string
-  version: string
-  status: 'compliant' | 'monitoring' | 'action_required'
-  controlsPassing: number
-  totalControls: number
+  status: 'available' | 'measured' | 'review_required'
+  value: string
   description: string
   category: 'security' | 'privacy' | 'operations'
 }
 
 interface ComplianceData {
-  frameworks: Framework[]
-  overallScore: number
+  controls: ComplianceControl[]
   securityPosture: {
     atRestEncryption: string
     inTransitEncryption: string
@@ -74,14 +39,14 @@ export function CompliancePage() {
   const [data, setData] = useState<ComplianceData | null>(null)
   const [auditLogs, setAuditLogs] = useState<Row[]>([])
 
-  // DSAR Export state
+  // Customer data export state
   const [dsarEmail, setDsarEmail] = useState('')
   const [dsarLoading, setDsarLoading] = useState(false)
   const [dsarResult, setDsarResult] = useState<Record<string, unknown> | null>(null)
 
   // Erasure state
   const [erasureEmail, setErasureEmail] = useState('')
-  const [erasureReason, setErasureReason] = useState('Customer Request under GDPR Article 17 Right to Erasure')
+  const [erasureReason, setErasureReason] = useState('Customer data erasure request')
   const [erasureModalOpen, setErasureModalOpen] = useState(false)
   const [erasureLoading, setErasureLoading] = useState(false)
 
@@ -94,11 +59,11 @@ export function CompliancePage() {
     setLoading(true)
     try {
       const [compRes, auditRes] = await Promise.all([
-        get<ComplianceData>('/api/compliance/status'),
-        get<Row[]>('/api/audit'),
+        get<ComplianceData | { data: ComplianceData }>('/api/compliance/status'),
+        get<Row[] | { data: Row[] }>('/api/audit'),
       ])
-      setData(compRes.data)
-      setAuditLogs(auditRes.data ?? [])
+      setData('data' in compRes ? compRes.data : compRes)
+      setAuditLogs(Array.isArray(auditRes) ? auditRes : auditRes.data ?? [])
     } catch (e) {
       notify((e as Error).message || 'Failed to load compliance data', 'error')
     } finally {
@@ -119,10 +84,11 @@ export function CompliancePage() {
     setDsarLoading(true)
     try {
       const res = await post<Record<string, unknown>>('/api/compliance/dsar/export', { email: dsarEmail.trim() })
-      setDsarResult(res.data)
-      notify('GDPR Article 15 DSAR dossier generated successfully', 'success')
+      const payload = ('data' in res && res.data && typeof res.data === 'object' ? res.data : res) as Record<string, unknown>
+      setDsarResult(payload)
+      notify('Customer data export prepared for review', 'success')
     } catch (e) {
-      notify((e as Error).message || 'Failed to generate DSAR export', 'error')
+      notify((e as Error).message || 'Failed to prepare the customer data export', 'error')
     } finally {
       setDsarLoading(false)
     }
@@ -132,12 +98,22 @@ export function CompliancePage() {
     if (!erasureEmail.trim()) return
     setErasureLoading(true)
     try {
-      const res = await post<{ recordsAnonymized: Record<string, number> }>('/api/compliance/dsar/erase', {
+      const res = await post<{
+        recordsAnonymized?: Record<string, number>
+        recordsAffected?: number
+        data?: { recordsAnonymized?: Record<string, number>; recordsAffected?: number }
+      }>('/api/compliance/dsar/erase', {
         email: erasureEmail.trim(),
         reason: erasureReason,
       })
-      const count = Object.values(res.data.recordsAnonymized || {}).reduce((a, b) => a + b, 0)
-      notify(`GDPR Article 17 Erasure completed: ${count} record(s) anonymized`, 'success')
+      const payload = res.data ?? res
+      const count = payload.recordsAffected ?? Object.values(payload.recordsAnonymized ?? {}).reduce((a, b) => a + b, 0)
+      notify(
+        count > 0
+          ? `Anonymized ${count} supported profile record(s). Related records outside this operation remain unchanged.`
+          : 'No matching contact, lead, or live-chat profiles were found in this organization.',
+        count > 0 ? 'success' : 'info',
+      )
       setErasureModalOpen(false)
       setErasureEmail('')
       await loadData()
@@ -151,10 +127,11 @@ export function CompliancePage() {
   const handleExecutePurge = async () => {
     setPurgeLoading(true)
     try {
-      const res = await post<{ recordsPurged: number }>('/api/compliance/retention/purge', {
+      const res = await post<{ recordsPurged?: number; data?: { recordsPurged: number } }>('/api/compliance/retention/purge', {
         days: retentionDays,
       })
-      notify(`Retention purge complete: ${res.data.recordsPurged} soft-deleted records removed`, 'success')
+      const purged = res.data?.recordsPurged ?? res.recordsPurged ?? 0
+      notify(`Retention purge complete: ${purged} soft-deleted records removed`, 'success')
       setPurgeModalOpen(false)
       await loadData()
     } catch (e) {
@@ -182,13 +159,11 @@ export function CompliancePage() {
     )
   }
 
-  const score = data?.overallScore ?? 100
-
   return (
     <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <PageHeader
-        title="Enterprise Governance, Risk & Compliance (GRC)"
-        subtitle="Continuous security controls, GDPR/CCPA data subject rights automation, and SOC 2 Type II readiness."
+        title="Security Controls & Data Management"
+        subtitle="Review organization-level audit and data-lifecycle tools. This workspace view is not a certification, external control assessment, or legal determination."
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -203,9 +178,9 @@ export function CompliancePage() {
               variant="primary"
               size="sm"
               icon={<Download size={14} />}
-              onClick={() => downloadJson(`gofox-grc-dossier-${new Date().toISOString().slice(0, 10)}.json`, data)}
+              onClick={() => downloadJson(`gofox-status-${new Date().toISOString().slice(0, 10)}.json`, data)}
             >
-              Export Compliance Dossier
+              Export Status Data
             </Button>
           </div>
         }
@@ -213,31 +188,25 @@ export function CompliancePage() {
 
       {/* Top Level KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-4 bg-gradient-to-br from-white to-emerald-50/40 border-emerald-200/60 dark:from-neutral-900 dark:to-neutral-900">
+        <Card className="p-4 bg-white dark:bg-neutral-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-              Audit Readiness
+              External Assessment
             </span>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full dark:bg-emerald-950 dark:text-emerald-300">
-              <ShieldCheck size={12} /> Compliant
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full dark:bg-amber-950 dark:text-amber-300">
+              <Shield size={12} /> Not assessed
             </span>
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-neutral-900 dark:text-neutral-50">{score}%</span>
-            <span className="text-xs text-neutral-500">Across 5 Frameworks</span>
+            <span className="text-lg font-bold text-neutral-900 dark:text-neutral-50">Review required</span>
           </div>
-          <div className="mt-3 w-full bg-neutral-200 rounded-full h-1.5 dark:bg-neutral-800">
-            <div
-              className="bg-emerald-500 h-1.5 rounded-full transition-all duration-500"
-              style={{ width: `${score}%` }}
-            />
-          </div>
+          <p className="mt-2 text-xs text-neutral-500">No third-party attestation is represented here.</p>
         </Card>
 
         <Card className="p-4 bg-white dark:bg-neutral-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-              Tamper-Evident Logs
+              Audit Events
             </span>
             <span className="p-1 rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
               <FileCheck2 size={14} />
@@ -250,7 +219,7 @@ export function CompliancePage() {
             <span className="text-xs text-neutral-500">Events Recorded</span>
           </div>
           <p className="mt-2 text-xs text-neutral-500 flex items-center gap-1">
-            <CheckCircle2 size={12} className="text-emerald-500" /> Immutable SQLite Append-Only
+            <FileCheck2 size={12} className="text-blue-500" /> Counted for this organization
           </p>
         </Card>
 
@@ -265,19 +234,19 @@ export function CompliancePage() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-neutral-900 dark:text-neutral-50">
-              {data?.stats.activeSessions.toLocaleString() ?? '1'}
+              {data?.stats.activeSessions.toLocaleString() ?? '0'}
             </span>
-            <span className="text-xs text-neutral-500">Cryptographic Tokens</span>
+            <span className="text-xs text-neutral-500">Unexpired sessions</span>
           </div>
           <p className="mt-2 text-xs text-neutral-500 flex items-center gap-1">
-            <CheckCircle2 size={12} className="text-emerald-500" /> 100% Strict Org Boundary
+            <Clock size={12} className="text-indigo-500" /> Based on session expiry timestamps
           </p>
         </Card>
 
         <Card className="p-4 bg-white dark:bg-neutral-900">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-              Lifecycle Retention
+              Soft-deleted Records
             </span>
             <span className="p-1 rounded-md bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
               <Clock size={14} />
@@ -287,73 +256,51 @@ export function CompliancePage() {
             <span className="text-3xl font-extrabold text-neutral-900 dark:text-neutral-50">
               {data?.stats.softDeletedPendingPurge.toLocaleString() ?? '0'}
             </span>
-            <span className="text-xs text-neutral-500">Pending Purge</span>
+            <span className="text-xs text-neutral-500">Eligible for review</span>
           </div>
           <p className="mt-2 text-xs text-neutral-500 flex items-center gap-1">
-            <HardDrive size={12} className="text-amber-500" /> Auto-purged per policy
+            <HardDrive size={12} className="text-amber-500" /> Review retention before purging
           </p>
         </Card>
       </div>
 
-      {/* Compliance Framework Scorecards */}
+      {/* Organization control evidence */}
       <div>
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-50">
-              Regulatory Frameworks & Control Matrix
+              Operational Controls & Evidence
             </h2>
             <p className="text-xs text-neutral-500">
-              Verified controls for enterprise procurement, vendor risk assessment, and external audits.
+              Current counts and available tools for this organization. This does not determine conformity with a law or framework.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {data?.frameworks.map((fw) => {
-            const pct = Math.round((fw.controlsPassing / fw.totalControls) * 100)
-            return (
-              <Card key={fw.id} className="p-4 flex flex-col justify-between hover:shadow-md transition-shadow">
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-semibold text-sm text-neutral-900 dark:text-neutral-50 flex items-center gap-1.5">
-                        <Shield className="text-primary-600 dark:text-primary-400" size={15} />
-                        {fw.name}
-                      </h3>
-                      <p className="text-xs font-mono text-neutral-400 mt-0.5">{fw.version}</p>
-                    </div>
-                    <Badge variant={fw.status === 'compliant' ? 'success' : 'warning'}>
-                      {fw.status === 'compliant' ? 'Verified' : 'Monitoring'}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-2 line-clamp-2">
-                    {fw.description}
-                  </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+          {data?.controls.map((control) => (
+            <Card key={control.id} className="p-4 flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-semibold text-sm text-neutral-900 dark:text-neutral-50 flex items-center gap-1.5">
+                    <Shield className="text-primary-600 dark:text-primary-400" size={15} />
+                    {control.name}
+                  </h3>
+                  <Badge variant={control.status === 'review_required' ? 'warning' : 'info'}>
+                    {control.status === 'measured' ? 'Measured' : control.status === 'available' ? 'Available' : 'Review required'}
+                  </Badge>
                 </div>
-
-                <div className="mt-4 pt-3 border-t border-neutral-100 dark:border-neutral-800">
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="text-neutral-500 font-medium">Controls Passing</span>
-                    <span className="font-semibold text-neutral-800 dark:text-neutral-200">
-                      {fw.controlsPassing} / {fw.totalControls} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="w-full bg-neutral-100 dark:bg-neutral-800 rounded-full h-1.5">
-                    <div
-                      className="bg-emerald-500 h-1.5 rounded-full"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              </Card>
-            )
-          })}
+                <p className="mt-3 text-xl font-bold text-neutral-900 dark:text-neutral-50">{control.value}</p>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-2">{control.description}</p>
+              </div>
+            </Card>
+          ))}
         </div>
       </div>
 
-      {/* Two Column Section: DSAR Tool + Erasure & Retention Policy */}
+      {/* Two-column customer data export and erasure tools */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* GDPR Article 15 DSAR Tool */}
+        {/* Organization-scoped customer data export */}
         <Card className="p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-2">
@@ -362,10 +309,10 @@ export function CompliancePage() {
               </span>
               <div>
                 <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-50">
-                  GDPR Article 15 — Data Subject Access Request (DSAR)
+                  Customer Data Export
                 </h3>
                 <p className="text-xs text-neutral-500">
-                  Generate an immutable cryptographic export of all PII, activity, and ticket data for a customer.
+                  Export matching contact, lead, ticket, and activity data from this organization for review.
                 </p>
               </div>
             </div>
@@ -389,7 +336,7 @@ export function CompliancePage() {
 
               <div className="flex items-center justify-between pt-1">
                 <span className="text-xs text-neutral-500">
-                  Outputs standard RFC 8259 JSON compliance package
+                  Creates reviewable JSON data; confirm scope before sharing it.
                 </span>
                 <Button
                   type="submit"
@@ -398,7 +345,7 @@ export function CompliancePage() {
                   loading={dsarLoading}
                   icon={<Search size={14} />}
                 >
-                  Generate DSAR Export
+                  Prepare Data Export
                 </Button>
               </div>
             </form>
@@ -407,13 +354,13 @@ export function CompliancePage() {
               <div className="mt-4 p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-lg">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5">
-                    <CheckCircle2 size={14} className="text-emerald-600" /> DSAR Package Ready
+                    <CheckCircle2 size={14} className="text-emerald-600" /> Export Prepared
                   </span>
                   <Button
                     variant="outline"
                     size="xs"
                     icon={<Download size={12} />}
-                    onClick={() => downloadJson(`dsar-${dsarEmail}-${Date.now()}.json`, dsarResult)}
+                    onClick={() => downloadJson(`customer-data-export-${Date.now()}.json`, dsarResult)}
                   >
                     Download JSON
                   </Button>
@@ -426,7 +373,7 @@ export function CompliancePage() {
           </div>
         </Card>
 
-        {/* GDPR Article 17 Right to Erasure & Data Retention */}
+        {/* Data erasure & retention */}
         <Card className="p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-2">
@@ -435,10 +382,10 @@ export function CompliancePage() {
               </span>
               <div>
                 <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-50">
-                  GDPR Article 17 — Right to Erasure ("Forgotten")
+                  Customer Data Erasure
                 </h3>
                 <p className="text-xs text-neutral-500">
-                  Permanently anonymizes all PII across contacts, leads, tickets, and chats while preserving accounting integrity.
+                  Anonymizes matching records in the supported organization tables. Review the request and affected data before continuing.
                 </p>
               </div>
             </div>
@@ -458,9 +405,7 @@ export function CompliancePage() {
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <span className="text-xs text-neutral-500">
-                  Irreversible PII cryptographic redaction
-                </span>
+                <span className="text-xs text-neutral-500">Review the scope before running this action.</span>
                 <Button
                   variant="destructive"
                   size="sm"
@@ -478,7 +423,7 @@ export function CompliancePage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5">
-                    <HardDrive size={14} className="text-neutral-500" /> Data Retention Purge Policy
+                    <HardDrive size={14} className="text-neutral-500" /> Soft-deleted Record Retention
                   </h4>
                   <p className="text-[11px] text-neutral-500 mt-0.5">
                     Hard-delete soft-deleted records older than retention threshold.
@@ -511,38 +456,38 @@ export function CompliancePage() {
         </Card>
       </div>
 
-      {/* Security Architecture & Encryption Posture */}
+      {/* Security configuration notes */}
       <Card className="p-5">
         <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-50 mb-1 flex items-center gap-2">
           <Server size={16} className="text-primary-600 dark:text-primary-400" />
-          MNC-Grade Enterprise Security Posture & Cryptography
+          Security Configuration Notes
         </h3>
         <p className="text-xs text-neutral-500 mb-4">
-          Hardware and application-level controls enforced on every transaction.
+          Implementation and deployment notes only. This page does not provide an independent security assessment.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="p-3 bg-neutral-50 dark:bg-neutral-900/60 rounded-lg border border-neutral-200 dark:border-neutral-800">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-              Data Encryption at Rest
+              Database Encryption
             </span>
             <p className="text-xs font-medium text-neutral-900 dark:text-neutral-100 mt-1">
               {data?.securityPosture.atRestEncryption}
             </p>
             <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-              <Check size={12} /> FIPS 140-2 Level 3 Hardware Security
+              <AlertTriangle size={12} /> Confirm provider and account configuration
             </p>
           </div>
 
           <div className="p-3 bg-neutral-50 dark:bg-neutral-900/60 rounded-lg border border-neutral-200 dark:border-neutral-800">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-              Data in Transit
+              Transport Security
             </span>
             <p className="text-xs font-medium text-neutral-900 dark:text-neutral-100 mt-1">
               {data?.securityPosture.inTransitEncryption}
             </p>
             <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-              <Check size={12} /> Perfect Forward Secrecy (ECDHE)
+              <AlertTriangle size={12} /> No external scan result is stored here
             </p>
           </div>
 
@@ -554,19 +499,19 @@ export function CompliancePage() {
               {data?.securityPosture.passwordHashing}
             </p>
             <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-              <Check size={12} /> Resists brute-force & rainbow attacks
+              <AlertTriangle size={12} /> Algorithm setting, not a security guarantee
             </p>
           </div>
 
           <div className="p-3 bg-neutral-50 dark:bg-neutral-900/60 rounded-lg border border-neutral-200 dark:border-neutral-800">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-              Multi-Tenant Data Isolation
+              Organization Data Scoping
             </span>
             <p className="text-xs font-medium text-neutral-900 dark:text-neutral-100 mt-1">
               {data?.securityPosture.tenantIsolation}
             </p>
             <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-              <Check size={12} /> Zero cross-tenant data leakage
+              <AlertTriangle size={12} /> This page does not assess every route
             </p>
           </div>
 
@@ -578,7 +523,7 @@ export function CompliancePage() {
               {data?.securityPosture.csrfProtection}
             </p>
             <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-              <Check size={12} /> HttpOnly & SameSite=Lax enforcement
+              <AlertTriangle size={12} /> No independent session assessment is recorded
             </p>
           </div>
 
@@ -590,22 +535,22 @@ export function CompliancePage() {
               {data?.securityPosture.securityHeaders}
             </p>
             <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-              <Check size={12} /> A+ Rating on SSL Labs & SecurityHeaders
+              <AlertTriangle size={12} /> No external scanner rating is stored here
             </p>
           </div>
         </div>
       </Card>
 
-      {/* Immutable Audit Log Stream */}
+      {/* Organization audit log */}
       <Card className="overflow-hidden">
         <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-50 flex items-center gap-2">
               <ShieldCheck size={16} className="text-emerald-600" />
-              Immutable Audit Trail (SOC 2 CC6.8 & GDPR Art. 30)
+              Organization Audit Log
             </h3>
             <p className="text-xs text-neutral-500">
-              Chronological log of administrative actions, data exports, policy updates, and compliance events.
+              Recent activity events recorded for this organization. No tamper-resistance status is assessed here.
             </p>
           </div>
           <Badge variant="outline">{auditLogs.length} Events Logged</Badge>
@@ -615,13 +560,13 @@ export function CompliancePage() {
           <table className="w-full text-left text-xs">
             <thead className="bg-neutral-50 dark:bg-neutral-900/50 text-neutral-500 border-b border-neutral-200 dark:border-neutral-800 font-medium">
               <tr>
-                <th className="px-4 py-2.5">Timestamp (UTC)</th>
+                <th className="px-4 py-2.5">Timestamp</th>
                 <th className="px-4 py-2.5">Actor</th>
                 <th className="px-4 py-2.5">Action</th>
                 <th className="px-4 py-2.5">Entity</th>
                 <th className="px-4 py-2.5">Entity ID</th>
                 <th className="px-4 py-2.5">IP Address</th>
-                <th className="px-4 py-2.5 text-right">Integrity</th>
+                <th className="px-4 py-2.5 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
@@ -645,11 +590,11 @@ export function CompliancePage() {
                     {String(log.entity_id || '—').slice(0, 12)}
                   </td>
                   <td className="px-4 py-2 font-mono text-[11px] text-neutral-500">
-                    {String(log.ip || '127.0.0.1')}
+                    {String(log.ip || '—')}
                   </td>
                   <td className="px-4 py-2 text-right">
                     <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-100/70 px-1.5 py-0.5 rounded dark:bg-emerald-950 dark:text-emerald-300">
-                      <Check size={10} /> Verified
+                      <Check size={10} /> Recorded
                     </span>
                   </td>
                 </tr>
@@ -666,44 +611,36 @@ export function CompliancePage() {
         </div>
       </Card>
 
-      {/* Modal: Confirm GDPR Erasure */}
+      {/* Modal: Confirm supported profile anonymization */}
       <Modal
         open={erasureModalOpen}
         onClose={() => setErasureModalOpen(false)}
-        title="Confirm GDPR Article 17 Right to Erasure"
+        title="Confirm Customer Profile Anonymization"
       >
         <div className="space-y-4">
           <div className="p-3 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg flex items-start gap-3">
             <AlertTriangle className="text-red-600 shrink-0 mt-0.5" size={18} />
             <div className="text-xs text-red-900 dark:text-red-200">
-              <strong className="block font-semibold">Irreversible Cryptographic Redaction</strong>
-              This will permanently scrub all PII (names, phone numbers, addresses, custom notes) for{' '}
-              <span className="font-mono font-bold">{erasureEmail}</span> across contacts, leads, tickets, and live chats.
+              <strong className="block font-semibold">Review the supported data scope</strong>
+              This changes matching contact and lead profile fields and the visitor identity in live chat for{' '}
+              <span className="font-mono font-bold">{erasureEmail}</span>. It does not remove every customer-related record.
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              Legal Basis / Regulatory Justification
+              Request reason
             </label>
             <select
               value={erasureReason}
               onChange={(e) => setErasureReason(e.target.value)}
-              aria-label="Legal basis for erasure"
+              aria-label="Reason for data anonymization"
               className="w-full text-xs rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 p-2"
             >
-              <option value="Customer Request under GDPR Article 17 Right to Erasure">
-                GDPR Article 17 — Data Subject Request
-              </option>
-              <option value="CCPA / CPRA Consumer Deletion Request">
-                CCPA / CPRA — Consumer Deletion Request
-              </option>
-              <option value="Consent Withdrawn by Subject">
-                Consent Withdrawn (GDPR Art. 7)
-              </option>
-              <option value="Data Retention Window Expired">
-                Data Retention Window Expired
-              </option>
+              <option value="Customer data erasure request">Customer request</option>
+              <option value="Consent withdrawn">Consent withdrawn</option>
+              <option value="Retention window expired">Retention window expired</option>
+              <option value="Other">Other</option>
             </select>
           </div>
 
@@ -718,7 +655,7 @@ export function CompliancePage() {
               icon={<Trash2 size={14} />}
               onClick={handleExecuteErasure}
             >
-              Permanently Redact PII
+              Anonymize Supported Profiles
             </Button>
           </div>
         </div>
@@ -728,17 +665,17 @@ export function CompliancePage() {
       <Modal
         open={purgeModalOpen}
         onClose={() => setPurgeModalOpen(false)}
-        title="Execute Data Retention Lifecycle Purge"
+        title="Permanently Purge Eligible Records"
       >
         <div className="space-y-4">
           <p className="text-xs text-neutral-600 dark:text-neutral-300">
-            This will permanently remove all soft-deleted records older than{' '}
-            <strong>{retentionDays} days</strong> across all tables (contacts, leads, companies, deals, tickets, tasks, activities).
+            This will permanently remove supported soft-deleted records older than{' '}
+            <strong>{retentionDays} days</strong>. Review the affected record count before continuing.
           </p>
 
           <div className="p-3 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 rounded-lg text-xs text-amber-900 dark:text-amber-200">
-            Pending eligible records: <strong>{data?.stats.softDeletedPendingPurge ?? 0}</strong>.
-            This action creates an immutable audit record and cannot be undone.
+            Soft-deleted records in supported tables: <strong>{data?.stats.softDeletedPendingPurge ?? 0}</strong>.
+            This action records an audit event and cannot be undone.
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

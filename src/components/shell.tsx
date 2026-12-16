@@ -1,179 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import {
-  Activity,
-  BarChart3,
-  Bell,
-  Clock,
-  BookOpen,
-  Building2,
-  Calendar,
-  CalendarDays,
-  ChartNoAxesCombined,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  CircleUser,
-  ClipboardList,
-  CreditCard,
-  FileInput,
-  FileSignature,
-  FileText,
-  Folder,
-  Gauge,
-  GitBranch,
-  Globe,
-  Handshake,
-  Headphones,
-  Headset,
-  HelpCircle,
-  Home,
-  Inbox,
-  Layers,
-  LayoutDashboard,
-  List,
-  ListChecks,
-  ListFilter,
-  LogOut,
-  Mail,
-  Maximize2,
-  Megaphone,
-  Menu,
-  MessageCircle,
-  MessageSquare,
-  MessagesSquare,
-  Mic,
-  MicOff,
-  Moon,
-  PanelLeftClose,
-  PanelsTopLeft,
-  Package,
-  Phone,
-  PieChart,
-  Pin,
-  PinOff,
-  Plug,
-  Plus,
-  Receipt,
-  ReceiptText,
-  Search,
-  Send,
-  Settings,
-  Share2,
-  SlidersHorizontal,
-  Star,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  Target,
-  Ticket,
-  Timer,
-  Trash2,
-  UserCog,
-  Users,
-  Volume2,
-  Wallet,
-  Workflow,
-  X,
-  Zap,
-} from 'lucide-react'
+import { Bell, Clock, ChevronDown, ChevronLeft, ChevronRight, Gift, Globe, Handshake, Home, Inbox, LogOut, Mail, Megaphone, Menu, MessageCircle, Mic, MicOff, Moon, PanelRightOpen, Phone, Play, Plus, Search, Settings, ShieldAlert, Sparkles, Sun, Target, Ticket, Users, Workflow, X } from 'lucide-react'
 import { Link, useNavigate, usePath } from '../lib/router'
 import { useApp, useFetch, type Me } from '../lib/app-context'
-import { get, patch, post, query, type Row } from '../lib/api'
+import { get, post, query, type Row } from '../lib/api'
 import { initials, timeAgo, titleCase } from '../lib/format'
-import { LANGUAGES } from '../lib/i18n'
-import { Avatar, Badge, Card, Dropdown, IconButton, MenuItem, Modal, StatusBadge, cx } from './ui'
+import { PRIMARY_NAV, SECONDARY_NAV_MAP, SIDEBAR_MODULES, getPrimarySectionForPath } from '../lib/nutshell-nav'
+import { Avatar, Badge, Card, Dropdown, MenuItem, Modal, StatusBadge, cx } from './ui'
 import { RecordFormDrawer } from './resource'
 import { CopilotMessageView } from './copilot-view'
-
-type NavItem = { label: string; to: string; icon: ReactNode; badge?: string }
-type NavGroup = { title: string; icon: ReactNode; items: NavItem[] }
-
-const NAV: NavGroup[] = [
-  {
-    title: 'Workspace',
-    icon: <LayoutDashboard size={18} />,
-    items: [
-      { label: 'Home', to: '/app', icon: <LayoutDashboard size={18} /> },
-      { label: 'Companies', to: '/companies', icon: <Building2 size={18} /> },
-      { label: 'Leads', to: '/leads', icon: <Target size={18} /> },
-      { label: 'Contacts', to: '/contacts', icon: <Users size={18} /> },
-      { label: 'Lists', to: '/lists', icon: <ListFilter size={18} /> },
-    ],
-  },
-  {
-    title: 'Marketing',
-    icon: <Megaphone size={18} />,
-    items: [
-      { label: 'Dashboard', to: '/marketing', icon: <Gauge size={18} /> },
-      { label: 'Forms', to: '/marketing/forms', icon: <FileInput size={18} /> },
-      { label: 'Landing Pages', to: '/marketing/landing-pages', icon: <PanelsTopLeft size={18} /> },
-      { label: 'Email Templates', to: '/marketing/emails', icon: <Mail size={18} /> },
-      { label: 'Campaigns', to: '/marketing/campaigns', icon: <Send size={18} /> },
-      { label: 'Email Sequences', to: '/marketing/sequences', icon: <Workflow size={18} /> },
-      { label: 'WhatsApp', to: '/marketing/whatsapp', icon: <MessageCircle size={18} /> },
-      { label: 'Social Media Posts', to: '/marketing/social', icon: <Share2 size={18} /> },
-      { label: 'Social Media Ads', to: '/marketing/ads', icon: <Megaphone size={18} /> },
-      { label: 'Content Hub', to: '/marketing/content', icon: <FileText size={18} /> },
-      { label: 'Automations', to: '/marketing/automations', icon: <Zap size={18} /> },
-      { label: 'Workflows', to: '/marketing/workflows', icon: <GitBranch size={18} /> },
-      { label: 'Web Analytics', to: '/marketing/analytics', icon: <ChartNoAxesCombined size={18} /> },
-      { label: 'Activities', to: '/marketing/activities', icon: <Activity size={18} /> },
-      { label: 'Files Repository', to: '/files', icon: <Folder size={18} /> },
-      { label: 'Trash', to: '/trash', icon: <Trash2 size={18} /> },
-    ],
-  },
-  {
-    title: 'Sales',
-    icon: <Handshake size={18} />,
-    items: [
-      { label: 'Dashboard', to: '/sales', icon: <Gauge size={18} /> },
-      { label: 'Deals', to: '/sales/deals', icon: <Handshake size={18} /> },
-      { label: 'Tasks', to: '/sales/tasks', icon: <ListChecks size={18} /> },
-      { label: 'Calendar', to: '/sales/calendar', icon: <CalendarDays size={18} /> },
-      { label: 'Inbox', to: '/sales/inbox', icon: <Inbox size={18} /> },
-      { label: 'Automations', to: '/sales/automations', icon: <Zap size={18} /> },
-      { label: 'Proposals', to: '/sales/proposals', icon: <FileText size={18} /> },
-      { label: 'Quotes', to: '/sales/quotes', icon: <Receipt size={18} /> },
-      { label: 'Invoices', to: '/sales/invoices', icon: <ReceiptText size={18} /> },
-      { label: 'Products', to: '/sales/products', icon: <Package size={18} /> },
-      { label: 'Files Repository', to: '/files', icon: <Folder size={18} /> },
-    ],
-  },
-  {
-    title: 'Support',
-    icon: <Headset size={18} />,
-    items: [
-      { label: 'Dashboard', to: '/support', icon: <Gauge size={18} /> },
-      { label: 'Tickets', to: '/support/tickets', icon: <Ticket size={18} /> },
-      { label: 'Automations', to: '/support/automations', icon: <Zap size={18} /> },
-      { label: 'Live Chat', to: '/support/live-chat', icon: <MessagesSquare size={18} /> },
-      { label: 'Knowledge Base', to: '/support/kb', icon: <BookOpen size={18} /> },
-      { label: 'Activities', to: '/support/activities', icon: <Activity size={18} /> },
-      { label: 'SLA Policies', to: '/support/sla', icon: <Clock size={18} /> },
-    ],
-  },
-  {
-    title: 'Reports',
-    icon: <ClipboardList size={18} />,
-    items: [
-      { label: 'Sales Reports', to: '/reports', icon: <ClipboardList size={18} /> },
-      { label: 'Marketing Reports', to: '/marketing/email-analytics', icon: <ChartNoAxesCombined size={18} /> },
-      { label: 'Support Reports', to: '/support/reports', icon: <BarChart3 size={18} /> },
-    ],
-  },
-]
-
-function getNavGroupForPath(path: string): string {
-  if (path === '/reports' || path === '/marketing/email-analytics' || path === '/support/reports') return 'Reports'
-  if (path.startsWith('/support')) return 'Support'
-  if (path.startsWith('/sales')) return 'Sales'
-  if (path.startsWith('/marketing') || path.startsWith('/landing-editor') || path === '/trash') return 'Marketing'
-  return 'Workspace'
-}
+import { ContextPanelProvider, useContextPanel, type ContextEntityType } from './ContextPanel'
 
 function isNavItemActive(path: string, to: string): boolean {
   if (to === '/' || to === '/marketing' || to === '/sales' || to === '/support') return path === to
+  return path === to || path.startsWith(`${to}/`)
+}
+
+export function isMobileTabActive(path: string, to: string): boolean {
+  if (to === '/home') return path === '/home' || path === '/dashboard'
   return path === to || path.startsWith(`${to}/`)
 }
 
@@ -208,12 +51,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { me } = useApp()
   const path = usePath()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [pinned, setPinned] = useState(() => localStorage.getItem('gofox:sidebar_pinned') !== 'false')
-  const [hovered, setHovered] = useState(false)
-  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const [railCollapsed, setRailCollapsed] = useState(() => localStorage.getItem('gofox:rail_collapsed') === 'true')
   const mainRef = useRef<HTMLElement>(null)
 
-  const isExpanded = pinned || hovered
+  const activeSection = getPrimarySectionForPath(path)
+  const hasSecondary = Boolean(SECONDARY_NAV_MAP[activeSection]?.length)
 
   useEffect(() => {
     setMobileOpen(false)
@@ -222,87 +64,57 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!me) return null
 
-  const handleMouseEnter = () => {
-    if (pinned) return
-    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current)
-    hoverTimeoutRef.current = setTimeout(() => {
-      setHovered(true)
-    }, 60)
-  }
-
-  const handleMouseLeave = () => {
-    if (pinned) return
-    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current)
-    hoverTimeoutRef.current = setTimeout(() => {
-      setHovered(false)
-    }, 180)
-  }
-
-  const togglePin = () => {
-    const nextPinned = !pinned
-    setPinned(nextPinned)
-    if (nextPinned) setHovered(false)
-    localStorage.setItem('gofox:sidebar_pinned', nextPinned ? 'true' : 'false')
+  const toggleRail = () => {
+    const next = !railCollapsed
+    setRailCollapsed(next)
+    localStorage.setItem('gofox:rail_collapsed', next ? 'true' : 'false')
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-canvas">
-      {/* Desktop Krea-Inspired Dual Sidebar: Primary Icon Rail + Secondary Navigation */}
-      <aside
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        className={cx(
-          'gx-sidebar hidden shrink-0 flex-col md:flex transition-all duration-200 border-r border-line relative z-40',
-          pinned ? 'w-[264px]' : 'w-[56px]'
-        )}
-      >
-        <div
-          className={cx(
-            'absolute inset-y-0 left-0 border-r border-line transition-all duration-200 ease-in-out flex flex-col',
-            isExpanded ? (pinned ? 'w-[264px] shadow-none' : 'w-[264px] shadow-2xl') : 'w-[56px] shadow-none'
-          )}
-        >
+    <ContextPanelProvider>
+      <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
+      {/* 3.1 Top Trial / Subscription Info Strip + 3.2 Global Dark Navy Toolbar */}
+      <Topbar onMenu={() => setMobileOpen(true)} />
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Desktop collapsible module sidebar */}
+        <aside className="hidden shrink-0 md:flex relative z-40">
           <SidebarContent
-            expanded={isExpanded}
-            pinned={pinned}
-            onTogglePin={togglePin}
-            onCollapse={() => {
-              setPinned(false)
-              setHovered(false)
-              localStorage.setItem('gofox:sidebar_pinned', 'false')
-            }}
+            expanded={!railCollapsed}
+            onToggleCollapse={toggleRail}
+            onCollapse={() => setMobileOpen(false)}
           />
-        </div>
-      </aside>
+        </aside>
 
-      {mobileOpen ? (
-        <>
-          <div className="gx-scrim md:hidden" onClick={() => setMobileOpen(false)} />
-          <aside className="gx-sidebar fixed inset-y-0 left-0 z-[61] flex w-[268px] max-w-[88vw] flex-col md:hidden shadow-2xl border-r border-line bg-surface">
-            <SidebarContent
-              expanded={true}
-              pinned={true}
-              onCollapse={() => setMobileOpen(false)}
-              mobile
-            />
-          </aside>
-        </>
-      ) : null}
+        {mobileOpen ? (
+          <>
+            <div className="gx-scrim md:hidden" onClick={() => setMobileOpen(false)} />
+            <aside className="fixed inset-y-0 left-0 z-[61] flex max-w-[90vw] md:hidden shadow-2xl">
+              <SidebarContent
+                expanded={true}
+                onToggleCollapse={() => setMobileOpen(false)}
+                onCollapse={() => setMobileOpen(false)}
+                mobile
+              />
+            </aside>
+          </>
+        ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onMenu={() => setMobileOpen(true)} />
         <main
           ref={mainRef}
           className={cx(
-            'flex min-h-0 flex-1 flex-col gx-scroll gx-fade overflow-y-auto overflow-x-hidden pb-[68px] md:pb-6',
-            path.startsWith('/contacts') ? 'p-0' : 'p-3 sm:p-5 lg:p-6'
+            'gx-nutshell-workspace flex min-h-0 min-w-0 flex-1 flex-col gx-scroll gx-fade overflow-y-auto overflow-x-hidden pb-[68px] md:pb-6 bg-[#F8FAFC] text-slate-900',
+            path.startsWith('/contacts') || path.startsWith('/leads/map') || hasSecondary ? 'p-0' : 'p-0'
           )}
         >
-          {children}
+          <div className={cx('flex-1 min-h-0 flex flex-col', path.startsWith('/contacts') || path.startsWith('/leads/map') ? '' : 'px-5 py-5 lg:px-8')}>
+            {children}
+          </div>
         </main>
-        <MobileTabs onMore={() => setMobileOpen(true)} />
       </div>
-    </div>
+      <MobileTabs onMore={() => setMobileOpen(true)} />
+      </div>
+    </ContextPanelProvider>
   )
 }
 
@@ -310,7 +122,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 function MobileTabs({ onMore }: { onMore: () => void }) {
   const path = usePath()
   const tabs = [
-    { label: 'Home', to: '/', icon: <Home size={18} /> },
+    { label: 'Home', to: '/home', icon: <Home size={18} /> },
     { label: 'Contacts', to: '/contacts', icon: <Users size={18} /> },
     { label: 'Deals', to: '/sales/deals', icon: <Handshake size={18} /> },
     { label: 'Inbox', to: '/sales/inbox', icon: <Inbox size={18} /> },
@@ -319,11 +131,12 @@ function MobileTabs({ onMore }: { onMore: () => void }) {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
       {tabs.map((tab) => {
-        const active = tab.to === '/' ? path === '/' : path.startsWith(tab.to)
+        const active = isMobileTabActive(path, tab.to)
         return (
           <Link
             key={tab.to}
             to={tab.to}
+            aria-current={active ? 'page' : undefined}
             className={cx('flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px]', active ? 'text-accent' : 'text-muted')}
           >
             <span className={cx('flex size-7 items-center justify-center rounded-lg', active && 'bg-accent-soft')}>{tab.icon}</span>
@@ -343,252 +156,225 @@ function MobileTabs({ onMore }: { onMore: () => void }) {
 
 function SidebarContent({
   expanded,
-  pinned = true,
-  onTogglePin,
+  onToggleCollapse,
   onCollapse,
   mobile = false,
 }: {
   expanded: boolean
-  pinned?: boolean
-  onTogglePin?: () => void
+  onToggleCollapse?: () => void
   onCollapse: () => void
   mobile?: boolean
 }) {
-  const { me, dark, toggleTheme, unread } = useApp()
   const path = usePath()
   const navigate = useNavigate()
-  const activeGroup = getNavGroupForPath(path)
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({
-    Workspace: true,
-    Marketing: activeGroup === 'Marketing',
-    Sales: activeGroup === 'Sales',
-    Support: activeGroup === 'Support',
-    Reports: activeGroup === 'Reports',
-  }))
+  const activeSection = getPrimarySectionForPath(path)
+  const { data: navCounts, reload: reloadNavCounts } = useFetch<Record<string, number>>('/api/nav-counts')
 
   useEffect(() => {
-    setOpenSections((prev) => ({ ...prev, [activeGroup]: true }))
-  }, [activeGroup])
+    const onRefresh = () => reloadNavCounts()
+    window.addEventListener('gofox:nav-counts-refresh', onRefresh)
+    return () => window.removeEventListener('gofox:nav-counts-refresh', onRefresh)
+  }, [reloadNavCounts])
+  const [openModules, setOpenModules] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('gofox_accordion_modules')
+      if (saved) return JSON.parse(saved)
+    } catch {}
+    return { [activeSection]: true }
+  })
 
-  const toggleSection = (title: string) => {
-    setOpenSections((prev) => ({ ...prev, [title]: !prev[title] }))
-  }
+  useEffect(() => {
+    setOpenModules((prev) => {
+      if (prev[activeSection]) return prev
+      const next = { ...prev, [activeSection]: true }
+      try {
+        localStorage.setItem('gofox_accordion_modules', JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }, [activeSection])
 
-  const railModules = [
-    { title: 'Workspace', to: '/app', icon: <LayoutDashboard size={18} /> },
-    { title: 'Marketing', to: '/marketing', icon: <Megaphone size={18} /> },
-    { title: 'Sales', to: '/sales', icon: <Handshake size={18} /> },
-    { title: 'Support', to: '/support', icon: <Headset size={18} /> },
-    { title: 'Reports', to: '/reports', icon: <ClipboardList size={18} /> },
-  ]
-
-  const badgeCountForRoute = (to: string): number => {
-    if (to === '/sales/inbox' && unread > 0) return unread
-    return 0
+  const toggleModule = (key: string) => {
+    setOpenModules((prev) => {
+      const next = { ...prev, [key]: !(prev[key] ?? false) }
+      try {
+        localStorage.setItem('gofox_accordion_modules', JSON.stringify(next))
+      } catch {}
+      return next
+    })
   }
 
   return (
-    <div className="flex h-full w-full select-none overflow-hidden">
-      {/* Primary Icon Rail */}
-      <div
-        className="flex h-full w-[56px] shrink-0 flex-col items-center justify-between border-r border-line py-3 transition-colors duration-200"
-        style={{ backgroundColor: 'var(--color-sidebar)' }}
-      >
-        <div className="flex w-full flex-col items-center gap-2">
-          <Link
-            to="/app"
-            className="flex size-9 items-center justify-center rounded-xl bg-white/95 p-1 shadow-xs border border-black/10 transition-transform duration-150 hover:scale-105"
-            aria-label="GoFox CRM"
-            title="GoFox CRM"
-          >
-            <img src="/brand/gofox-fox-icon.png" alt="GoFox CRM" className="size-full object-contain" />
-          </Link>
-
-          {onTogglePin && (
+    <div
+      className={cx(
+        'flex h-full shrink-0 select-none flex-col justify-between border-r border-slate-200/90 bg-white text-slate-700 transition-all duration-200',
+        expanded ? 'w-[248px]' : 'w-[64px]',
+      )}
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto gx-scroll px-2.5 py-3 space-y-0.5">
+        {mobile && (
+          <div className="mb-2 flex items-center justify-between px-2 pb-2 border-b border-slate-100">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Navigation</span>
             <button
               type="button"
-              onClick={onTogglePin}
-              className={cx(
-                'flex size-8 items-center justify-center rounded-lg transition-colors duration-150 cursor-pointer',
-                pinned ? 'text-ink bg-[var(--color-nav-active)]' : 'text-faint hover:bg-[var(--color-hover)] hover:text-ink'
-              )}
-              title={pinned ? 'Collapse sidebar' : 'Pin sidebar open'}
-              aria-label={pinned ? 'Collapse sidebar' : 'Pin sidebar open'}
+              onClick={onCollapse}
+              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Close navigation"
             >
-              <PanelLeftClose size={16} />
+              <X size={15} />
             </button>
-          )}
+          </div>
+        )}
 
-          <div className="my-1 h-px w-6 bg-line" />
+        {SIDEBAR_MODULES.map((mod) => {
+          const isActive = activeSection === mod.key
+          const hasChildren = Boolean(mod.children && mod.children.length > 0)
+          const isOpen = hasChildren && expanded && Boolean(openModules[mod.key] ?? isActive)
+          const count = mod.countKey ? navCounts?.[mod.countKey] : undefined
 
-          <nav className="flex flex-col items-center gap-1.5" aria-label="Module Navigation">
-            {railModules.map((mod) => {
-              const isActive = activeGroup === mod.title
-              return (
+          return (
+            <div key={mod.key}>
+              {hasChildren ? (
                 <button
-                  key={mod.title}
                   type="button"
+                  aria-expanded={isOpen}
+                  aria-label={mod.label}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={!expanded ? mod.label : undefined}
                   onClick={() => {
-                    setOpenSections((prev) => ({ ...prev, [mod.title]: true }))
-                    navigate(mod.to)
+                    if (!expanded) {
+                      navigate(mod.to)
+                      if (mobile) onCollapse()
+                    } else {
+                      toggleModule(mod.key)
+                    }
                   }}
-                  title={mod.title}
-                  aria-label={mod.title}
                   className={cx(
-                    'group relative flex size-9 items-center justify-center rounded-xl transition-all duration-150 cursor-pointer',
+                    'group flex w-full items-center justify-between gap-2.5 rounded-xl px-3 h-9 text-[13px] transition-all cursor-pointer',
                     isActive
-                      ? 'bg-[var(--color-nav-active)] text-ink'
-                      : 'text-faint hover:bg-[var(--color-hover)] hover:text-ink'
+                      ? 'gx-nav-item-active font-semibold'
+                      : isOpen
+                        ? 'border border-transparent bg-slate-50 font-medium text-slate-800'
+                      : 'border border-transparent font-medium text-slate-700 hover:bg-slate-100/80 hover:text-slate-900',
+                    !expanded && 'justify-center px-0',
                   )}
                 >
-                  {mod.icon}
-                  {!expanded && (
-                    <span className="pointer-events-none absolute left-full ml-2 hidden whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink shadow-lg md:group-hover:inline-block z-50 transition-opacity duration-150">
-                      {mod.title}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={cx('shrink-0', isActive ? 'text-[var(--color-accent)]' : isOpen ? 'text-slate-700' : 'text-slate-400 group-hover:text-slate-700')}>
+                      {mod.icon}
                     </span>
+                    {expanded && <span className="truncate">{mod.label}</span>}
+                  </div>
+                  {expanded && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {typeof count === 'number' && count > 0 ? (
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                          {count}
+                        </span>
+                      ) : null}
+                      <ChevronDown
+                        size={14}
+                        className={cx(
+                          'transition-transform duration-200',
+                          isOpen ? 'rotate-180 text-slate-600' : 'text-slate-400',
+                        )}
+                      />
+                    </div>
                   )}
                 </button>
-              )
-            })}
-          </nav>
-        </div>
-
-        <div className="flex flex-col items-center gap-2">
-          <Link
-            to="/settings/themes"
-            className={cx(
-              'flex size-8 items-center justify-center rounded-lg transition-colors duration-150',
-              path.startsWith('/settings')
-                ? 'bg-[var(--color-nav-active)] text-ink'
-                : 'text-faint hover:bg-[var(--color-hover)] hover:text-ink'
-            )}
-            title="Themes & Settings"
-          >
-            <Settings size={16} />
-          </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="flex size-8 items-center justify-center rounded-lg text-faint hover:bg-[var(--color-hover)] hover:text-ink transition-colors duration-150 cursor-pointer"
-            title={dark ? 'Switch to Light Theme' : 'Switch to Black Theme'}
-            aria-label="Toggle theme"
-          >
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          <Link
-            to="/settings/profile"
-            className="flex size-8 items-center justify-center rounded-full border border-line bg-[var(--color-nav-active)] text-ink transition hover:border-muted"
-            title={`${me?.name} (${me?.role})`}
-          >
-            <Avatar name={me?.name} hue={me?.avatar_hue} size={28} src={me?.avatar_url || me?.photo_url} />
-          </Link>
-        </div>
-      </div>
-
-      {/* Secondary Navigation Panel */}
-      {expanded && (
-        <div
-          className="flex h-full min-w-0 flex-1 flex-col transition-all duration-200"
-          style={{ backgroundColor: 'var(--color-sidebar-2)' }}
-        >
-          <div className="flex h-[58px] shrink-0 items-center justify-between border-b border-line px-3.5">
-            <div className="min-w-0">
-              <div className="truncate text-[14px] font-semibold tracking-tight text-ink">
-                {me?.org_name || 'GoFox CRM'}
-              </div>
-              <div className="truncate text-[11px] text-faint">
-                {me?.subscription_tier ? `${titleCase(me.subscription_tier)} Workspace` : 'Enterprise CRM'}
-              </div>
-            </div>
-            {mobile && (
-              <button
-                type="button"
-                onClick={onCollapse}
-                className="flex size-7 items-center justify-center rounded-lg text-muted hover:bg-[var(--color-hover)] hover:text-ink"
-                aria-label="Close navigation"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto gx-scroll px-2.5 py-3 space-y-2">
-            {NAV.map((group, idx) => {
-              const isWorkspace = group.title === 'Workspace'
-              const isOpen = isWorkspace ? true : (openSections[group.title] ?? false)
-              return (
-                <div key={group.title} className={cx(idx > 0 && 'pt-2 border-t border-line')}>
-                  {isWorkspace ? (
-                    <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
-                      Workspace
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => toggleSection(group.title)}
-                      className="flex w-full items-center justify-between px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint hover:text-ink transition-colors duration-150 cursor-pointer"
-                    >
-                      <span>{group.title}</span>
-                      <ChevronDown
-                        size={13}
-                        className={cx('transition-transform duration-200', isOpen && 'rotate-180')}
-                      />
-                    </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={mod.label}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={!expanded ? mod.label : undefined}
+                  onClick={() => {
+                    navigate(mod.to)
+                    if (mobile) onCollapse()
+                  }}
+                  className={cx(
+                    'group flex w-full items-center justify-between gap-2.5 rounded-xl px-3 h-9 text-[13px] transition-all cursor-pointer',
+                    isActive
+                      ? 'gx-nav-item-active font-semibold'
+                      : 'border border-transparent font-medium text-slate-700 hover:bg-slate-100/80 hover:text-slate-900',
+                    !expanded && 'justify-center px-0',
                   )}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={cx('shrink-0', isActive ? 'text-[var(--color-accent)]' : 'text-slate-400 group-hover:text-slate-700')}>
+                      {mod.icon}
+                    </span>
+                    {expanded && <span className="truncate">{mod.label}</span>}
+                  </div>
+                  {expanded && typeof count === 'number' && count > 0 ? (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 shrink-0">
+                      {count}
+                    </span>
+                  ) : null}
+                </button>
+              )}
 
-                  {isOpen && (
-                    <div className="mt-1 space-y-0.5 gx-fade">
-                      {group.items.map((navItem) => {
-                        const active = isNavItemActive(path, navItem.to)
-                        const badgeCount = badgeCountForRoute(navItem.to)
+              {/* Smooth Accordion Child Tree */}
+              {hasChildren && expanded && (
+                <div
+                  className={cx(
+                    'grid transition-all duration-200 ease-out',
+                    isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+                  )}
+                >
+                  <div className="overflow-hidden">
+                    <div className="ml-[19px] mt-1 mb-1.5 border-l border-slate-200 pl-3 space-y-0.5">
+                      {mod.children!.map((child) => {
+                        const baseTo = child.to.split('?')[0]
+                        const childActive = isNavItemActive(path, baseTo) && (child.to === path || !child.to.includes('?'))
                         return (
                           <Link
-                            key={`${group.title}-${navItem.to}-${navItem.label}`}
-                            to={navItem.to}
-                            data-active={active ? 'true' : undefined}
-                            aria-current={active ? 'page' : undefined}
+                            key={`${child.to}-${child.label}`}
+                            to={child.to}
+                            aria-current={childActive ? 'page' : undefined}
+                            onClick={() => {
+                              if (mobile) onCollapse()
+                            }}
                             className={cx(
-                              'group flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-all duration-150',
-                              active
-                                ? 'bg-[var(--color-nav-active)] font-medium text-ink'
-                                : 'text-muted hover:bg-[var(--color-hover)] hover:text-ink'
+                              'flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[12.5px] transition-colors',
+                              childActive
+                                ? 'gx-nav-child-active font-semibold'
+                                : 'font-medium text-slate-600 hover:bg-slate-100/70 hover:text-slate-900',
                             )}
                           >
-                            <span
-                              className={cx(
-                                'shrink-0 transition-colors duration-150',
-                                active ? 'text-accent' : 'text-faint group-hover:text-ink'
-                              )}
-                            >
-                              {navItem.icon}
-                            </span>
-                            <span className="truncate flex-1">{navItem.label}</span>
-                            {badgeCount > 0 ? (
-                              <span className="rounded-full bg-accent px-1.5 py-0.2 text-[10px] font-semibold text-white">
-                                {badgeCount}
+                            {child.icon && (
+                                <span className={cx('shrink-0', childActive ? 'text-[var(--color-accent)]' : 'text-slate-400')}>
+                                {child.icon}
                               </span>
-                            ) : active ? (
-                              <span className="size-1.5 rounded-full bg-accent shrink-0" />
-                            ) : null}
+                            )}
+                            <span className="truncate">{child.label}</span>
                           </Link>
                         )
                       })}
                     </div>
-                  )}
+                  </div>
                 </div>
-              )
-            })}
-          </div>
+              )}
 
-          <div className="shrink-0 border-t border-line px-3 py-2.5">
-            <Link
-              to="/settings/themes"
-              className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[12.5px] text-muted hover:bg-[var(--color-hover)] hover:text-ink transition-colors duration-150"
-            >
-              <Settings size={16} className="text-faint shrink-0" />
-              <span className="truncate">Themes &amp; Settings</span>
-            </Link>
-          </div>
+              {mod.dividerAfter && expanded ? <div className="my-2 border-t border-slate-100" /> : null}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Bottom Collapse Toggle */}
+      {!mobile && onToggleCollapse && (
+        <div className="shrink-0 border-t border-slate-100 p-2">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer"
+            title={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
+          >
+            {expanded && <span>Collapse</span>}
+            <ChevronLeft size={15} className={cx('transition-transform duration-200', !expanded && 'mx-auto rotate-180')} />
+          </button>
         </div>
       )}
     </div>
@@ -596,7 +382,7 @@ function SidebarContent({
 }
 
 function Topbar({ onMenu }: { onMenu: () => void }) {
-  const { me, meta, dark, toggleTheme, notifications, unread, markRead, logout, toast, locale, updateLocale, displayScale, zoomIn, zoomOut, resetZoom } = useApp()
+  const { me, dark, toggleTheme, notifications, unread, markRead, logout, toast } = useApp()
   const navigate = useNavigate()
   const [searchOpen, setSearchOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
@@ -604,12 +390,28 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   const [helpOpen, setHelpOpen] = useState(false)
   const [referOpen, setReferOpen] = useState(false)
   const [quickEntity, setQuickEntity] = useState<string | null>(null)
-  const [timeframe, setTimeframe] = useState('Sep 1 – Nov 30, 2026')
+  const [chatAvailable, setChatAvailable] = useState<boolean | null>(null)
+  const [savingChatStatus, setSavingChatStatus] = useState(false)
+  const billingSummary = useFetch<{ subscription?: { status?: string; plan_name?: string; trial_end?: string } }>('/api/billing/summary')
 
   useEffect(() => {
     const handler = () => setDialOpen(true)
     window.addEventListener('gofox:dial', handler)
     return () => window.removeEventListener('gofox:dial', handler)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    get<{ data?: { enabled?: boolean } }>('/api/support/chat/config')
+      .then((res) => {
+        if (active && typeof res?.data?.enabled === 'boolean') {
+          setChatAvailable(res.data.enabled)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
   }, [])
 
   useEffect(() => {
@@ -627,58 +429,171 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
     return () => window.removeEventListener('keydown', handler)
   }, [])
 
-  const teamUsers = useMemo(() => {
-    return (meta?.users ?? []).slice(0, 3)
-  }, [meta?.users])
+  const sub = billingSummary.data?.subscription
+  const trialDaysLeft = useMemo(() => {
+    if (!sub?.trial_end) return null
+    const diffMs = new Date(sub.trial_end).getTime() - Date.now()
+    if (Number.isNaN(diffMs) || diffMs <= 0) return null
+    return Math.ceil(diffMs / 86_400_000)
+  }, [sub?.trial_end])
+
+  const stripText = trialDaysLeft
+    ? `Your trial has ${trialDaysLeft} ${trialDaysLeft === 1 ? 'day' : 'days'} remaining`
+    : sub?.plan_name
+      ? `${sub.plan_name} · ${titleCase(sub.status || 'active')}`
+      : `${me?.org_name || 'GoFox'} Workspace`
+
+  const toggleChatAvailability = async () => {
+    if (savingChatStatus) return
+    const next = !(chatAvailable ?? true)
+    setSavingChatStatus(true)
+    try {
+      await post('/api/support/chat/config', { enabled: next })
+      setChatAvailable(next)
+      toast(next ? 'Website chat availability enabled.' : 'Website chat availability paused.', 'good')
+    } catch (err: any) {
+      toast(err?.message ?? 'Could not update chat availability.', 'bad')
+    } finally {
+      setSavingChatStatus(false)
+    }
+  }
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-[58px] shrink-0 items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur-md sm:px-6">
+      {/* 3.1 Top Trial / Subscription Info Strip */}
+      <div className="flex h-7 shrink-0 items-center justify-between bg-[#111827] px-4 text-[11px] text-slate-200 border-b border-white/10">
         <div className="flex items-center gap-3 min-w-0">
-          <IconButton label="Open navigation" className="md:hidden" onClick={onMenu}>
-            <Menu size={18} />
-          </IconButton>
+          <span className="truncate font-medium">{stripText}</span>
+          <Link to="/settings/billing" className="text-sky-400 hover:text-sky-300 hover:underline font-medium shrink-0">
+            Upgrade now
+          </Link>
+        </div>
+        <span className="hidden sm:inline text-[10.5px] text-slate-400 truncate">
+          {me?.org_name || 'Workspace'}
+        </span>
+      </div>
 
-          <Link to="/app" className="flex shrink-0 items-center gap-2 md:hidden" aria-label="GoFox CRM home">
-            <span className="flex size-8 items-center justify-center rounded-xl bg-white/95 p-1 shadow-xs border border-black/10">
+      {/* 3.2 Dark Navy Global Top Toolbar */}
+      <header className="sticky top-0 z-30 flex h-[48px] shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#182238] px-3 sm:px-4 text-white">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={onMenu}
+            className="flex size-8 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white md:hidden"
+            aria-label="Open navigation"
+          >
+            <Menu size={18} />
+          </button>
+
+          <Link to="/explore" className="flex shrink-0 items-center gap-2 pr-2" aria-label="GoFox CRM Explore">
+            <span className="flex size-6 items-center justify-center rounded-full bg-white p-0.5">
               <img src="/brand/gofox-fox-icon.png" alt="GoFox CRM" className="size-full object-contain" />
             </span>
-            <span className="text-[14px] font-semibold tracking-tight text-ink sm:inline">GoFox</span>
+            <span className="text-[13px] font-semibold tracking-tight text-white truncate max-w-[120px]">
+              {me?.org_name || 'GoFox'}
+            </span>
           </Link>
 
-          {/* Clean Global Search Pill */}
+          <TopbarBreadcrumb />
+
+          {/* Compact Global Search Input */}
           <button
-            className="group flex h-9 w-48 sm:w-64 md:w-80 lg:w-96 items-center justify-between gap-2 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input)] px-3 text-left text-[12.5px] text-muted transition hover:border-muted"
+            type="button"
+            aria-label="Global search"
+            className="group flex h-8 w-8 sm:w-56 md:w-64 items-center justify-center sm:justify-between gap-2 rounded-md border border-white/15 bg-white/10 px-0 sm:px-2.5 text-left text-[12px] text-slate-200 transition hover:bg-white/15 cursor-pointer shrink-0"
             onClick={() => setSearchOpen(true)}
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <Search size={14} className="text-faint group-hover:text-ink transition-colors shrink-0" />
-              <span className="truncate text-faint">Search insights, contacts, deals…</span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Search size={13} className="text-slate-300 shrink-0" />
+              <span className="hidden sm:inline truncate text-slate-300">Search</span>
             </div>
-            <span className="flex items-center justify-center rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium text-faint border border-line shrink-0">
-              ⌘K
+            <span className="hidden sm:flex items-center justify-center rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-medium text-slate-300 border border-white/10 shrink-0">
+              Ctrl K
             </span>
           </button>
+
+          {/* + Add new Contextual Creation Menu */}
+          <Dropdown
+            align="left"
+            trigger={({ toggle }) => (
+              <button
+                type="button"
+                aria-label="Add new record"
+                onClick={toggle}
+                className="flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2 sm:px-2.5 text-[12px] font-medium text-white transition hover:bg-white/15 cursor-pointer shrink-0"
+              >
+                <Plus size={14} />
+                <span className="hidden sm:inline">Add new</span>
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="w-[210px] py-1">
+                <div className="px-3 py-1.5 text-[10.5px] font-bold text-faint uppercase tracking-wider">Create Record</div>
+                {[
+                  { label: 'Person / Contact', entity: 'contacts' },
+                  { label: 'Company', entity: 'companies' },
+                  { label: 'Lead', entity: 'leads' },
+                  { label: 'Deal', entity: 'deals' },
+                  { label: 'Task', entity: 'tasks' },
+                  { label: 'Ticket', entity: 'tickets' },
+                  { label: 'Meeting', entity: 'events' },
+                ].map((opt) => (
+                  <MenuItem
+                    key={opt.entity}
+                    onClick={() => {
+                      close()
+                      setQuickEntity(opt.entity)
+                    }}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span>{opt.label}</span>
+                      <Plus size={13} className="text-accent" />
+                    </div>
+                  </MenuItem>
+                ))}
+              </div>
+            )}
+          </Dropdown>
         </div>
 
-        {/* Streamlined Right Toolbar Controls (Uncluttered, No Overlapping) */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* Right Toolbar Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="hidden lg:inline-flex h-7 items-center gap-1.5 rounded-md bg-white/10 px-2.5 text-[11.5px] font-medium text-slate-200 hover:bg-white/15 transition cursor-pointer"
+          >
+            <Play size={11} className="text-orange-400 fill-orange-400" />
+            <span>GoFox in 90 seconds</span>
+          </button>
+
+          <Link
+            to="/sales/inbox"
+            className="hidden sm:flex size-8 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white transition"
+            title="Your inbox"
+            aria-label="Your inbox"
+          >
+            <Mail size={15} />
+          </Link>
+
           {/* Notifications Bell */}
           <Dropdown
             align="right"
             trigger={({ toggle }) => (
               <button
+                type="button"
                 onClick={() => {
                   toggle()
                   if (unread > 0) void markRead()
                 }}
-                className="relative flex size-9 items-center justify-center rounded-xl border border-line bg-surface text-muted transition hover:border-accent hover:text-accent cursor-pointer"
+                className="relative flex size-8 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
                 title="Notifications"
                 aria-label="Notifications"
               >
                 <Bell size={15} />
                 {unread > 0 ? (
-                  <span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-accent text-[9.5px] font-bold text-white shadow-sm">
+                  <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white">
                     {unread > 9 ? '9+' : unread}
                   </span>
                 ) : null}
@@ -686,11 +601,12 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
             )}
           >
             {(close) => (
-              <div className="w-80 p-2">
+              <div className="w-80 p-2 text-ink">
                 <div className="flex items-center justify-between border-b border-line px-2 pb-2">
                   <span className="text-[12px] font-bold text-ink">Notifications</span>
                   {notifications.length > 0 ? (
                     <button
+                      type="button"
                       onClick={() => {
                         void markRead()
                         close()
@@ -725,178 +641,130 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
             )}
           </Dropdown>
 
-          {/* Round Accent Quick Create Button */}
-          <Dropdown
-            align="right"
-            trigger={({ toggle }) => (
-              <button
-                onClick={toggle}
-                className="flex size-8.5 items-center justify-center rounded-lg bg-accent text-white transition-all hover:bg-[var(--color-accent-hover)] active:scale-95 cursor-pointer"
-                title="Quick Create"
-                aria-label="Quick Create"
-              >
-                <Plus size={16} strokeWidth={2.5} />
-              </button>
-            )}
+          <button
+            type="button"
+            onClick={() => setAiOpen(true)}
+            className="hidden sm:flex size-8 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            title="GoFox AI Assistant (Ctrl+J)"
+            aria-label="GoFox AI Assistant"
           >
-            {(close) => (
-              <div className="w-[210px] py-1">
-                <div className="px-3 py-1.5 text-[10.5px] font-bold text-faint uppercase tracking-wider">Quick Create</div>
-                <MenuItem
-                  onClick={() => {
-                    close()
-                    setQuickEntity('contacts')
-                  }}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span>New Contact</span>
-                    <Plus size={13} className="text-accent" />
-                  </div>
-                </MenuItem>
-                <MenuItem
-                  onClick={() => {
-                    close()
-                    setQuickEntity('deals')
-                  }}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span>New Deal</span>
-                    <Plus size={13} className="text-accent" />
-                  </div>
-                </MenuItem>
-                <MenuItem
-                  onClick={() => {
-                    close()
-                    setQuickEntity('tasks')
-                  }}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span>New Task</span>
-                    <Plus size={13} className="text-accent" />
-                  </div>
-                </MenuItem>
-                <MenuItem
-                  onClick={() => {
-                    close()
-                    navigate('/reports')
-                  }}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <span>View Reports</span>
-                    <ChevronRight size={13} className="text-muted" />
-                  </div>
-                </MenuItem>
-              </div>
-            )}
-          </Dropdown>
+            <MessageCircle size={15} />
+          </button>
 
-          {/* User Profile Menu */}
+          {/* 3.2 User Avatar Dropdown (Page 2 Reference) */}
           <Dropdown
             align="right"
             trigger={({ toggle }) => (
               <button
+                type="button"
                 onClick={toggle}
-                className="flex items-center gap-1.5 rounded-full p-0.5 hover:ring-2 hover:ring-accent/40 transition"
+                className="flex items-center gap-1 rounded-full p-0.5 hover:ring-2 hover:ring-white/40 transition cursor-pointer"
                 aria-label="User menu"
               >
-                <Avatar name={me?.name} hue={me?.avatar_hue} size={32} src={me?.avatar_url || me?.photo_url} />
+                <Avatar name={me?.name} hue={me?.avatar_hue} size={28} src={me?.avatar_url || me?.photo_url} />
               </button>
             )}
           >
             {(close) => (
-              <div className="w-60 py-1">
-                <div className="border-b border-line px-3.5 py-2.5 bg-surface-2/40">
-                  <div className="font-bold text-[13px] text-ink">{me?.name}</div>
-                  <div className="text-[11px] text-muted truncate">{me?.email}</div>
-                  <div className="mt-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent capitalize">
-                    {me?.role}
-                  </div>
-                </div>
-                <div className="py-1 border-b border-line/60">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted px-3 py-1">Workspaces & Portals</div>
-                  {(me?.role === 'owner' || me?.role === 'platform_admin') && (
-                    <MenuItem
+              <div className="w-64 py-1 text-ink">
+                <div className="flex items-center gap-2.5 border-b border-line px-3.5 py-2.5">
+                  <Avatar name={me?.name} hue={me?.avatar_hue} size={34} src={me?.avatar_url || me?.photo_url} />
+                  <div className="min-w-0">
+                    <div className="font-bold text-[13px] text-ink truncate">{me?.name}</div>
+                    <div className="text-[11px] text-muted truncate">{me?.email}</div>
+                    <button
+                      type="button"
                       onClick={() => {
                         close()
-                        navigate('/platform')
+                        navigate('/settings/profile')
                       }}
+                      className="text-[11px] text-sky-600 hover:underline mt-0.5 block"
                     >
-                      <ShieldCheck size={14} className="text-purple-600" /> Super Admin Platform
-                    </MenuItem>
-                  )}
-                  <MenuItem
-                    onClick={() => {
-                      close()
-                      navigate('/membership-plans')
-                    }}
-                  >
-                    <CreditCard size={14} className="text-emerald-600" /> Membership & Plans
-                  </MenuItem>
-                  <MenuItem
-                    onClick={() => {
-                      close()
-                      window.open('/welcome', '_blank')
-                    }}
-                  >
-                    <Globe size={14} className="text-orange-500" /> Public Website ↗
-                  </MenuItem>
+                      Edit profile
+                    </button>
+                  </div>
                 </div>
+
+                {chatAvailable !== null && (
+                  <div className="flex items-center justify-between px-3.5 py-2 border-b border-line/60">
+                    <span className="text-[12px] text-ink">Available for website chats</span>
+                    <button
+                      type="button"
+                      disabled={savingChatStatus}
+                      onClick={() => void toggleChatAvailability()}
+                      aria-pressed={chatAvailable}
+                      className={cx(
+                        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors',
+                        chatAvailable ? 'bg-emerald-600' : 'bg-slate-300'
+                      )}
+                    >
+                      <span
+                        className={cx(
+                          'inline-block size-4 transform rounded-full bg-white shadow transition',
+                          chatAvailable ? 'translate-x-4' : 'translate-x-0'
+                        )}
+                      />
+                    </button>
+                  </div>
+                )}
+
                 <div className="py-1 border-b border-line/60">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted px-3 py-1">Preferences & Tools</div>
                   <MenuItem
                     onClick={() => {
-                      void toggleTheme()
-                    }}
-                  >
-                    {dark ? <Sun size={14} className="text-amber-500" /> : <Moon size={14} className="text-indigo-500" />}
-                    <span>{dark ? 'Light Mode' : 'Dark Mode'}</span>
-                  </MenuItem>
-                  <MenuItem
-                    onClick={() => {
-                      setDialOpen(true)
                       close()
+                      navigate('/sales/inbox')
                     }}
                   >
-                    <Phone size={14} className="text-emerald-500" /> Dial Pad
+                    <Mail size={14} /> Your inbox
                   </MenuItem>
-                  <MenuItem
-                    onClick={() => {
-                      if (document.fullscreenElement) void document.exitFullscreen()
-                      else void document.documentElement.requestFullscreen?.()
-                      close()
-                    }}
-                  >
-                    <Maximize2 size={14} className="text-blue-500" /> Fullscreen
-                  </MenuItem>
-                </div>
-                <div className="py-1 border-b border-line/60">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted px-3 py-1">Settings</div>
                   <MenuItem
                     onClick={() => {
                       close()
                       navigate('/settings/profile')
                     }}
                   >
-                    <CircleUser size={14} /> Profile Settings
+                    <Settings size={14} /> Your settings
                   </MenuItem>
                   <MenuItem
                     onClick={() => {
                       close()
-                      navigate('/settings/account')
+                      setReferOpen(true)
                     }}
                   >
-                    <UserCog size={14} /> Account & Team
+                    <Gift size={14} /> Refer a friend
+                  </MenuItem>
+                  <MenuItem onClick={() => void toggleTheme()}>
+                    {dark ? <Sun size={14} className="text-amber-500" /> : <Moon size={14} className="text-indigo-500" />}
+                    <span>{dark ? 'Light Mode' : 'Dark Mode'}</span>
                   </MenuItem>
                   <MenuItem
                     onClick={() => {
                       close()
-                      navigate('/settings/themes')
+                      setDialOpen(true)
                     }}
                   >
-                    <Sparkles size={14} /> Theme Gallery
+                    <Phone size={14} className="text-emerald-600" /> Dial Pad
                   </MenuItem>
                 </div>
-                <div className="py-1">
+
+                <div className="m-2 rounded-lg border border-sky-200 bg-sky-50/70 p-2.5 text-[11.5px]">
+                  <div className="font-semibold text-ink">{stripText}</div>
+                  <p className="text-muted text-[11px] mt-0.5">
+                    Explore plans and find the best fit for your team.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close()
+                      navigate('/settings/billing')
+                    }}
+                    className="mt-1.5 text-[11px] font-semibold text-sky-700 hover:underline"
+                  >
+                    Upgrade
+                  </button>
+                </div>
+
+                <div className="py-1 border-t border-line/60">
                   <MenuItem
                     onClick={async () => {
                       close()
@@ -905,7 +773,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
                     }}
                     tone="danger"
                   >
-                    <LogOut size={14} /> Sign out
+                    <LogOut size={14} /> Log out
                   </MenuItem>
                 </div>
               </div>
@@ -979,8 +847,50 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   )
 }
 
+function TopbarBreadcrumb() {
+  const path = usePath()
+  const sectionKey = getPrimarySectionForPath(path)
+  const primary = PRIMARY_NAV.find((p) => p.key === sectionKey)
+  const groups = SECONDARY_NAV_MAP[sectionKey] ?? []
+  let activeSub: string | null = null
+  for (const g of groups) {
+    for (const it of g.items) {
+      const base = it.to.split('?')[0]
+      if (isNavItemActive(path, base)) {
+        activeSub = it.label
+        break
+      }
+    }
+    if (activeSub) break
+  }
+  const moduleLabel = primary?.label ?? (sectionKey === 'settings' ? 'Settings' : 'Workspace')
+  return (
+    <nav aria-label="Breadcrumb" className="hidden xl:flex items-center gap-1.5 text-[11.5px] text-slate-300 border-l border-white/15 pl-3 pr-1">
+      <span className="font-medium text-slate-400">{moduleLabel}</span>
+      {activeSub && activeSub !== moduleLabel ? (
+        <>
+          <ChevronRight size={12} className="text-slate-500" />
+          <span className="font-semibold text-white truncate max-w-[140px]">{activeSub}</span>
+        </>
+      ) : null}
+    </nav>
+  )
+}
+
+function toContextEntity(groupType: string): ContextEntityType | null {
+  const t = groupType.toLowerCase()
+  if (t.includes('contact')) return 'contacts'
+  if (t.includes('compan')) return 'companies'
+  if (t.includes('lead')) return 'leads'
+  if (t.includes('deal')) return 'deals'
+  if (t.includes('task')) return 'tasks'
+  if (t.includes('ticket')) return 'tickets'
+  return null
+}
+
 /* ------------------------------------------------------------ global search & command palette */
 function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { openContextPanel } = useContextPanel()
   const [term, setTerm] = useState('')
   const [debounced, setDebounced] = useState('')
   const [category, setCategory] = useState<'all' | 'crm' | 'sales' | 'marketing' | 'support'>('all')
@@ -1215,23 +1125,42 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
                   {group.items.map((item) => {
                     const flatIdx = flatResults.findIndex((r) => r.group === group && r.item.id === item.id)
                     const active = flatIdx === activeIndex
+                    const panelType = toContextEntity(group.type)
                     return (
-                      <button
+                      <div
                         key={item.id}
                         className={cx(
-                          'flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left transition',
+                          'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition',
                           active
                             ? 'bg-accent-soft text-accent ring-1 ring-accent/30'
                             : 'hover:bg-surface-2 text-ink',
                         )}
-                        onClick={() => openResult(group, item)}
                       >
-                        <div className="min-w-0">
+                        <button
+                          type="button"
+                          className="min-w-0 flex-1 text-left cursor-pointer"
+                          onClick={() => openResult(group, item)}
+                        >
                           <span className="block truncate text-[13px] font-semibold">{item.label}</span>
                           <span className="block truncate text-[11px] text-muted">{item.sub}</span>
-                        </div>
+                        </button>
+                        {panelType ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose()
+                              openContextPanel(panelType, item.id)
+                            }}
+                            title="Quick View in side panel"
+                            aria-label={`Quick view ${item.label}`}
+                            className="flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[11px] font-medium text-muted hover:border-accent hover:text-accent cursor-pointer shrink-0"
+                          >
+                            <PanelRightOpen size={12} />
+                            <span className="hidden sm:inline">Quick View</span>
+                          </button>
+                        ) : null}
                         <ChevronRight size={13} className={active ? 'text-accent' : 'text-faint'} />
-                      </button>
+                      </div>
                     )
                   })}
                 </div>
@@ -1251,7 +1180,7 @@ function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void })
 }
 
 /* ------------------------------------------------------------------ AI panel */
-function AIPanel({ open, onClose, onQuickDeal }: { open: boolean; onClose: () => void; onQuickDeal?: () => void }) {
+function AIPanel({ open, onClose, onQuickDeal: _onQuickDeal }: { open: boolean; onClose: () => void; onQuickDeal?: () => void }) {
   const { toast } = useApp()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)

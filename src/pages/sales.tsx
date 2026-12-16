@@ -1,61 +1,12 @@
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react'
-import {
-  ArrowLeft,
-  Building2,
-  Calendar as CalendarIcon,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Download,
-  FileSignature,
-  FileText,
-  Handshake,
-  MoreHorizontal,
-  Package,
-  Phone,
-  Plus,
-  Printer,
-  Receipt,
-  Target,
-  TrendingUp,
-  GripVertical,
-  Kanban,
-  List,
-  Table,
-} from 'lucide-react'
+import { ArrowLeft, Building2, Calendar as CalendarIcon, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, Download, FileSignature, FileText, Handshake, MoreHorizontal, Plus, Printer, Receipt, Target, TrendingUp, GripVertical, Kanban, List, Table } from 'lucide-react'
 import { patch, post, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { Link, useNavigate } from '../lib/router'
 import { formatDate, formatDateTime, money, number, titleCase } from '../lib/format'
 import { DragDropProvider, DragOverlay, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/react'
-import {
-  AnimatedCheckbox,
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  ConfirmDialog,
-  Drawer,
-  Dropdown,
-  EmptyState,
-  ErrorState,
-  FormRow,
-  IconButton,
-  Kpi,
-  MenuItem,
-  Modal,
-  PageHeader,
-  SearchableSelect,
-  Spinner,
-  StatusBadge,
-  TableSkeleton,
-  cx,
-} from '../components/ui'
-import { BarChart, Funnel, LineChart } from '../components/charts'
+import { AnimatedCheckbox, Avatar, Badge, Button, Card, CardHeader, ConfirmDialog, Drawer, Dropdown, EmptyState, ErrorState, FormRow, IconButton, MenuItem, Modal, PageHeader, SearchableSelect, Spinner, StatusBadge, TableSkeleton, cx } from '../components/ui'
+import { Funnel, LineChart } from '../components/charts'
 import { RecordDetailPage, RecordFormDrawer, ResourcePage } from '../components/resource'
 import {
   DashboardHeader,
@@ -1283,14 +1234,7 @@ function isOverdueTask(task: Row) {
 
 /* ------------------------------------------------------------------ tasks */
 
-function DraggableTaskCard({
-  task,
-  isOverdue,
-  priorityTone,
-  onToggle,
-  onEdit,
-  assigneeName,
-}: {
+function DraggableTaskCard({ task, isOverdue, priorityTone: _priorityTone, onToggle, onEdit, assigneeName }: {
   task: Row
   isOverdue: boolean
   priorityTone: string

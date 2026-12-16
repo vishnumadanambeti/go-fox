@@ -78,6 +78,8 @@ export async function api<T = any>(path: string, options: Options = {}): Promise
     const data = contentType.includes('application/json') ? await response.json() : await response.text()
     if (method === 'GET') {
       getCache.set(path, { ts: Date.now(), data })
+    } else if (typeof window !== 'undefined' && (path.startsWith('/api/resources/') || path.startsWith('/api/support/') || path.startsWith('/api/leads'))) {
+      window.dispatchEvent(new CustomEvent('gofox:nav-counts-refresh'))
     }
     return data as T
   })()

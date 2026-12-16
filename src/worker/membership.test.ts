@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  COMMERCIAL_PLANS,
   calculatePlanTotal,
   getPlan,
-  type ProductFamily,
-  type PlanTier,
-  type BillingFrequency,
 } from '../lib/commercial-plans'
 
 describe('GoFox Commercial Engine & Membership Plans', () => {

@@ -1,26 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Link, useNavigate } from '../lib/router'
 import { useApp, useFetch } from '../lib/app-context'
-import {
-  Mail,
-  CheckCircle2,
-  Eye,
-  MousePointerClick,
-  AlertTriangle,
-  RefreshCw,
-  Download,
-  Calendar,
-  ChevronDown,
-  ArrowUpRight,
-  ArrowDownRight,
-  TrendingUp,
-  ExternalLink,
-  ShieldAlert,
-  Clock,
-  Sparkles,
-  Info,
-  Filter,
-} from 'lucide-react'
+import { Mail, CheckCircle2, Eye, MousePointerClick, AlertTriangle, RefreshCw, Download, Calendar, ArrowUpRight, ArrowDownRight, ExternalLink, ShieldAlert } from 'lucide-react'
 import { Button, Modal, cx } from '../components/ui'
 import { DashboardDateFilter, type DateRangeValue } from '../components/dashboard-grid'
 
@@ -42,7 +23,7 @@ export function EmailAnalyticsDashboardPage() {
   const rangeParam = dateFilter.preset === 'custom' ? '30d' : dateFilter.preset
   const queryUrl = `/api/email-analytics/overview?days=${encodeURIComponent(rangeParam)}&from=${encodeURIComponent(dateFilter.startDate || '')}&to=${encodeURIComponent(dateFilter.endDate || '')}`
 
-  const { data, loading, error, reload } = useFetch<any>(queryUrl)
+  const { data, loading, reload } = useFetch<any>(queryUrl)
 
   const cards = data?.cards ?? {}
   const charts = data?.charts ?? {}
@@ -64,7 +45,6 @@ export function EmailAnalyticsDashboardPage() {
   const deliveryRate = Number(cards.delivered?.delivered_rate ?? 0)
   const pendingDeliveries = Number(cards.delivered?.pending_confirmations ?? 0)
   const deliveryFailures = Number(cards.delivered?.delivery_failures ?? 0)
-  const deliveredChange = cards.delivered?.change_pct
 
   // Opened Card Metrics
   const uniqueOpens = Number(cards.opened?.unique_opens ?? 0)
@@ -72,14 +52,12 @@ export function EmailAnalyticsDashboardPage() {
   const repeatOpens = Number(cards.opened?.repeat_opens ?? 0)
   const openRate = Number(cards.opened?.open_rate ?? 0)
   const botOpens = Number(cards.opened?.bot_opens ?? 0)
-  const opensChange = cards.opened?.change_pct
 
   // Clicked Card Metrics
   const uniqueClickers = Number(cards.clicked?.unique_clickers ?? 0)
   const totalClicks = Number(cards.clicked?.total_clicks ?? 0)
   const ctr = Number(cards.clicked?.click_through_rate ?? 0)
   const ctor = Number(cards.clicked?.click_to_open_rate ?? 0)
-  const clicksChange = cards.clicked?.change_pct
 
   // Bounced Card Metrics
   const totalBounced = Number(cards.bounced?.total_bounced ?? 0)
@@ -88,7 +66,6 @@ export function EmailAnalyticsDashboardPage() {
   const bounceRate = Number(cards.bounced?.bounce_rate ?? 0)
   const spamComplaints = Number(cards.bounced?.spam_complaints ?? 0)
   const unsubscribedCount = Number(cards.bounced?.unsubscribed ?? 0)
-  const bouncedChange = cards.bounced?.change_pct
 
   const handleExport = async (format: 'csv' | 'json') => {
     try {

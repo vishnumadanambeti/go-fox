@@ -1,29 +1,5 @@
 import { useState, useEffect, useRef, useMemo, type ReactNode } from 'react'
-import {
-  GripVertical,
-  MoreHorizontal,
-  Download,
-  Filter,
-  Calendar,
-  Maximize2,
-  Minimize2,
-  Check,
-  RotateCcw,
-  SlidersHorizontal,
-  FileSpreadsheet,
-  FileJson,
-  FileText,
-  Copy,
-  Plus,
-  X,
-  Eye,
-  EyeOff,
-  MoveHorizontal,
-  Search,
-  Sliders,
-  Printer,
-  Sparkles,
-} from 'lucide-react'
+import { GripVertical, MoreHorizontal, Filter, Calendar, Check, SlidersHorizontal, FileSpreadsheet, FileJson, Copy, EyeOff, MoveHorizontal, Search, Sliders, Printer } from 'lucide-react'
 import { cx, Button, Modal, Drawer } from './ui'
 import { useApp } from '../lib/app-context'
 import { get, put } from '../lib/api'
@@ -372,24 +348,7 @@ export function exportCardToPdf(title: string, subtitle?: string, data?: any) {
    Customizable Dashboard Card Wrapper
    Supports: Drag Reorder, Interactive Bottom & Corner Drag to Resize, Export CSV/PDF/JSON
    -------------------------------------------------------------------------- */
-export function DashboardCard({
-  id,
-  title,
-  subtitle,
-  span = 1,
-  height = 'normal',
-  onSpanChange,
-  onHeightChange,
-  onExportCsv,
-  onExportJson,
-  onExportPdf,
-  onFilterClick,
-  onHide,
-  children,
-  className,
-  isDragging = false,
-  dragHandleProps,
-}: {
+export function DashboardCard({ id: _id, title, subtitle, span = 1, height = 'normal', onSpanChange, onHeightChange, onExportCsv, onExportJson, onExportPdf, onFilterClick, onHide, children, className, isDragging = false, dragHandleProps }: {
   id: string
   title: string
   subtitle?: string

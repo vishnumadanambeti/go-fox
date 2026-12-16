@@ -1,88 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { SupportChatSettingsPage } from './support-chat-settings'
-import {
-  Activity,
-  AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Bot,
-  Building2,
-  Calendar,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  Copy,
-  ExternalLink,
-  Eye,
-  FileText,
-  Filter,
-  Globe,
-  Headphones,
-  Inbox,
-  LifeBuoy,
-  Lock,
-  Mail,
-  Maximize2,
-  MessageCircle,
-  MessageSquare,
-  MinusCircle,
-  MoreHorizontal,
-  Palette,
-  Phone,
-  Plus,
-  RefreshCw,
-  Search,
-  Send,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Star,
-  Tag,
-  ThumbsDown,
-  ThumbsUp,
-  Ticket as TicketIcon,
-  Timer,
-  Trash2,
-  User,
-  UserCheck,
-  Users,
-  X,
-  Zap,
-} from 'lucide-react'
-import { get, patch, post, type Row } from '../lib/api'
+import { Activity, AlertCircle, AlertTriangle, ArrowRight, BookOpen, Bot, CheckCircle2, ChevronRight, Clock, ExternalLink, Eye, FileText, Globe, Headphones, Inbox, LifeBuoy, Lock, Mail, MessageCircle, MessageSquare, MinusCircle, Palette, PanelRightOpen, Phone, Plus, RefreshCw, Search, Send, Sparkles, Star, ThumbsDown, ThumbsUp, Ticket as TicketIcon, Timer, User, UserCheck, X } from 'lucide-react'
+import { get, post, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { Link, useNavigate } from '../lib/router'
 import { formatDate, formatDateTime, money, number, timeAgo, titleCase } from '../lib/format'
-import {
-  AnimatedCheckbox,
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  CardHeader,
-  Drawer,
-  Dropdown,
-  EmptyState,
-  ErrorState,
-  FormRow,
-  IconButton,
-  Kpi,
-  MenuItem,
-  Modal,
-  PageHeader,
-  Skeleton,
-  Spinner,
-  StatusBadge,
-  TableSkeleton,
-  Tabs,
-  cx,
-} from '../components/ui'
-import { BarChart, Donut, LineChart } from '../components/charts'
-import { RecordDetailPage, RecordFormDrawer } from '../components/resource'
+import { AnimatedCheckbox, Avatar, Badge, Button, Card, EmptyState, ErrorState, Modal, PageHeader, Skeleton, Spinner, StatusBadge, TableSkeleton, cx } from '../components/ui'
+import { Donut, LineChart } from '../components/charts'
+import { RecordFormDrawer } from '../components/resource'
+import { useContextPanel } from '../components/ContextPanel'
 import { WorkflowRunsPage } from './automation'
 import {
   DashboardHeader,
@@ -393,8 +319,7 @@ export function SupportDashboardPage() {
 // 2. ENTERPRISE UNIFIED AGENT INBOX (3-Column Intercom/Zendesk Workspace)
 // ===================================================================
 export function SupportInboxPage() {
-  const { meta, toast } = useApp()
-  const navigate = useNavigate()
+  const { toast } = useApp()
   const [selectedQueue, setSelectedQueue] = useState<'all' | 'mine' | 'unassigned' | 'priority' | 'waiting_customer' | 'snoozed' | 'resolved'>('all')
   const [selectedChannel, setSelectedChannel] = useState<'all' | 'email' | 'chat' | 'web' | 'whatsapp'>('all')
   const [search, setSearch] = useState('')
@@ -409,7 +334,7 @@ export function SupportInboxPage() {
   if (selectedChannel !== 'all') queryParams.set('channel', selectedChannel)
   if (search) queryParams.set('q', search)
 
-  const { data, loading, error, reload } = useFetch<{ data: Row[] }>(`/api/support/inbox?${queryParams.toString()}`)
+  const { data, loading, reload } = useFetch<{ data: Row[] }>(`/api/support/inbox?${queryParams.toString()}`)
   const tickets = data?.data ?? []
 
   // Auto-select first ticket if none selected
@@ -1139,7 +1064,7 @@ function CustomerSupportDrawer({
   contactId: string
   onClose: () => void
 }) {
-  const { data, loading, error } = useFetch<any>(`/api/support/customer-360/${contactId}`)
+  const { data, loading } = useFetch<any>(`/api/support/customer-360/${contactId}`)
 
   if (loading) {
     return (
@@ -1240,6 +1165,7 @@ function CustomerSupportDrawer({
 export function TicketsPage() {
   const { meta } = useApp()
   const navigate = useNavigate()
+  const { openContextPanel } = useContextPanel()
   const [formOpen, setFormOpen] = useState(false)
   const [status, setStatus] = useState('open')
   const [priority, setPriority] = useState('')
@@ -1262,7 +1188,7 @@ export function TicketsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-canvas p-4 sm:p-5 space-y-4">
       {/* Header */}
-      <div className="rounded-[24px] border border-line bg-surface p-5 sm:p-6 shadow-xs">
+      <div className="foxy-banner rounded-xl border border-orange-100/80 p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2 text-[11.5px] text-muted">
@@ -1270,9 +1196,9 @@ export function TicketsPage() {
               <span>/</span>
               <span className="font-semibold text-ink">Ticket Registry</span>
             </div>
-            <h1 className="mt-1 text-2xl font-black tracking-tight text-ink flex items-center gap-2.5">
+            <h1 className="font-display mt-1 text-2xl font-bold tracking-tight text-ink flex items-center gap-2.5">
               <span>All Tickets</span>
-              <span className="rounded-full bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-0.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+              <span className="rounded-full bg-orange-500/10 border border-orange-200/80 px-2.5 py-0.5 text-[11px] font-bold text-orange-700">
                 {allTickets.length} Total
               </span>
             </h1>
@@ -1308,8 +1234,8 @@ export function TicketsPage() {
                 className={cx(
                   'rounded-lg px-3 py-1.5 font-semibold transition cursor-pointer',
                   status === tab.key
-                    ? 'bg-indigo-600 text-white font-bold shadow-2xs'
-                    : 'text-muted hover:text-ink hover:bg-surface-2',
+                    ? 'bg-orange-500 text-white font-bold shadow-2xs'
+                    : 'text-muted hover:text-ink hover:bg-white/70',
                 )}
               >
                 {tab.label}
@@ -1369,6 +1295,7 @@ export function TicketsPage() {
                 <th>Status</th>
                 <th>Assignee</th>
                 <th>Resolution Due</th>
+                <th className="w-12 text-right">Quick</th>
               </tr>
             </thead>
             <tbody>
@@ -1398,6 +1325,17 @@ export function TicketsPage() {
                     <td className={cx('text-[11.5px] font-bold', overdue ? 'text-rose-600' : 'text-muted')}>
                       {t.resolution_due ? formatDate(t.resolution_due, 'day') : 'No Target'}
                     </td>
+                    <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => openContextPanel('tickets', String(t.id), reload)}
+                        className="inline-flex size-7 items-center justify-center rounded-md border border-line bg-surface text-muted hover:border-accent hover:text-accent transition cursor-pointer"
+                        title="Quick View Ticket"
+                        aria-label={`Quick view ${t.subject}`}
+                      >
+                        <PanelRightOpen size={13} />
+                      </button>
+                    </td>
                   </tr>
                 )
               })}
@@ -1424,7 +1362,7 @@ export function TicketsPage() {
 // 4. REAL-TIME LIVE CHAT PLATFORM (`LiveChatPage`)
 // ===================================================================
 export function LiveChatPage() {
-  const { meta, toast } = useApp()
+  const { toast } = useApp()
   const [viewMode, setViewMode] = useState<'console' | 'config'>('console')
   const [sessions, setSessions] = useState<Row[]>([])
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
@@ -1466,7 +1404,7 @@ export function LiveChatPage() {
   // Load canned responses
   const loadCanned = async () => {
     try {
-      const res = await get<{ data: Row[] }>('/api/resources/support_canned_responses')
+      const res = await get<{ data: Row[] }>('/api/support/canned-responses')
       setCannedResponses(res.data || [])
     } catch {
       setCannedResponses([])
@@ -1546,7 +1484,7 @@ export function LiveChatPage() {
   const handleConvertTicket = async () => {
     if (!activeSessionId) return
     try {
-      const res = await post<{ ticket_id: string }>(`/api/support/chat/sessions/${activeSessionId}/convert-ticket`, {})
+      await post<{ ticket_id: string }>(`/api/support/chat/sessions/${activeSessionId}/convert-ticket`, {})
       toast('Live chat converted to Support Ticket!', 'good')
       loadSessions()
     } catch (err: any) {
@@ -1951,7 +1889,7 @@ export function KnowledgeBasePage() {
   const [newCategory, setNewCategory] = useState('Getting Started')
   const [newBody, setNewBody] = useState('')
 
-  const { data, loading, error, reload } = useFetch<{ data: Row[] }>('/api/resources/kb_articles?limit=100')
+  const { data, loading, reload } = useFetch<{ data: Row[] }>('/api/resources/kb_articles?limit=100')
   const allArticles = data?.data ?? []
 
   const categories = ['All', 'Getting Started', 'Billing & Subscriptions', 'Integrations & APIs', 'Troubleshooting']
@@ -2398,7 +2336,7 @@ export function CannedResponsesPage() {
   const [category, setCategory] = useState('General')
   const [content, setContent] = useState('')
 
-  const { data, loading, error, reload } = useFetch<{ data: Row[] }>('/api/support/canned-responses')
+  const { data, loading, reload } = useFetch<{ data: Row[] }>('/api/support/canned-responses')
   const cannedList = data?.data ?? []
 
   const handleSave = async () => {
@@ -2548,7 +2486,7 @@ export function CannedResponsesPage() {
 // 8. SLA POLICIES & COMPLIANCE TARGETS (`SlaPoliciesPage`)
 // ===================================================================
 export function SlaPoliciesPage() {
-  const { data, loading, error, reload } = useFetch<{ data: Row[] }>('/api/resources/sla_policies?limit=20')
+  const { data, loading } = useFetch<{ data: Row[] }>('/api/resources/sla_policies?limit=20')
   const policies = data?.data ?? []
 
   return (
@@ -2615,7 +2553,7 @@ export function SupportAutomationsPage() {
   return <WorkflowRunsPage module="support" />
 }
 
-export function TicketDetailPage({ id }: { id: string }) {
+export function TicketDetailPage({ id: _id }: { id: string }) {
   return <TicketsPage />
 }
 
@@ -2625,7 +2563,7 @@ export function TicketDetailPage({ id }: { id: string }) {
 export function LiveOperationsPage() {
   const [metrics, setMetrics] = useState<any>(null)
   const [sessions, setSessions] = useState<Row[]>([])
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
 
   const loadData = async () => {
     try {
@@ -2774,7 +2712,7 @@ export function LiveOperationsPage() {
 export function SupportTeamsPage() {
   const { toast } = useApp()
   const [teams, setTeams] = useState<Row[]>([])
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [teamName, setTeamName] = useState('')
   const [teamDesc, setTeamDesc] = useState('')
@@ -2819,12 +2757,11 @@ export function SupportTeamsPage() {
       <PageHeader
         title="Support Teams & Roster Management"
         subtitle="Organize agents into specialized queues with custom routing rules and skills."
-        actions={
-          <Button variant="primary" size="sm" icon={<Plus size={14} />} onClick={() => setModalOpen(true)}>
-            Create Support Team
-          </Button>
-        }
-      />
+      >
+        <Button variant="primary" size="sm" onClick={() => setModalOpen(true)}>
+          <Plus size={14} /> Create Support Team
+        </Button>
+      </PageHeader>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {teams.map((t) => (
@@ -2883,7 +2820,7 @@ export function SupportTeamsPage() {
             </select>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" size="sm" type="button" onClick={() => setModalOpen(false)}>
+            <Button variant="default" size="sm" type="button" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit">
@@ -2947,12 +2884,11 @@ export function SupportFeedbackPage() {
       <PageHeader
         title="Customer Satisfaction (CSAT) & Feedback"
         subtitle="Review ratings and comments collected at the conclusion of live chat and support tickets."
-        actions={
-          <Button variant="primary" size="sm" icon={<Star size={14} />} onClick={() => setModalOpen(true)}>
-            Submit Test Feedback
-          </Button>
-        }
-      />
+      >
+        <Button variant="primary" size="sm" onClick={() => setModalOpen(true)}>
+          <Star size={14} /> Submit Test Feedback
+        </Button>
+      </PageHeader>
 
       {/* CSAT Scorecards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -3038,7 +2974,7 @@ export function SupportFeedbackPage() {
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" size="sm" type="button" onClick={() => setModalOpen(false)}>
+            <Button variant="default" size="sm" type="button" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit">

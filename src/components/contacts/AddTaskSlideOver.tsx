@@ -1,18 +1,7 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  X,
-  CheckSquare,
-  User,
-  Calendar,
-  Clock,
-  Tag,
-  Building2,
-  AlertCircle,
-  Check,
-  Plus,
-} from 'lucide-react'
-import { Button, cx } from '../ui'
+import { X, CheckSquare, Calendar, Clock, Tag, Building2, AlertCircle, Check, Plus } from 'lucide-react'
+import { Button } from '../ui'
 import { useApp } from '../../lib/app-context'
 import { post } from '../../lib/api'
 

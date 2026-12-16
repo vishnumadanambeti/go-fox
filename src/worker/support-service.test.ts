@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_CHAT_CONFIG,
   getLiveChatConfig,
   saveLiveChatConfig,
   testAiSupportQuery,
@@ -10,7 +9,7 @@ import type { Env } from './db'
 describe('Enterprise Live Chat Configuration & Support Engine', () => {
   it('loads default chat configuration with signature GoFox Orange branding', async () => {
     const mockDb = {
-      prepare: (query: string) => ({
+      prepare: (_query: string) => ({
         bind: (..._args: unknown[]) => ({
           first: async <T>() => null as T,
           all: async <T>() => ({ results: [] as T[] }),
@@ -65,7 +64,7 @@ describe('Enterprise Live Chat Configuration & Support Engine', () => {
 
   it('evaluates queries in the AI Testing Playground with confidence thresholds', async () => {
     const mockDb = {
-      prepare: (query: string) => ({
+      prepare: (_query: string) => ({
         bind: (..._args: unknown[]) => ({
           first: async <T>() => null as T,
           all: async <T>() => ({

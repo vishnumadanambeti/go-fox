@@ -420,6 +420,8 @@ CREATE TABLE IF NOT EXISTS campaigns (
   type TEXT NOT NULL DEFAULT 'broadcast',
   category TEXT NOT NULL DEFAULT 'General',
   sender TEXT,
+  reply_to TEXT,
+  preview_text TEXT,
   list_id TEXT,
   template_id TEXT,
   subject TEXT,
@@ -1165,4 +1167,12 @@ CREATE TABLE IF NOT EXISTS email_unsubscribes (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_email_unsub_org_email ON email_unsubscribes(org_id, email_address);
 CREATE INDEX IF NOT EXISTS idx_email_unsub_contact ON email_unsubscribes(org_id, contact_id);
+
+-- Durable D1 rate-limiting buckets for public endpoints
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 1,
+  reset_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_limits_reset_idx ON rate_limits(reset_at);
 `;

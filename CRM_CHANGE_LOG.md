@@ -1,0 +1,26 @@
+# CRM Change Log
+
+## 2026-12-16 — Product experience & public trust pass
+- **Navigation (`src/components/shell.tsx`, `src/styles.css`)**: Routed the mobile Home tab to the actual Home page, exposed current-page state for mobile and nested links, made desktop active styling follow the selected theme accent, and distinguished expanded groups from the active route.
+- **Pricing (`src/lib/public-pricing.ts`, `src/pages/site.tsx`)**: Replaced hardcoded public prices and entitlements with the canonical All-in-One plan matrix. The selector now shows monthly, yearly, and biennial prices with the correct billing terms and seat add-on prices.
+- **Public preview (`src/pages/site.tsx`)**: Rewrote the canned reply and sample SLA labels to avoid implying a real customer verification or live session; removed unsubstantiated performance, compliance, and popularity claims from the preview copy.
+- **Design spec (`GOFOX_DESIGN_SYSTEM.md`)**: Matched documented navigation and active colors to the existing theme-aware light sidebar implementation.
+- **Regression coverage**: Added unit checks for public price schedules and plan capacities in `src/lib/public-pricing.test.ts`; mobile active-route checks are in `src/components/shell.test.ts`.
+- **Plan comparison (`src/pages/membership-plans.tsx`, `src/lib/plan-comparison.ts`)**: Removed a second hardcoded feature matrix and stale price/seat claims. Values now come from the selected product-family matrix and billing term, with explicit provider/service-agreement dependencies and screen-reader text for included/excluded features.
+- **Subscription activation (`src/worker/index.ts`)**: Moved tenant activation to `/api/subscriptions/activate`; free All-in-One Launch updates subscription and organization rows in one D1 batch. Paid tiers return `PAYMENT_PROVIDER_NOT_CONFIGURED` before writes; browser-provided amounts never create paid invoices or payment records. Added route regression coverage for free activation and a paid zero-amount bypass.
+- **Compliance status (`src/worker/compliance.ts`, `src/pages/compliance.tsx`)**: Replaced unsupported certification percentages and blanket erasure claims with measured organization-scoped operational controls and explicit export/erasure scope notes.
+- **Pricing regression coverage**: Added `src/lib/plan-comparison.test.ts`; updated uptime wording tests to require agreement context.
+
+## 2026-12-16 — Campaign delivery integrity pass
+- **Campaign metrics and list workflow (`src/pages/campaign-studio.tsx`, `src/worker/index.ts`)**: Removed inferred sent/delivered counts and static dates; read totals from organization-scoped campaign aggregates; added server-side lifecycle/date/search/sort pagination and paged recipient search; added archive and trash restore actions.
+- **Campaign composer (`src/pages/campaign-studio.tsx`, `src/worker/entities.ts`, `src/worker/schema.ts`)**: Removed fabricated sender/content defaults and fake readiness indicators; persist draft changes only on explicit save; save reply-to and preview text; provide actual content editing controls and a rendered preview.
+- **Delivery guardrails (`src/worker/automation.ts`, `src/worker/gmail.ts`, `src/worker/index.ts`)**: Validate campaign content, sender, audience, channel, provider, and tracking base before send; prevent retrying already-attempted campaigns; use actual contact/company personalization; label Gmail acceptance separately from confirmed inbox delivery; support display name, reply-to, and escaped preview text.
+- **Regression coverage**: Added Gmail header and campaign send guard tests. Latest campaign pass: 61 tests and production build passed; authenticated campaign UI review remains pending, and deployment preflight remains blocked by the placeholder D1 ID.
+
+## 2026-12-16 — Security, Type Safety & Release Remediation
+- **BUG-001 (`src/worker/index.ts`, `src/App.tsx`, `src/pages/misc.tsx`, `src/pages/marketing.tsx`)**: Added tenant-scoped public routes (`/f/:orgId/:slug`, `/p/:orgId/:slug`, `/api/public/forms/:orgId/:slug`, `/api/public/pages/:orgId/:slug`), rejected unscoped multi-tenant slug collisions with `409 AMBIGUOUS_SLUG`, and scoped all form/page updates by `id` + `org_id`.
+- **SEC-02 (`src/worker/index.ts`, `src/App.tsx`, `src/lib/app-context.tsx`)**: Removed `owner` from `/api/platform/*` middleware so only `platform_admin` is permitted; enforced `me.role === 'platform_admin'` on frontend `/platform/*` routes.
+- **SEC-03 (`scripts/preflight-check.mjs`, `package.json`)**: Added `npm run preflight` to block production deployment when `wrangler.jsonc` retains the all-zero placeholder D1 `database_id`.
+- **SEC-05 (`src/worker/schema.ts`, `src/worker/index.ts`)**: Added `rate_limits` D1 table and atomic `checkRateLimit` helper replacing in-memory `rateBuckets`.
+- **BUG-002 (`src/components/ui.tsx`, `src/lib/app-context.tsx`, `src/pages/*`, `src/worker/*`)**: Resolved all 467 TypeScript errors (component contracts for `Button`, `Badge`, `Modal`, `Drawer`, `PageHeader`, `EmptyState`, `Spinner`, `StatusBadge`, `AdvancedFilterDrawer`, `ConfirmDialog`, `MiniAppPreview`, `RecipientRow`, and unused imports/variables).
+- **Regression Tests (`src/worker/security-isolation.test.ts`)**: Added 4 automated tests for `BUG-001`, `SEC-02`, and `SEC-05`.

@@ -16,6 +16,28 @@ const EmailStudioPage = lazy(() => import('./pages/email-studio').then((m) => ({
 const EmailBuilderEditor = lazy(() => import('./pages/email-builder-editor').then((m) => ({ default: m.EmailBuilderEditor })))
 
 const HomePage = lazy(() => import('./pages/home').then((m) => ({ default: m.HomePage })))
+const ExplorePage = lazy(() => import('./pages/explore').then((m) => ({ default: m.ExplorePage })))
+const GoFoxAiPage = lazy(() => import('./pages/explore').then((m) => ({ default: m.GoFoxAiPage })))
+const SalesDashboardNutshell = lazy(() => import('./pages/sales-command').then((m) => ({ default: m.SalesDashboardNutshell })))
+const SchedulerPage = lazy(() => import('./pages/scheduler').then((m) => ({ default: m.SchedulerPage })))
+const SalesCallsPage = lazy(() => import('./pages/scheduler').then((m) => ({ default: m.SalesCallsPage })))
+const NewslettersPage = lazy(() => import('./pages/marketing-nutshell').then((m) => ({ default: m.NewslettersPage })))
+const MyLeadsMapPage = lazy(() => import('./pages/marketing-nutshell').then((m) => ({ default: m.MyLeadsMapPage })))
+const MeetingSettingsPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.MeetingSettingsPage })))
+const PhoneSettingsPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.PhoneSettingsPage })))
+const CalendarSettingsPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.CalendarSettingsPage })))
+const GeneralSetupPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.GeneralSetupPage })))
+const AiFeaturesSettingsPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.AiFeaturesSettingsPage })))
+const SecurityNutshellPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.SecurityNutshellPage })))
+const EmailSecurityPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.EmailSecurityPage })))
+const ImportDataPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.ImportDataPage })))
+const ExportsNutshellPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.ExportsNutshellPage })))
+const PeopleIqSettingsPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.PeopleIqSettingsPage })))
+const OrgTaxonomySettingsPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.OrgTaxonomySettingsPage })))
+const ApiKeysWebhooksPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.ApiKeysWebhooksPage })))
+const MobileDevicesPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.MobileDevicesPage })))
+const DomainsSettingsPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.DomainsSettingsPage })))
+const TrackingSnippetPage = lazy(() => import('./pages/settings-nutshell').then((m) => ({ default: m.TrackingSnippetPage })))
 const CRMAnalyticsDashboardPage = lazy(() => import('./pages/crm-analytics').then((m) => ({ default: m.CRMAnalyticsDashboardPage })))
 const CompaniesPage = lazy(() => import('./pages/crm').then((m) => ({ default: m.CompaniesPage })))
 const CompanyDetailPage = lazy(() => import('./pages/crm').then((m) => ({ default: m.CompanyDetailPage })))
@@ -30,7 +52,6 @@ const DealDetailPage = lazy(() => import('./pages/sales').then((m) => ({ default
 const DealsPage = lazy(() => import('./pages/sales').then((m) => ({ default: m.DealsPage })))
 const DocumentsPage = lazy(() => import('./pages/sales').then((m) => ({ default: m.DocumentsPage })))
 const ProductsPage = lazy(() => import('./pages/sales').then((m) => ({ default: m.ProductsPage })))
-const SalesDashboardPage = lazy(() => import('./pages/sales').then((m) => ({ default: m.SalesDashboardPage })))
 const TasksPage = lazy(() => import('./pages/sales').then((m) => ({ default: m.TasksPage })))
 const ActivitiesPage = lazy(() => import('./pages/marketing').then((m) => ({ default: m.ActivitiesPage })))
 const AdsPage = lazy(() => import('./pages/marketing').then((m) => ({ default: m.AdsPage })))
@@ -69,10 +90,10 @@ const TicketsPage = lazy(() => import('./pages/support').then((m) => ({ default:
 const AccountSettingsPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.AccountSettingsPage })))
 const AuditLogPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.AuditLogPage })))
 const CompliancePage = lazy(() => import('./pages/compliance').then((m) => ({ default: m.CompliancePage })))
-const ConnectedAppsPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.ConnectedAppsPage })))
+const ConnectedAppsPage = lazy(() => import('./pages/integrations').then((m) => ({ default: m.IntegrationsMarketplacePage })))
 const EmailAccountsPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.EmailAccountsPage })))
 const FinancialSettingsPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.FinancialSettingsPage })))
-const IntegrationDetailPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.IntegrationDetailPage })))
+const IntegrationDetailPage = lazy(() => import('./pages/integrations').then((m) => ({ default: m.IntegrationDetailPage })))
 const LanguageSettingsPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.LanguageSettingsPage })))
 const ProfileSettingsPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.ProfileSettingsPage })))
 const RolesPermissionsPage = lazy(() => import('./pages/settings').then((m) => ({ default: m.RolesPermissionsPage })))
@@ -123,12 +144,12 @@ export function App() {
       }
     }
     if (me && path === '/login') navigate('/app', { replace: true })
-    if (me && path === '/platform/login') navigate('/platform/dashboard', { replace: true })
+    if (me && me.role === 'platform_admin' && path === '/platform/login') navigate('/platform/dashboard', { replace: true })
   }, [me, loading, path, navigate, isPub])
 
   // Dedicated Platform Super Admin Console Routing
   if (path.startsWith('/platform') && path !== '/platform/login') {
-    if (!me) {
+    if (!me || me.role !== 'platform_admin') {
       return <PlatformLoginPage />
     }
     return (
@@ -230,8 +251,12 @@ function PublicRoutes({ path }: { path: string }) {
   if (path === '/' || path === '/welcome' || path === '/website' || path === '/site' || path === '/welcome/support' || path === '/support-platform' || path === '/support-product') {
     return <SitePage />
   }
+  const scopedForm = matchPath('/f/:orgId/:slug', path)
+  if (scopedForm) return <PublicFormPage slug={scopedForm.slug} orgId={scopedForm.orgId} />
   const form = matchPath('/f/:slug', path)
   if (form) return <PublicFormPage slug={form.slug} />
+  const scopedPage = matchPath('/p/:orgId/:slug', path)
+  if (scopedPage) return <PublicLandingPage slug={scopedPage.slug} orgId={scopedPage.orgId} />
   const page = matchPath('/p/:slug', path)
   if (page) return <PublicLandingPage slug={page.slug} />
   return <NotFoundPage />
@@ -273,12 +298,15 @@ function WorkspaceRoutes({ path }: { path: string }) {
 
   if (path === '/membership-plans' || path === '/settings/membership' || path === '/settings/plans') return <MembershipPlansPage />
 
-  if (path === '/' || path === '/app' || path === '/dashboard' || path === '/home') return <HomePage />
+  if (path === '/explore' || path === '/' || path === '/app') return <ExplorePage />
+  if (path === '/dashboard' || path === '/home') return <HomePage />
+  if (path === '/ai') return <GoFoxAiPage />
 
   if (path === '/companies') return <CompaniesPage />
   const company = param('/companies/:id')
   if (company) return <CompanyDetailPage id={company.id} />
 
+  if (path === '/leads/map') return <MyLeadsMapPage />
   if (path === '/leads') return <LeadsPage />
   const lead = param('/leads/:id')
   if (lead) return <LeadDetailPage id={lead.id} />
@@ -320,6 +348,9 @@ function WorkspaceRoutes({ path }: { path: string }) {
   if (campaignWizard) return <CampaignWizardPage campaignId={campaignWizard.id} />
   const campaign = param('/marketing/campaigns/:id') || param('/crm/campaigns/:id')
   if (campaign) return <CampaignDetailPage id={campaign.id} />
+  if (path === '/marketing/newsletters') return <NewslettersPage />
+  if (path === '/marketing/preferences') return <CompliancePage />
+  if (path === '/marketing/sms') return <WhatsappPage />
   if (path === '/marketing/sequences') return <SequencesPage />
   const sequence = param('/marketing/sequences/:id')
   if (sequence) return <SequenceDetailPage id={sequence.id} />
@@ -337,7 +368,12 @@ function WorkspaceRoutes({ path }: { path: string }) {
   if (path === '/files') return <FilesPage />
   if (path === '/trash') return <TrashPage />
 
-  if (path === '/sales') return <SalesDashboardPage />
+  if (path === '/sales') return <SalesDashboardNutshell />
+  if (path === '/sales/quotas') return <SalesDashboardNutshell />
+  if (path === '/sales/prospects') return <GoFoxAiPage />
+  if (path === '/sales/scheduler') return <SchedulerPage initialTab="overview" />
+  if (path === '/sales/scheduler/managed') return <SchedulerPage initialTab="managed" />
+  if (path === '/sales/calls') return <SalesCallsPage />
   if (path === '/sales/deals') return <DealsPage />
   const deal = param('/sales/deals/:id')
   if (deal) return <DealDetailPage id={deal.id} />
@@ -394,6 +430,28 @@ function WorkspaceRoutes({ path }: { path: string }) {
   ) {
     return <EmailAccountsPage />
   }
+  if (path === '/settings/meetings') return <MeetingSettingsPage />
+  if (path === '/settings/phone') return <PhoneSettingsPage />
+  if (path === '/settings/calendar') return <CalendarSettingsPage />
+  if (path === '/settings/general') return <GeneralSetupPage />
+  if (path === '/settings/ai-features') return <AiFeaturesSettingsPage />
+  if (path === '/settings/security') return <SecurityNutshellPage />
+  if (path === '/settings/billing') return <MembershipPlansPage />
+  if (path === '/settings/email-security') return <EmailSecurityPage />
+  if (path === '/settings/import') return <ImportDataPage />
+  if (path === '/settings/export') return <ExportsNutshellPage scheduled={false} />
+  if (path === '/settings/scheduled-exports') return <ExportsNutshellPage scheduled={true} />
+  if (path === '/settings/people-iq') return <PeopleIqSettingsPage />
+  if (path === '/settings/activity-types') return <OrgTaxonomySettingsPage kind="activity-types" />
+  if (path === '/settings/sources') return <OrgTaxonomySettingsPage kind="sources" />
+  if (path === '/settings/company-types') return <OrgTaxonomySettingsPage kind="company-types" />
+  if (path === '/settings/competitors') return <OrgTaxonomySettingsPage kind="competitors" />
+  if (path === '/settings/custom-fields') return <OrgTaxonomySettingsPage kind="custom-fields" />
+  if (path === '/settings/tags') return <OrgTaxonomySettingsPage kind="tags" />
+  if (path === '/settings/api-keys' || path === '/settings/webhooks') return <ApiKeysWebhooksPage />
+  if (path === '/settings/mobile-devices') return <MobileDevicesPage />
+  if (path === '/settings/domains') return <DomainsSettingsPage />
+  if (path === '/settings/tracking-snippet') return <TrackingSnippetPage />
   if (path === '/settings/audit') return <AuditLogPage />
   if (path === '/settings/compliance' || path === '/compliance') return <CompliancePage />
 

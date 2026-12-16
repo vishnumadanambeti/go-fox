@@ -1,18 +1,7 @@
 import { useState } from 'react'
-import {
-  FileText,
-  Search,
-  Filter,
-  RefreshCw,
-  Clock,
-  Shield,
-  Activity,
-  User,
-  Building2,
-  Calendar,
-} from 'lucide-react'
+import { Search, RefreshCw } from 'lucide-react'
 import { useFetch } from '../../lib/app-context'
-import { Card, Button, Spinner, EmptyState, cx } from '../../components/ui'
+import { Card, Button, Spinner, EmptyState } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 
 export function PlatformAuditLogsPage() {

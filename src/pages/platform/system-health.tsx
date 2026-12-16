@@ -1,21 +1,6 @@
-import { useState } from 'react'
-import {
-  Activity,
-  Cpu,
-  Database,
-  Server,
-  Zap,
-  CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
-  Clock,
-  ShieldCheck,
-  Globe,
-  Radio,
-} from 'lucide-react'
+import { Database, CheckCircle2, RefreshCw, ShieldCheck, Globe, Radio } from 'lucide-react'
 import { useFetch } from '../../lib/app-context'
-import { Card, Button, Spinner, EmptyState, cx } from '../../components/ui'
-import { formatDate } from '../../lib/format'
+import { Card, Button, Spinner, EmptyState } from '../../components/ui'
 
 export function PlatformSystemHealthPage() {
   const health = useFetch<{
@@ -38,7 +23,7 @@ export function PlatformSystemHealthPage() {
     )
   }
 
-  const { status, uptime, services = [], metrics, incidents = [] } = health.data
+  const { uptime, services = [], metrics, incidents = [] } = health.data
 
   return (
     <div className="space-y-6">

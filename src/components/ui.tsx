@@ -58,13 +58,15 @@ export function Button({
   variant = 'default',
   size = 'md',
   loading,
+  icon,
   className,
   ...rest
 }: {
   children: ReactNode
-  variant?: 'default' | 'primary' | 'ghost' | 'danger'
-  size?: 'sm' | 'md'
+  variant?: 'default' | 'primary' | 'ghost' | 'danger' | 'outline' | 'secondary' | 'destructive'
+  size?: 'xs' | 'sm' | 'md'
   loading?: boolean
+  icon?: ReactNode
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
@@ -72,14 +74,14 @@ export function Button({
         'gx-btn',
         variant === 'primary' && 'gx-btn-primary',
         variant === 'ghost' && 'gx-btn-ghost',
-        variant === 'danger' && 'gx-btn-danger',
-        size === 'sm' && 'gx-btn-sm',
+        (variant === 'danger' || variant === 'destructive') && 'gx-btn-danger',
+        (size === 'sm' || size === 'xs') && 'gx-btn-sm',
         className,
       )}
       disabled={rest.disabled || loading}
       {...rest}
     >
-      {loading ? <Loader2 size={14} className="animate-spin" /> : null}
+      {loading ? <Loader2 size={14} className="animate-spin" /> : icon}
       {children}
     </button>
   )
@@ -117,17 +119,28 @@ export function StatusBadge({ value, className }: { value: unknown; className?: 
   )
 }
 
-export function Badge({ children, tone = 'default', className }: { children: ReactNode; tone?: 'default' | 'accent' | 'good' | 'warn' | 'danger' | 'info'; className?: string }) {
+export function Badge({
+  children,
+  tone,
+  variant,
+  className,
+}: {
+  children: ReactNode
+  tone?: 'default' | 'accent' | 'good' | 'warn' | 'danger' | 'info' | 'success' | 'warning' | 'neutral'
+  variant?: string
+  className?: string
+}) {
+  const effective = tone ?? variant ?? 'default'
   return (
     <span
       className={cx(
         'gx-badge',
         className,
-        tone === 'accent' && 'gx-badge-accent',
-        tone === 'good' && 'gx-badge-good',
-        tone === 'warn' && 'gx-badge-warn',
-        tone === 'danger' && 'gx-badge-danger',
-        tone === 'info' && 'gx-badge-info',
+        effective === 'accent' && 'gx-badge-accent',
+        (effective === 'good' || effective === 'success') && 'gx-badge-good',
+        (effective === 'warn' || effective === 'warning') && 'gx-badge-warn',
+        (effective === 'danger' || effective === 'destructive' || effective === 'bad') && 'gx-badge-danger',
+        effective === 'info' && 'gx-badge-info',
       )}
     >
       {children}
@@ -199,11 +212,13 @@ export function EmptyState({
   title,
   description,
   action,
+  onRetry,
   icon,
 }: {
   title: string
-  description: string
+  description?: string
   action?: ReactNode
+  onRetry?: () => void
   icon?: ReactNode
 }) {
   return (
@@ -212,8 +227,8 @@ export function EmptyState({
         {icon ?? <Inbox size={20} />}
       </div>
       <h3 className="text-sm font-semibold text-ink">{title}</h3>
-      <p className="mt-1 max-w-sm text-[13px] text-muted">{description}</p>
-      {action ? <div className="mt-4">{action}</div> : null}
+      {description ? <p className="mt-1 max-w-sm text-[13px] text-muted">{description}</p> : null}
+      {action ? <div className="mt-4">{action}</div> : onRetry ? <div className="mt-4"><Button size="sm" onClick={onRetry}>Retry</Button></div> : null}
     </div>
   )
 }
@@ -236,7 +251,7 @@ export function TableSkeleton({ rows = 6, cols = 5 }: { rows?: number; cols?: nu
   )
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorState({ message, onRetry }: { message?: string; onRetry?: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
       <AlertTriangle size={20} className="text-danger" />
@@ -258,6 +273,7 @@ export function Modal({
   children,
   footer,
   wide,
+  size,
 }: {
   open: boolean
   onClose: () => void
@@ -265,14 +281,16 @@ export function Modal({
   children: ReactNode
   footer?: ReactNode
   wide?: boolean
+  size?: 'sm' | 'md' | 'lg' | 'xl'
 }) {
   useEscape(open, onClose)
   useScrollLock(open)
   if (!open) return null
+  const isWide = wide || size === 'lg' || size === 'xl'
   const modalContent = (
     <>
       <div className="gx-scrim" onClick={onClose} />
-      <div className="gx-modal" role="dialog" aria-modal="true" aria-label={title} style={{ width: wide ? 'min(720px, calc(100vw - 32px))' : undefined }}>
+      <div className="gx-modal" role="dialog" aria-modal="true" aria-label={title} style={{ width: isWide ? 'min(720px, calc(100vw - 32px))' : undefined }}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h2 className="text-sm font-semibold">{title}</h2>
           <IconButton label="Close" onClick={onClose}>
@@ -346,7 +364,7 @@ export function Drawer({
 }: {
   open: boolean
   onClose: () => void
-  title: string
+  title: ReactNode
   subtitle?: string
   children: ReactNode
   footer?: ReactNode
@@ -382,7 +400,7 @@ export function Drawer({
         style={{ width: isWide ? 'min(880px, 96vw)' : 'min(560px, 94vw)' }}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-label={typeof title === 'string' ? title : 'Drawer'}
       >
         <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-4 shrink-0">
           <div className="min-w-0">
@@ -763,11 +781,13 @@ export function PageHeader({
   title,
   subtitle,
   children,
+  actions,
   breadcrumb,
 }: {
   title: ReactNode
   subtitle?: ReactNode
   children?: ReactNode
+  actions?: ReactNode
   breadcrumb?: ReactNode
 }) {
   return (
@@ -777,15 +797,16 @@ export function PageHeader({
         <h1 className="truncate text-[21px] font-semibold leading-tight tracking-[-0.025em] text-ink">{title}</h1>
         {subtitle ? <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">{subtitle}</p> : null}
       </div>
-      <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2">{actions}{children}</div>
     </div>
   )
 }
 
-export function Spinner({ label }: { label?: string }) {
+export function Spinner({ label, size }: { label?: string; size?: 'sm' | 'md' | 'lg' | number }) {
+  const iconSize = typeof size === 'number' ? size : size === 'lg' ? 22 : size === 'sm' ? 14 : 16
   return (
     <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-muted">
-      <Loader2 size={16} className="animate-spin" />
+      <Loader2 size={iconSize} className="animate-spin" />
       {label ?? 'Loading'}
     </div>
   )

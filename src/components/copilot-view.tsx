@@ -1,24 +1,5 @@
 import React, { useState } from 'react'
-import {
-  Sparkles,
-  Copy,
-  Check,
-  ArrowRight,
-  Mail,
-  BarChart2,
-  TrendingUp,
-  AlertCircle,
-  Clock,
-  User,
-  CheckCircle2,
-  PlusCircle,
-  RefreshCw,
-  Trash2,
-  Layers,
-  Calendar,
-  DollarSign,
-  Tag,
-} from 'lucide-react'
+import { Sparkles, Copy, Check, ArrowRight, Mail, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react'
 import { useApp } from '../lib/app-context'
 import { Avatar, cx } from './ui'
 
@@ -37,11 +18,7 @@ export type CopilotMessage = {
   action?: CopilotAction
 }
 
-export function CopilotMessageView({
-  message,
-  onNavigate,
-  onFollowUp,
-}: {
+export function CopilotMessageView({ message, onNavigate, onFollowUp: _onFollowUp }: {
   message: CopilotMessage
   onNavigate: (href: string) => void
   onFollowUp?: (prompt: string) => void

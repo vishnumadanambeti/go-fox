@@ -1,20 +1,6 @@
-import { useState } from 'react'
-import {
-  ShieldCheck,
-  Lock,
-  Key,
-  Users,
-  AlertTriangle,
-  CheckCircle2,
-  FileText,
-  RefreshCw,
-  UserCheck,
-  ShieldAlert,
-  Server,
-  Eye,
-} from 'lucide-react'
+import { ShieldCheck, Lock, Users, CheckCircle2, RefreshCw } from 'lucide-react'
 import { useFetch } from '../../lib/app-context'
-import { Card, Button, Spinner, EmptyState, cx } from '../../components/ui'
+import { Card, Button, Spinner, EmptyState } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 
 export function PlatformSecurityPage() {
@@ -38,7 +24,7 @@ export function PlatformSecurityPage() {
     )
   }
 
-  const { securityScore, policies = [], admins = [], recentAudit = [], activeSessions } = security.data
+  const { securityScore, policies = [], admins = [] } = security.data
 
   return (
     <div className="space-y-6">
