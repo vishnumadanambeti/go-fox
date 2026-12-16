@@ -14,15 +14,46 @@ interface Newsletter {
   id: string
   name: string
   createdAt: string
-  editions: { id: string; title: string; templateName: string; status: 'draft' | 'scheduled' | 'sent'; createdAt: string }[]
+  editions: { id: string; campaignId?: string; title: string; templateName: string; createdAt: string }[]
+}
+
+const newsletterEditionTemplates = {
+  Reminder: {
+    subject: 'A quick reminder',
+    content: '<p>Hi {{firstName}},</p><p>This is a reminder to review the update below.</p><p>[Add your reminder details here.]</p>',
+  },
+  'Helpful resources': {
+    subject: 'Resources for you',
+    content: '<p>Hi {{firstName}},</p><p>Here are a few resources we thought would be useful:</p><ul><li>[Add a resource and link]</li><li>[Add another resource and link]</li></ul>',
+  },
+  'Monthly recap': {
+    subject: 'Your monthly recap',
+    content: '<p>Hi {{firstName}},</p><p>Here is a recap of this month:</p><ul><li>[Add an update]</li><li>[Add another update]</li></ul>',
+  },
+  'Product announcement': {
+    subject: 'An update from our team',
+    content: '<p>Hi {{firstName}},</p><p>We have an update to share:</p><p>[Describe the announcement and what it means for your customers.]</p>',
+  },
+} as const
+
+function campaignStatusLabel(status: unknown): string {
+  const value = String(status ?? '').toLowerCase()
+  if (value === 'sent' || value === 'completed') return 'Completed'
+  if (value === 'scheduled') return 'Scheduled'
+  if (value === 'sending') return 'Sending'
+  if (value === 'paused') return 'Paused'
+  if (value === 'cancelled') return 'Cancelled'
+  if (value === 'archived') return 'Archived'
+  if (value === 'draft') return 'Draft'
+  return 'Linked campaign'
 }
 
 export function NewslettersPage() {
   const { toast } = useApp()
   const navigate = useNavigate()
   const settingsRes = useFetch<{ settings?: Record<string, any> }>('/api/settings')
+  const campaignsRes = useFetch<{ data: Row[] }>('/api/resources/campaigns?limit=100&sort=created_at&dir=desc')
   const [newsletters, setNewsletters] = useState<Newsletter[]>([])
-  const [search] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
   const [newName, setNewName] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -34,9 +65,15 @@ export function NewslettersPage() {
     if (Array.isArray(s)) setNewsletters(s)
   }, [settingsRes.data])
 
-  const saveAll = async (next: Newsletter[]) => {
-    await post('/api/settings', { marketing_newsletters: next })
-    setNewsletters(next)
+  const saveAll = async (next: Newsletter[], reportError = true) => {
+    try {
+      await post('/api/settings', { marketing_newsletters: next })
+      setNewsletters(next)
+      return true
+    } catch (error) {
+      if (reportError) toast(error instanceof Error ? error.message : 'Could not save newsletter changes.', 'bad')
+      return false
+    }
   }
 
   const handleCreate = async (e: FormEvent) => {
@@ -51,7 +88,7 @@ export function NewslettersPage() {
       createdAt: new Date().toISOString(),
       editions: [],
     }
-    await saveAll([created, ...newsletters])
+    if (!await saveAll([created, ...newsletters])) return
     setNewName('')
     setCreateOpen(false)
     setSelectedId(created.id)
@@ -62,23 +99,47 @@ export function NewslettersPage() {
 
   const createEdition = async () => {
     if (!activeNewsletter) return
+    const template = newsletterEditionTemplates[selectedTemplate as keyof typeof newsletterEditionTemplates] ?? newsletterEditionTemplates.Reminder
+    const editionNumber = activeNewsletter.editions.length + 1
+    let campaign: { record?: Row }
+    try {
+      campaign = await post<{ record?: Row }>('/api/resources/campaigns', {
+        name: `${activeNewsletter.name} — Edition #${editionNumber}`,
+        channel: 'email',
+        type: 'broadcast',
+        category: 'Newsletter',
+        sender: '',
+        subject: template.subject,
+        content: template.content,
+        status: 'draft',
+      })
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Could not create the campaign draft.', 'bad')
+      return
+    }
+    const campaignId = String(campaign.record?.id ?? '')
+    if (!campaignId) {
+      toast('The server did not return the campaign draft. The edition was not created.', 'bad')
+      return
+    }
     const ed = {
       id: `ed_${Date.now()}`,
-      title: `${activeNewsletter.name} — Edition #${activeNewsletter.editions.length + 1}`,
+      campaignId,
+      title: `${activeNewsletter.name} — Edition #${editionNumber}`,
       templateName: selectedTemplate,
-      status: 'draft' as const,
       createdAt: new Date().toISOString(),
     }
     const next = newsletters.map((n) =>
       n.id === activeNewsletter.id ? { ...n, editions: [ed, ...n.editions] } : n
     )
-    await saveAll(next)
+    const saved = await saveAll(next, false)
     setEditionOpen(false)
-    toast('Newsletter edition created. Opening editor…', 'good')
-    navigate('/marketing/campaigns/new')
+    navigate(`/marketing/campaigns/${campaignId}/wizard?step=1`)
+    if (saved) toast('Newsletter edition linked to a campaign draft.', 'good')
+    else toast('Campaign draft created, but its newsletter link did not save. The draft is available in Campaigns.', 'bad')
   }
 
-  const filtered = newsletters.filter((n) => n.name.toLowerCase().includes(search.trim().toLowerCase()))
+  const filtered = newsletters
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 pb-10">
@@ -87,7 +148,7 @@ export function NewslettersPage() {
           <h1 className="text-[20px] font-semibold text-slate-900">
             {activeNewsletter ? activeNewsletter.name : 'Newsletters'}
           </h1>
-          <p className="text-[12.5px] text-slate-500">An ongoing series of messages that follow a similar theme</p>
+          <p className="text-[12.5px] text-slate-500">Organize newsletter drafts and open each edition in the campaign workspace to set its audience and delivery.</p>
         </div>
         <div className="flex items-center gap-2">
           {activeNewsletter && (
@@ -114,7 +175,7 @@ export function NewslettersPage() {
           {activeNewsletter.editions.length === 0 ? (
             <div className="py-14 text-center space-y-2">
               <div className="text-[14px] font-semibold text-slate-800">No editions yet</div>
-              <p className="text-[12.5px] text-slate-500">Start from a template or GoFox AI to create your first edition.</p>
+              <p className="text-[12.5px] text-slate-500">Choose an editable starting template to create a campaign draft.</p>
               <button
                 type="button"
                 onClick={() => setEditionOpen(true)}
@@ -124,22 +185,32 @@ export function NewslettersPage() {
               </button>
             </div>
           ) : (
-            activeNewsletter.editions.map((ed) => (
-              <div key={ed.id} className="px-4 py-3 flex items-center justify-between text-[13px]">
-                <div>
-                  <div className="font-medium text-slate-900">{ed.title}</div>
-                  <div className="text-[11.5px] text-slate-500">Template: {ed.templateName} · {new Date(ed.createdAt).toLocaleDateString()}</div>
+            activeNewsletter.editions.map((ed) => {
+              const campaign = campaignsRes.data?.data?.find((row) => row.id === ed.campaignId)
+              return (
+                <div key={ed.id} className="px-4 py-3 flex items-center justify-between gap-3 text-[13px]">
+                  <div>
+                    <div className="font-medium text-slate-900">{ed.title}</div>
+                    <div className="text-[11.5px] text-slate-500">Template: {ed.templateName} · {new Date(ed.createdAt).toLocaleDateString()}</div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      {ed.campaignId ? campaignStatusLabel(campaign?.status) : 'Unlinked legacy edition'}
+                    </span>
+                    {ed.campaignId ? (
+                      <Link to={`/marketing/campaigns/${ed.campaignId}/wizard?step=1`} className="text-[12px] font-medium text-sky-700 hover:underline">Open campaign</Link>
+                    ) : null}
+                  </div>
                 </div>
-                <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 capitalize">{ed.status}</span>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-white py-14 px-6 text-center space-y-3">
           <div className="text-[15px] font-semibold text-slate-900">This is your newsletters page</div>
           <p className="text-[12.5px] text-slate-500 max-w-md mx-auto">
-            Use a newsletter for ongoing campaigns, schedule ready-to-send editions, and view engagement data over time.
+            Create a newsletter series, then turn each edition into a campaign draft with an editable starting template.
           </p>
           <button
             type="button"
