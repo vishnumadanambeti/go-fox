@@ -28,7 +28,7 @@ export type Me = {
   id: string
   email: string
   name: string
-  role: 'owner' | 'admin' | 'manager' | 'sales' | 'marketer' | 'support'
+  role: 'platform_admin' | 'owner' | 'admin' | 'manager' | 'sales' | 'marketer' | 'support'
   title: string | null
   phone?: string | null
   avatar_hue: number
@@ -101,6 +101,7 @@ export type Meta = {
 }
 
 export type Toast = { id: number; message: string; tone: 'info' | 'good' | 'bad' }
+export type ToastToneInput = Toast['tone'] | 'success' | 'error'
 
 type AppValue = {
   me: Me | null
@@ -112,7 +113,8 @@ type AppValue = {
   logout: () => Promise<void>
   refreshMe: () => Promise<void>
   refreshMeta: () => Promise<void>
-  toast: (message: string, tone?: Toast['tone']) => void
+  toast: (message: string, tone?: ToastToneInput) => void
+  notify: (message: string, tone?: ToastToneInput) => void
   toasts: Toast[]
   dismiss: (id: number) => void
   notifications: Row[]
@@ -198,9 +200,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return translate(key, locale, fallback)
   }, [locale])
 
-  const toast = useCallback((message: string, tone: Toast['tone'] = 'info') => {
+  const toast = useCallback((message: string, tone: ToastToneInput = 'info') => {
+    const normalized: Toast['tone'] = tone === 'success' ? 'good' : tone === 'error' ? 'bad' : tone
     const id = ++toastId.current
-    setToasts((current) => [...current, { id, message, tone }])
+    setToasts((current) => [...current, { id, message, tone: normalized }])
     window.setTimeout(() => setToasts((current) => current.filter((t) => t.id !== id)), 4600)
   }, [])
 
@@ -373,6 +376,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshMe,
       refreshMeta,
       toast,
+      notify: toast,
       toasts,
       dismiss,
       notifications,

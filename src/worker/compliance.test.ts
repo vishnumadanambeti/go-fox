@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { getComplianceStatus } from './compliance'
 import type { Env } from './db'
 
-describe('Enterprise Compliance & GRC Engine', () => {
-  it('computes correct framework readiness and security posture', async () => {
+describe('organization security and data-management status', () => {
+  it('returns live organization counts without inventing regulatory assessment results', async () => {
     // Mock D1 database interface
     const mockDb = {
       prepare: (query: string) => ({
@@ -23,18 +23,16 @@ describe('Enterprise Compliance & GRC Engine', () => {
     const mockEnv = { DB: mockDb } as unknown as Env
     const status = await getComplianceStatus(mockEnv, 'org-test-123')
 
-    expect(status.overallScore).toBeGreaterThanOrEqual(95)
-    expect(status.frameworks.length).toBe(5)
-    expect(status.frameworks.map((f) => f.id)).toContain('soc2')
-    expect(status.frameworks.map((f) => f.id)).toContain('gdpr')
-    expect(status.frameworks.map((f) => f.id)).toContain('ccpa')
-    expect(status.frameworks.map((f) => f.id)).toContain('iso27001')
-    expect(status.frameworks.map((f) => f.id)).toContain('hipaa')
+    expect(status.controls.map((control) => control.id)).toContain('audit-events')
+    expect(status.controls.map((control) => control.id)).toContain('active-sessions')
+    expect(status.controls.find((control) => control.id === 'audit-events')?.value).toBe('42')
+    expect(status.controls.find((control) => control.id === 'external-assessment')?.status).toBe('review_required')
+    expect(status.controls.find((control) => control.id === 'external-assessment')?.value).toBe('Not assessed here')
 
-    expect(status.securityPosture.tenantIsolation).toContain('Strict server-side org_id binding')
-    expect(status.securityPosture.atRestEncryption).toContain('AES-256-GCM')
-    expect(status.securityPosture.inTransitEncryption).toContain('TLS 1.3')
-    expect(status.securityPosture.passwordHashing).toContain('PBKDF2-SHA256')
+    expect(status.securityPosture.tenantIsolation).toContain('other routes are not evaluated here')
+    expect(status.securityPosture.atRestEncryption).toContain('verify current D1')
+    expect(status.securityPosture.inTransitEncryption).toContain('no external scan result')
+    expect(status.securityPosture.passwordHashing).toContain('PBKDF2 with SHA-256')
 
     expect(status.stats.totalAuditLogs).toBe(42)
     expect(status.stats.activeSessions).toBe(3)

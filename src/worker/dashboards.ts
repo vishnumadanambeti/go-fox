@@ -999,33 +999,57 @@ export async function marketingDashboard(
   }
 }
 
-export async function salesDashboard(env: Env, orgId: string, range: '30' | '90' | 'quarter' | 'all' = '30') {
+export async function salesDashboard(
+  env: Env,
+  orgId: string,
+  range: '30' | '90' | 'quarter' | 'all' = '30',
+  opts?: { from?: string; to?: string; prevFrom?: string; prevTo?: string; ownerId?: string },
+) {
+  const fromIso = opts?.from && /^\d{4}-\d{2}-\d{2}$/.test(opts.from) ? `${opts.from}T00:00:00.000Z` : null
+  const toIso = opts?.to && /^\d{4}-\d{2}-\d{2}$/.test(opts.to) ? `${opts.to}T23:59:59.999Z` : null
+  const prevFromIso = opts?.prevFrom && /^\d{4}-\d{2}-\d{2}$/.test(opts.prevFrom) ? `${opts.prevFrom}T00:00:00.000Z` : null
+  const prevToIso = opts?.prevTo && /^\d{4}-\d{2}-\d{2}$/.test(opts.prevTo) ? `${opts.prevTo}T23:59:59.999Z` : null
+  const ownerFilter = opts?.ownerId && opts.ownerId !== 'all' ? opts.ownerId : null
+
   const periodStart =
     range === '30'
       ? "datetime('now','-30 day')"
       : range === '90'
         ? "datetime('now','-90 day')"
         : "date('now','start of month','-' || ((CAST(strftime('%m','now') AS INTEGER)-1)%3) || ' months')"
-  const closedRange = range === 'all' ? '' : ` AND updated_at >= ${periodStart}`
-  const ownerClosedRange = range === 'all' ? '' : ` AND d.updated_at >= ${periodStart}`
-  const trendRange = range === 'all' ? '' : ` AND created_at >= ${periodStart}`
+  const closedRange = fromIso && toIso
+    ? ` AND updated_at >= '${fromIso}' AND updated_at <= '${toIso}'`
+    : range === 'all' ? '' : ` AND updated_at >= ${periodStart}`
+  const ownerClosedRange = fromIso && toIso
+    ? ` AND d.updated_at >= '${fromIso}' AND d.updated_at <= '${toIso}'`
+    : range === 'all' ? '' : ` AND d.updated_at >= ${periodStart}`
+  const trendRange = fromIso && toIso
+    ? ` AND created_at >= '${fromIso}' AND created_at <= '${toIso}'`
+    : range === 'all' ? '' : ` AND created_at >= ${periodStart}`
+  const dealOwnerSql = ownerFilter ? ` AND owner_id = '${ownerFilter.replace(/'/g, "''")}'` : ''
   const revenueBucket =
     range === '30'
       ? 'date(updated_at)'
       : range === '90'
         ? "strftime('%Y-%W', updated_at)"
         : "strftime('%Y-%m', updated_at)"
-  const [totals, byStage, byOwner, tasks, calls, docs, closesSoon, products, trend, revenueTrend, revenueBySource, bestDeal] = await Promise.all([
+
+  const curLeadRange = fromIso && toIso ? ` AND created_at >= '${fromIso}' AND created_at <= '${toIso}'` : ` AND created_at >= ${periodStart}`
+  const prevLeadRange = prevFromIso && prevToIso ? ` AND created_at >= '${prevFromIso}' AND created_at <= '${prevToIso}'` : ` AND created_at < ${periodStart}`
+  const prevClosedRange = prevFromIso && prevToIso ? ` AND updated_at >= '${prevFromIso}' AND updated_at <= '${prevToIso}'` : ` AND updated_at < ${periodStart}`
+  const actCurRange = fromIso && toIso ? ` AND created_at >= '${fromIso}' AND created_at <= '${toIso}'` : ` AND created_at >= ${periodStart}`
+
+  const [totals, periodKpis, byStage, byOwner, tasks, calls, docs, closesSoon, products, trend, revenueTrend, revenueBySource, bestDeal] = await Promise.all([
     one(
       env,
       `SELECT
-        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL) AS total_deals,
-        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='open') AS open_deals,
-        (SELECT COALESCE(SUM(value),0) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='open') AS open_value,
-        (SELECT COALESCE(SUM(value * probability / 100.0),0) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='open') AS weighted_value,
-        (SELECT COALESCE(SUM(value),0) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='won'${closedRange}) AS won_value,
-        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='won'${closedRange}) AS won_count,
-        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='lost'${closedRange}) AS lost_count,
+        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL${dealOwnerSql}) AS total_deals,
+        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='open'${dealOwnerSql}) AS open_deals,
+        (SELECT COALESCE(SUM(value),0) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='open'${dealOwnerSql}) AS open_value,
+        (SELECT COALESCE(SUM(value * probability / 100.0),0) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='open'${dealOwnerSql}) AS weighted_value,
+        (SELECT COALESCE(SUM(value),0) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='won'${closedRange}${dealOwnerSql}) AS won_value,
+        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='won'${closedRange}${dealOwnerSql}) AS won_count,
+        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='lost'${closedRange}${dealOwnerSql}) AS lost_count,
         (SELECT COUNT(*) FROM tasks WHERE org_id = ? AND deleted_at IS NULL AND status IN ('open','in_progress')) AS open_tasks,
         (SELECT COUNT(*) FROM tasks WHERE org_id = ? AND deleted_at IS NULL AND status IN ('open','in_progress') AND due_date < date('now')) AS overdue_tasks,
         (SELECT COUNT(*) FROM calls WHERE org_id = ? AND deleted_at IS NULL) AS calls,
@@ -1034,6 +1058,20 @@ export async function salesDashboard(env: Env, orgId: string, range: '30' | '90'
         (SELECT COUNT(*) FROM documents WHERE org_id = ? AND doc_type='invoice' AND status='paid') AS paid_invoices,
         (SELECT COALESCE(SUM(total),0) FROM documents WHERE org_id = ? AND doc_type='invoice' AND status='paid') AS paid_value`,
       ...Array(14).fill(orgId),
+    ),
+    one(
+      env,
+      `SELECT
+        (SELECT COUNT(*) FROM leads WHERE org_id = ? AND deleted_at IS NULL${curLeadRange}) AS new_leads,
+        (SELECT COUNT(*) FROM leads WHERE org_id = ? AND deleted_at IS NULL${prevLeadRange}) AS prev_new_leads,
+        (SELECT COUNT(*) FROM leads WHERE org_id = ? AND deleted_at IS NULL AND status NOT IN ('converted','lost','disqualified')) AS open_leads_count,
+        (SELECT COALESCE(SUM(value),0) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='won'${prevClosedRange}${dealOwnerSql}) AS prev_won_value,
+        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='won'${prevClosedRange}${dealOwnerSql}) AS prev_won_count,
+        (SELECT COUNT(*) FROM deals WHERE org_id = ? AND deleted_at IS NULL AND status='lost'${prevClosedRange}${dealOwnerSql}) AS prev_lost_count,
+        (SELECT COUNT(*) FROM calls WHERE org_id = ? AND deleted_at IS NULL${actCurRange}) AS calls_in_period,
+        (SELECT COUNT(*) FROM events WHERE org_id = ? AND deleted_at IS NULL${actCurRange}) AS meetings_in_period,
+        (SELECT COUNT(*) FROM tasks WHERE org_id = ? AND deleted_at IS NULL AND status IN ('completed','done')${actCurRange}) AS tasks_completed_in_period`,
+      ...Array(9).fill(orgId),
     ),
     all(
       env,
@@ -1114,7 +1152,52 @@ export async function salesDashboard(env: Env, orgId: string, range: '30' | '90'
       orgId,
     ),
   ])
-  return { totals, byStage, byOwner, tasks, calls, docs, closesSoon, products, trend, revenueTrend, revenueBySource, bestDeal }
+  const wonCount = Number((totals as any)?.won_count ?? 0)
+  const lostCount = Number((totals as any)?.lost_count ?? 0)
+  const wonValue = Number((totals as any)?.won_value ?? 0)
+  const prevWonCount = Number((periodKpis as any)?.prev_won_count ?? 0)
+  const prevLostCount = Number((periodKpis as any)?.prev_lost_count ?? 0)
+  const prevWonValue = Number((periodKpis as any)?.prev_won_value ?? 0)
+  const convRate = wonCount + lostCount > 0 ? Math.round((wonCount / (wonCount + lostCount)) * 1000) / 10 : 0
+  const prevConvRate = prevWonCount + prevLostCount > 0 ? Math.round((prevWonCount / (prevWonCount + prevLostCount)) * 1000) / 10 : 0
+  const avgDeal = wonCount > 0 ? Math.round(wonValue / wonCount) : 0
+  const prevAvgDeal = prevWonCount > 0 ? Math.round(prevWonValue / prevWonCount) : 0
+
+  return {
+    totals,
+    kpis: {
+      newLeads: Number((periodKpis as any)?.new_leads ?? 0),
+      prevNewLeads: Number((periodKpis as any)?.prev_new_leads ?? 0),
+      openLeadsCount: Number((periodKpis as any)?.open_leads_count ?? 0),
+      openDealsCount: Number((totals as any)?.open_deals ?? 0),
+      openLeadsValue: Number((totals as any)?.open_value ?? 0),
+      weightedValue: Number((totals as any)?.weighted_value ?? 0),
+      wonRevenue: wonValue,
+      prevWonRevenue: prevWonValue,
+      wonDeals: wonCount,
+      prevWonDeals: prevWonCount,
+      lostDeals: lostCount,
+      prevLostDeals: prevLostCount,
+      conversionRate: convRate,
+      prevConversionRate: prevConvRate,
+      avgDealValue: avgDeal,
+      prevAvgDealValue: prevAvgDeal,
+      callsInPeriod: Number((periodKpis as any)?.calls_in_period ?? 0),
+      meetingsInPeriod: Number((periodKpis as any)?.meetings_in_period ?? 0),
+      tasksCompletedInPeriod: Number((periodKpis as any)?.tasks_completed_in_period ?? 0),
+    },
+    byStage,
+    byOwner,
+    tasks,
+    calls,
+    docs,
+    closesSoon,
+    products,
+    trend,
+    revenueTrend,
+    revenueBySource,
+    bestDeal,
+  }
 }
 
 export async function supportDashboard(env: Env, orgId: string) {

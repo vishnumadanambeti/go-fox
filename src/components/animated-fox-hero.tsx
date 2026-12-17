@@ -1,4 +1,4 @@
-import React, { memo } from 'react'
+import { memo } from 'react'
 
 /**
  * AnimatedFoxHero — Exact GoFox Silhouette & Floating Orange Square Animation

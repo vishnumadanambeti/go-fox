@@ -1,27 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  Code,
-  Copy,
-  ExternalLink,
-  Eye,
-  Globe,
-  Layers,
-  Link2,
-  Mail,
-  Megaphone,
-  MessageCircle,
-  Pause,
-  PieChart,
-  Play,
-  Plus,
-  Rocket,
-  Send,
-  Share2,
-  Sparkles,
-  Trash2,
-  Users,
-  Zap,
-} from 'lucide-react'
+import { Code, Copy, ExternalLink, Eye, Globe, Layers, Link2, Mail, Megaphone, MessageCircle, Pause, PieChart, Play, Plus, Rocket, Send, Share2, Sparkles, Trash2, Users } from 'lucide-react'
 import { patch, post, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { Link, useNavigate } from '../lib/router'
@@ -44,7 +22,7 @@ import {
   Tabs,
   cx,
 } from '../components/ui'
-import { BarChart, Donut, Funnel, LineChart } from '../components/charts'
+import { BarChart, Donut, LineChart } from '../components/charts'
 import { FieldControl, RecordFormDrawer, ResourcePage } from '../components/resource'
 import {
   DashboardHeader,
@@ -1403,7 +1381,7 @@ export function FormsPage() {
                     <Code size={12} /> Embed
                   </Button>
                   {form.status === 'published' ? (
-                    <a className="gx-btn gx-btn-sm gx-btn-ghost ml-auto" href={`/f/${form.slug}`} target="_blank" rel="noreferrer">
+                    <a className="gx-btn gx-btn-sm gx-btn-ghost ml-auto" href={`/f/${form.org_id ? `${form.org_id}/` : ''}${form.slug}`} target="_blank" rel="noreferrer">
                       <ExternalLink size={12} /> Preview
                     </a>
                   ) : null}
@@ -1427,7 +1405,8 @@ export function FormsPage() {
                 <button
                   className="flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
                   onClick={() => {
-                    const code = `<iframe src="${window.location.origin}/f/${embedModal.slug}" width="100%" height="480" frameborder="0" style="border:none;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.06);"></iframe>`
+                    const publicFormPath = `/f/${embedModal.org_id ? `${embedModal.org_id}/` : ''}${embedModal.slug}`
+                    const code = `<iframe src="${window.location.origin}${publicFormPath}" width="100%" height="480" frameborder="0" style="border:none;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,0.06);"></iframe>`
                     navigator.clipboard.writeText(code)
                     toast('Embed code copied to clipboard!', 'good')
                   }}
@@ -1437,7 +1416,7 @@ export function FormsPage() {
               </div>
               <pre className="rounded-lg border border-line bg-surface-2 p-3 font-mono text-[11px] text-ink overflow-x-auto">
 {`<iframe
-  src="${window.location.origin}/f/${embedModal.slug}"
+  src="${window.location.origin}/f/${embedModal.org_id ? `${embedModal.org_id}/` : ''}${embedModal.slug}"
   width="100%"
   height="480"
   frameborder="0"
@@ -1451,14 +1430,14 @@ export function FormsPage() {
                 <button
                   className="flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline"
                   onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/f/${embedModal.slug}`)
+                    navigator.clipboard.writeText(`${window.location.origin}/f/${embedModal.org_id ? `${embedModal.org_id}/` : ''}${embedModal.slug}`)
                     toast('Direct link copied to clipboard!', 'good')
                   }}
                 >
                   <Copy size={12} /> Copy Link
                 </button>
               </div>
-              <input readOnly className="gx-input font-mono text-[11.5px]" value={`${window.location.origin}/f/${embedModal.slug}`} />
+              <input readOnly className="gx-input font-mono text-[11.5px]" value={`${window.location.origin}/f/${embedModal.org_id ? `${embedModal.org_id}/` : ''}${embedModal.slug}`} />
             </div>
           </div>
         ) : null}
@@ -1620,7 +1599,7 @@ export function FormBuilderPage({ id }: { id: string }) {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title={isNew ? 'New form' : String(form.name ?? 'Form')}
-        subtitle={isNew ? 'Define fields, then publish to get a public URL' : `/f/${form.slug} · ${form.status}`}
+        subtitle={isNew ? 'Define fields, then publish to get a public URL' : `/f/${form.org_id ? `${form.org_id}/` : ''}${form.slug} · ${form.status}`}
         breadcrumb={<Link to="/marketing/forms" className="text-[11.5px] text-muted hover:text-ink">← Forms</Link>}
       >
         {!isNew ? (
@@ -1740,7 +1719,7 @@ export function FormBuilderPage({ id }: { id: string }) {
               </div>
               {form.status === 'published' ? (
                 <div className="mt-2 flex items-center gap-1.5 text-[11.5px] text-muted">
-                  <Globe size={12} /> Public URL <a className="text-accent hover:underline" href={`/f/${form.slug}`} target="_blank" rel="noreferrer">/f/{form.slug}</a>
+                  <Globe size={12} /> Public URL <a className="text-accent hover:underline" href={`/f/${form.org_id ? `${form.org_id}/` : ''}${form.slug}`} target="_blank" rel="noreferrer">/f/{form.org_id ? `${form.org_id}/` : ''}{form.slug}</a>
                 </div>
               ) : null}
             </Card>
@@ -1942,7 +1921,7 @@ export function LandingPagesPage() {
                     {page.status === 'published' ? 'Unpublish' : 'Publish'}
                   </Button>
                   {page.status === 'published' ? (
-                    <a className="gx-btn gx-btn-sm gx-btn-ghost ml-auto" href={`/p/${page.slug}`} target="_blank" rel="noreferrer">
+                    <a className="gx-btn gx-btn-sm gx-btn-ghost ml-auto" href={`/p/${page.org_id ? `${page.org_id}/` : ''}${page.slug}`} target="_blank" rel="noreferrer">
                       <ExternalLink size={12} /> View Live
                     </a>
                   ) : null}
@@ -2004,7 +1983,7 @@ export function LandingPageEditorPage({ id }: { id: string }) {
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title={isNew ? 'New landing page' : String(page.name ?? 'Landing page')}
-        subtitle={isNew ? 'Compose blocks, connect a form and publish' : `/p/${page.slug} · ${page.status}`}
+        subtitle={isNew ? 'Compose blocks, connect a form and publish' : `/p/${page.org_id ? `${page.org_id}/` : ''}${page.slug} · ${page.status}`}
         breadcrumb={<Link to="/marketing/landing-pages" className="text-[11.5px] text-muted hover:text-ink">← Landing pages</Link>}
       >
         <Button size="sm" onClick={() => void save(false)} loading={busy}>Save draft</Button>
@@ -2089,7 +2068,7 @@ export function LandingPageEditorPage({ id }: { id: string }) {
           </Card>
 
           <Card className="overflow-hidden">
-            <CardHeader title="Preview" subtitle="Rendered from the block list" action={<a className="text-[11.5px] text-accent hover:underline" href={`/p/${page.slug}`} target="_blank" rel="noreferrer">Open public page</a>} />
+            <CardHeader title="Preview" subtitle="Rendered from the block list" action={<a className="text-[11.5px] text-accent hover:underline" href={`/p/${page.org_id ? `${page.org_id}/` : ''}${page.slug}`} target="_blank" rel="noreferrer">Open public page</a>} />
             <div className="space-y-4 p-4">
               {blocks.map((block) => (
                 <div key={String(block.id)}>

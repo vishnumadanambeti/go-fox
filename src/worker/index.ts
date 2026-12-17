@@ -3,14 +3,14 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { clearSessionCookie, can, createSession, hashPassword, loadUserById, randomHex, resolveUser, sameOrigin, verifyCredentials, writeSessionCookie, encryptSecret, sha256, safeEqual, type Role, type Vars } from './auth'
 import type { Env } from './db'
 import { ensureDb, insertMany, insertRow, jsonParse, nowIso, uid } from './db'
-import { ENTITIES, audit, checkUnique, logActivity, notify, validateValues } from './entities'
+import { ENTITIES, type EntityDef, audit, checkUnique, logActivity, notify, validateValues } from './entities'
 import { getListContacts, previewSmartListContacts } from './lists'
 import { convertAmount, getOrgCurrencySettings, setExchangeRate, snapshotTransactionCurrency } from './currency'
 import { executeRun, fireTrigger, sendCampaign, tick, type WorkflowNode } from './automation'
 import { homeDashboard, marketingDashboard, reportTable, salesDashboard, supportDashboard } from './dashboards'
 import { computeCRMAnalytics } from './analytics-service'
 import { computeEmailAnalyticsOverview, computeCampaignEmailAnalytics, getContactEmailActivity } from './email-analytics'
-import { handleOpenTracking, handleClickTracking, handleUnsubscribe, TRANSPARENT_GIF } from './email-tracking'
+import { handleOpenTracking, handleClickTracking, handleUnsubscribe } from './email-tracking'
 import { processProviderWebhook } from './email-providers'
 import { verifyFirebaseIdToken } from './firebase'
 import { OAUTH_PROVIDERS, buildAuthorizeUrl, exchangeCode, fetchAccountLabel, providerCredentials, signState, verifyState } from './oauth'
@@ -28,7 +28,7 @@ import {
   sendGmail,
   syncGmail,
 } from './gmail'
-import { CATALOG_MAP, CONNECTABLE, ensureCatalog, loadConnection, sendSms, testStoredConnection, verifyCredential } from './integrations'
+import { CATALOG, CATALOG_MAP, CONNECTABLE, ensureCatalog, loadConnection, sendSms, testStoredConnection, verifyCredential } from './integrations'
 import { generateReply, providerStatus, resolveProvider } from './ai'
 import { getComplianceStatus, exportDsarData, eraseSubjectData, purgeRetentionRecords } from './compliance'
 import { compileAdvancedFilter } from './filter-engine'
@@ -52,6 +52,7 @@ import {
   type LiveChatConfig,
 } from './support-service'
 import { enforceOrgEntitlement, getOrgUsageSummary } from './entitlements'
+import { COMMERCIAL_PLANS } from '../lib/commercial-plans'
 
 const app = new Hono<{ Bindings: Env; Variables: Vars }>()
 
@@ -123,6 +124,26 @@ const requirePerm = (c: Ctx, permission: string) => {
 
 app.get('/api/health', (c) => c.json({ ok: true, service: 'gofox-crm', time: nowIso() }))
 
+app.get('/api/nav-counts', async (c) => {
+  const user = c.get('user')
+  const [companies, leads, contacts, deals, tickets, tasks] = await Promise.all([
+    c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM companies WHERE org_id = ? AND deleted_at IS NULL').bind(user.org_id).first<{ cnt: number }>(),
+    c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM leads WHERE org_id = ? AND deleted_at IS NULL').bind(user.org_id).first<{ cnt: number }>(),
+    c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM contacts WHERE org_id = ? AND deleted_at IS NULL').bind(user.org_id).first<{ cnt: number }>(),
+    c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM deals WHERE org_id = ? AND deleted_at IS NULL').bind(user.org_id).first<{ cnt: number }>(),
+    c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM tickets WHERE org_id = ? AND deleted_at IS NULL').bind(user.org_id).first<{ cnt: number }>(),
+    c.env.DB.prepare("SELECT COUNT(*) AS cnt FROM tasks WHERE org_id = ? AND deleted_at IS NULL AND status != 'completed'").bind(user.org_id).first<{ cnt: number }>(),
+  ])
+  return c.json({
+    companies: Number(companies?.cnt ?? 0),
+    leads: Number(leads?.cnt ?? 0),
+    contacts: Number(contacts?.cnt ?? 0),
+    deals: Number(deals?.cnt ?? 0),
+    tickets: Number(tickets?.cnt ?? 0),
+    tasks: Number(tasks?.cnt ?? 0),
+  })
+})
+
 // ------------------------------------------------------------------ platform admin auth & middleware
 app.post('/api/platform/auth/login', async (c) => {
   const body = await readBody<{ email?: string; password?: string }>(c)
@@ -131,30 +152,11 @@ app.post('/api/platform/auth/login', async (c) => {
   if (!EMAIL_RE.test(email) || password.length < 6) {
     return fail(c, 'VALIDATION_ERROR', 'Enter a valid email and password.', 422)
   }
-  let admin = await c.env.DB.prepare(
+  const admin = await c.env.DB.prepare(
     `SELECT id, email, name, password_hash, salt, status FROM platform_admins WHERE lower(email) = ? LIMIT 1`,
   )
     .bind(email)
     .first<{ id: string; email: string; name: string; password_hash: string; salt: string; status: string }>()
-
-  // Also support workspace owner/admin accounts logging in to super admin
-  if (!admin) {
-    const orgUser = await c.env.DB.prepare(
-      `SELECT id, email, name, password_hash, salt, status, role FROM users WHERE lower(email) = ? AND role IN ('owner', 'admin') LIMIT 1`,
-    )
-      .bind(email)
-      .first<{ id: string; email: string; name: string; password_hash: string; salt: string; status: string; role: string }>()
-    if (orgUser && orgUser.status === 'active') {
-      const attempt = await hashPassword(password, orgUser.salt)
-      if (safeEqual(attempt, orgUser.password_hash)) {
-        await c.env.DB.prepare(
-          `INSERT OR IGNORE INTO platform_admins (id, email, name, password_hash, salt, status, permissions, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(orgUser.id, orgUser.email, orgUser.name, orgUser.password_hash, orgUser.salt, 'active', JSON.stringify(['*']), nowIso(), nowIso()).run()
-        admin = { id: orgUser.id, email: orgUser.email, name: orgUser.name, password_hash: orgUser.password_hash, salt: orgUser.salt, status: 'active' }
-      }
-    }
-  }
 
   if (!admin || admin.status !== 'active') return fail(c, 'UNAUTHENTICATED', 'Invalid credentials.', 401)
   const attempt = await hashPassword(password, admin.salt)
@@ -184,7 +186,7 @@ app.use('/api/platform/*', async (c, next) => {
   if (path === '/api/platform/auth/login') return next()
   const user = await resolveUser(c.env, c.req.raw)
   if (!user) return fail(c, 'UNAUTHENTICATED', 'Sign in to continue.', 401)
-  if (user.role !== 'platform_admin' && user.role !== 'owner') {
+  if (user.role !== 'platform_admin') {
     return fail(c, 'PERMISSION_DENIED', 'Platform administrator access required.', 403)
   }
   c.set('user', user)
@@ -204,7 +206,6 @@ app.get('/api/platform/auth/me', async (c) => {
 app.get('/api/platform/dashboard', async (c) => {
   const now = new Date()
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString()
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString()
 
   const [
     totalOrgs,
@@ -444,11 +445,13 @@ app.patch('/api/platform/plans/:id', async (c) => {
   return c.json({ plan: updated })
 })
 
-// Activate subscription from membership plans page
-app.post('/api/platform/subscriptions/activate', async (c) => {
+// Tenant-owned subscription activation from membership plans.
+app.post('/api/subscriptions/activate', async (c) => {
   const user = c.get('user')
   const orgId = user?.org_id
   if (!orgId) return fail(c, 'UNAUTHENTICATED', 'Sign in to continue.', 401)
+  const denied = requirePerm(c, 'settings.write')
+  if (denied) return denied
 
   const body = await readBody<{
     family?: string
@@ -458,19 +461,48 @@ app.post('/api/platform/subscriptions/activate', async (c) => {
     amount?: number
   }>(c)
 
-  const family = body.family || 'all-in-one'
-  const tier = body.tier || 'core'
-  const frequency = body.frequency || 'monthly'
-  const userCount = Number(body.userCount) || 1
-  const amount = Number(body.amount) || 0
+  const family = body.family ?? 'all-in-one'
+  const tier = body.tier ?? 'launch'
+  const frequency = body.frequency ?? 'monthly'
+  const userCount = Number(body.userCount ?? 1)
+  const plan = COMMERCIAL_PLANS[`${family}_${tier}`]
+
+  if (!plan || !['monthly', 'yearly', 'biennial'].includes(frequency)) {
+    return fail(c, 'VALIDATION_ERROR', 'Choose a valid product, plan, and billing term.', 422)
+  }
+  if (!Number.isSafeInteger(userCount) || userCount < 1 || userCount > 1000) {
+    return fail(c, 'VALIDATION_ERROR', 'Enter a valid number of seats.', 422)
+  }
+
+  // Paid activation cannot be claimed until a payment provider confirms payment.
+  // Ignore client-supplied amount and never write subscription, invoice, or payment rows here.
+  if (tier !== 'launch') {
+    return fail(
+      c,
+      'PAYMENT_PROVIDER_NOT_CONFIGURED',
+      'Paid checkout is not configured. No payment was taken and the plan was not activated.',
+      503,
+    )
+  }
+  if (family !== 'all-in-one' || userCount > plan.matrix.includedSeats) {
+    return fail(c, 'VALIDATION_ERROR', 'Only All-in-One Launch with up to 5 included seats can be activated here.', 422)
+  }
+
+  const launchPlan = await c.env.DB.prepare(
+    "SELECT id, monthly_price, annual_price FROM platform_plans WHERE slug = 'launch' AND status = 'active' AND is_public = 1 LIMIT 1",
+  ).first<{ id: string; monthly_price: number; annual_price: number }>()
+  if (!launchPlan || Number(launchPlan.monthly_price) !== 0 || Number(launchPlan.annual_price) !== 0) {
+    return fail(c, 'PLAN_UNAVAILABLE', 'The free Launch plan is not configured for activation.', 503)
+  }
 
   const subId = 'sub_' + uid()
   const startedAt = nowIso()
   const durationDays = frequency === 'biennial' ? 730 : frequency === 'yearly' ? 365 : 30
   const endIso = new Date(Date.now() + durationDays * 86_400_000).toISOString()
+  const billingInterval = frequency === 'yearly' ? 'annual' : frequency
 
   // Upsert subscription
-  await c.env.DB.prepare(`
+  const subscriptionUpsert = c.env.DB.prepare(`
     INSERT INTO subscriptions (
       id, org_id, plan_id, status, billing_interval, started_at, current_period_start, current_period_end, created_at, updated_at
     ) VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)
@@ -483,31 +515,15 @@ app.post('/api/platform/subscriptions/activate', async (c) => {
       cancel_at_period_end = 0,
       canceled_at = NULL,
       updated_at = excluded.updated_at
-  `).bind(subId, orgId, tier, frequency, startedAt, startedAt, endIso, startedAt, startedAt).run()
+  `).bind(subId, orgId, launchPlan.id, billingInterval, startedAt, startedAt, endIso, startedAt, startedAt)
 
   // Update org status and plan
-  await c.env.DB.prepare(`
+  const organizationPlanUpdate = c.env.DB.prepare(`
     UPDATE orgs
     SET status = 'active', plan_id = ?, subscription_id = ?, updated_at = ?
     WHERE id = ?
-  `).bind(tier, subId, startedAt, orgId).run()
-
-  // If paid, create invoice and payment record
-  if (amount > 0) {
-    const invId = 'inv_' + uid()
-    const invNumber = 'INV-' + Math.floor(100000 + Math.random() * 900000)
-    await c.env.DB.prepare(`
-      INSERT INTO invoices (
-        id, org_id, subscription_id, invoice_number, status, currency, subtotal, tax, total, amount_paid, issue_date, due_date, paid_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, 'paid', 'USD', ?, 0, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(invId, orgId, subId, invNumber, amount, amount, amount, startedAt, startedAt, startedAt, startedAt, startedAt).run().catch(() => {})
-
-    await c.env.DB.prepare(`
-      INSERT INTO payments (
-        id, org_id, invoice_id, amount, currency, status, payment_method_type, payment_date, created_at
-      ) VALUES (?, ?, ?, ?, 'USD', 'succeeded', 'card', ?, ?)
-    `).bind('pay_' + uid(), orgId, invId, amount, startedAt, startedAt).run().catch(() => {})
-  }
+  `).bind(launchPlan.id, subId, startedAt, orgId)
+  await c.env.DB.batch([subscriptionUpsert, organizationPlanUpdate])
 
   // Audit log
   await c.env.DB.prepare(`
@@ -517,11 +533,11 @@ app.post('/api/platform/subscriptions/activate', async (c) => {
     uid(),
     orgId,
     user.id,
-    `Subscribed to ${family.toUpperCase()} - ${tier.toUpperCase()} (${frequency}) for ${userCount} users ($${amount})`,
+    `Activated ${family.toUpperCase()} - ${tier.toUpperCase()} (${billingInterval}) for ${userCount} users at no charge`,
     startedAt
   ).run().catch(() => {})
 
-  return c.json({ ok: true, planId: tier, subscriptionId: subId })
+  return c.json({ ok: true, planId: launchPlan.id, subscriptionId: subId })
 })
 
 // Current tenant plan entitlement quotas and real-time usage summary
@@ -1195,7 +1211,8 @@ function buildResourceWhere(def: EntityDef, orgId: string, searchParams: URLSear
 
   const datePreset = searchParams.get('date_preset')
   if (datePreset && datePreset !== 'all') {
-    if (datePreset === '7d') where.push(`created_at >= datetime('now', '-7 day')`)
+    if (datePreset === 'today') where.push(`date(created_at) = date('now')`)
+    else if (datePreset === '7d') where.push(`created_at >= datetime('now', '-7 day')`)
     else if (datePreset === '30d') where.push(`created_at >= datetime('now', '-30 day')`)
     else if (datePreset === '90d') where.push(`created_at >= datetime('now', '-90 day')`)
   }
@@ -1207,7 +1224,14 @@ function buildResourceWhere(def: EntityDef, orgId: string, searchParams: URLSear
     'created_at',
     'updated_at',
   ])
-  const reserved = new Set(['q', 'page', 'limit', 'sort', 'dir', 'sort_by', 'sort_dir', 'trash', 'advanced_filter', 'list_id', 'date_preset'])
+  const lifecycle = searchParams.get('lifecycle')
+  if (def.table === 'campaigns' && lifecycle) {
+    if (lifecycle === 'active') where.push("status IN ('draft', 'scheduled', 'sending', 'paused')")
+    else if (lifecycle === 'completed') where.push("status IN ('sent', 'completed')")
+    else if (lifecycle === 'archived') where.push("status = 'archived'")
+    else if (lifecycle !== 'trash') return { where, binds, unknownFilterError: 'Unsupported campaign lifecycle filter.' }
+  }
+  const reserved = new Set(['q', 'page', 'limit', 'sort', 'dir', 'sort_by', 'sort_dir', 'trash', 'advanced_filter', 'list_id', 'date_preset', 'lifecycle'])
   const unknown = [...searchParams.keys()].filter((key) => !reserved.has(key) && !filterKeys.has(key))
   if (unknown.length) {
     return { where, binds, unknownFilterError: `Unknown filter: ${unknown.join(', ')}.` }
@@ -1334,6 +1358,7 @@ app.post('/api/resources/:entity', async (c) => {
   if (def.table === 'contacts') {
     if (!record.owner_id) record.owner_id = user.id
   }
+  if (def.table === 'calls' && !record.owner_id) record.owner_id = user.id
 
   // Columns that are NOT NULL in D1 but optional in the form. Without these a create that
   // only supplies the declared required fields fails at the database layer with a 500.
@@ -1910,7 +1935,6 @@ app.delete('/api/contacts/saved-views/:id', async (c) => {
 })
 
 app.post('/api/contacts/email-discovery', async (c) => {
-  const user = c.get('user')
   const body = await readBody<{
     first_name?: string
     last_name?: string
@@ -2593,6 +2617,20 @@ app.post('/api/deals/:id/stage', async (c) => {
 })
 
 // ---------------------------------------------------------------- campaigns
+app.get('/api/campaigns/summary', async (c) => {
+  const user = c.get('user')
+  const denied = requirePerm(c, 'marketing.read')
+  if (denied) return denied
+  const summary = await c.env.DB.prepare(
+    `SELECT COUNT(*) AS total_campaigns,
+            COALESCE(SUM(sent_count), 0) AS total_attempted,
+            COALESCE(SUM(opened), 0) AS total_opened,
+            COALESCE(SUM(CASE WHEN status IN ('sent', 'completed') THEN 1 ELSE 0 END), 0) AS total_completed
+     FROM campaigns WHERE org_id = ? AND deleted_at IS NULL`,
+  ).bind(user.org_id).first<Record<string, number>>()
+  return c.json(summary ?? { total_campaigns: 0, total_attempted: 0, total_opened: 0, total_completed: 0 })
+})
+
 app.post('/api/campaigns/:id/send', async (c) => {
   const user = c.get('user')
   const denied = requirePerm(c, 'marketing.write')
@@ -2601,7 +2639,10 @@ app.post('/api/campaigns/:id/send', async (c) => {
   const proto = c.req.header('x-forwarded-proto') || (host?.includes('localhost') ? 'http' : 'https')
   const reqBase = host ? `${proto}://${host}` : undefined
   const result = await sendCampaign(c.env, user.org_id, c.req.param('id'), user.id, reqBase)
-  if (!result.ok) return fail(c, result.code ?? 'ERROR', result.message ?? 'Could not send.', result.code === 'NOT_FOUND' ? 404 : 409)
+  if (!result.ok) {
+    const status = result.code === 'NOT_FOUND' ? 404 : result.code === 'VALIDATION_ERROR' ? 422 : result.code === 'PUBLIC_URL_NOT_CONFIGURED' || result.code === 'PROVIDER_NOT_CONFIGURED' ? 503 : 409
+    return fail(c, result.code ?? 'ERROR', result.message ?? 'Could not send.', status)
+  }
   return c.json(result)
 })
 
@@ -2610,13 +2651,21 @@ app.post('/api/campaigns/:id/schedule', async (c) => {
   const denied = requirePerm(c, 'marketing.write')
   if (denied) return denied
   const body = await readBody<{ scheduled_at?: string }>(c)
-  if (!body.scheduled_at) return fail(c, 'VALIDATION_ERROR', 'Choose a send time.', 422)
+  const scheduledAt = Date.parse(String(body.scheduled_at ?? ''))
+  if (!Number.isFinite(scheduledAt) || scheduledAt <= Date.now()) return fail(c, 'VALIDATION_ERROR', 'Choose a future send time.', 422)
   const campaign = await c.env.DB.prepare('SELECT * FROM campaigns WHERE id = ? AND org_id = ?')
     .bind(c.req.param('id'), user.org_id)
     .first<Record<string, unknown>>()
   if (!campaign) return fail(c, 'NOT_FOUND', 'Campaign not found.', 404)
-  const provider = await c.env.DB.prepare("SELECT status FROM integrations WHERE org_id = ? AND provider = ?")
-    .bind(user.org_id, campaign.channel === 'email' ? 'email' : campaign.channel === 'whatsapp' ? 'whatsapp' : 'sms')
+  if (campaign.sent_at || Number(campaign.sent_count ?? 0) > 0 || campaign.status === 'sent') return fail(c, 'CONFLICT', 'A campaign that has already been attempted cannot be scheduled again.', 409)
+  if (!String(campaign.name ?? '').trim() || !String(campaign.subject ?? '').trim() || !String(campaign.content ?? campaign.body_html ?? '').replace(/<[^>]*>/g, '').trim()) {
+    return fail(c, 'VALIDATION_ERROR', 'Add a campaign name, subject, and email content before scheduling.', 422)
+  }
+  if (campaign.channel !== 'email') {
+    return fail(c, 'PROVIDER_NOT_CONFIGURED', `Campaign delivery for ${campaign.channel} is not configured.`, 503)
+  }
+  const provider = await c.env.DB.prepare("SELECT status FROM integrations WHERE org_id = ? AND provider = 'gmail'")
+    .bind(user.org_id)
     .first<{ status: string }>()
   if (!provider || provider.status !== 'connected') {
     return fail(c, 'PROVIDER_NOT_CONNECTED', 'Connect a provider for this channel before scheduling.', 409)
@@ -2633,9 +2682,13 @@ app.post('/api/campaigns/:id/status', async (c) => {
   const denied = requirePerm(c, 'marketing.write')
   if (denied) return denied
   const body = await readBody<{ status?: string }>(c)
-  if (!body.status || !['draft', 'paused', 'cancelled', 'scheduled'].includes(body.status)) {
+  if (!body.status || !['draft', 'paused', 'cancelled', 'scheduled', 'archived'].includes(body.status)) {
     return fail(c, 'VALIDATION_ERROR', 'Unsupported campaign status.', 422)
   }
+  const campaign = await c.env.DB.prepare('SELECT id, status FROM campaigns WHERE id = ? AND org_id = ? AND deleted_at IS NULL')
+    .bind(c.req.param('id'), user.org_id)
+    .first<{ id: string; status: string }>()
+  if (!campaign) return fail(c, 'NOT_FOUND', 'Campaign not found.', 404)
   await c.env.DB.prepare('UPDATE campaigns SET status = ?, updated_at = ? WHERE id = ? AND org_id = ?')
     .bind(body.status, nowIso(), c.req.param('id'), user.org_id)
     .run()
@@ -2789,10 +2842,39 @@ app.post('/api/campaigns/audience-preview', async (c) => {
 
 app.get('/api/campaigns/:id/recipients', async (c) => {
   const user = c.get('user')
-  const recipients = await c.env.DB.prepare(
-    `SELECT * FROM campaign_recipients WHERE org_id = ? AND campaign_id = ? ORDER BY created_at DESC LIMIT 200`
-  ).bind(user.org_id, c.req.param('id')).all()
-  return c.json({ data: recipients.results })
+  const denied = requirePerm(c, 'marketing.read')
+  if (denied) return denied
+  const campaign = await c.env.DB.prepare('SELECT id FROM campaigns WHERE id = ? AND org_id = ? AND deleted_at IS NULL')
+    .bind(c.req.param('id'), user.org_id)
+    .first<{ id: string }>()
+  if (!campaign) return fail(c, 'NOT_FOUND', 'Campaign not found.', 404)
+
+  const url = new URL(c.req.url)
+  const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
+  const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 25)))
+  const search = String(url.searchParams.get('q') ?? '').trim()
+  const status = String(url.searchParams.get('status') ?? 'accepted')
+  const where = ['org_id = ?', 'campaign_id = ?']
+  const binds: unknown[] = [user.org_id, campaign.id]
+  if (status === 'accepted') where.push("(status IN ('delivered', 'opened', 'clicked') OR delivered_at IS NOT NULL)")
+  else if (status === 'opened') where.push("(opened_at IS NOT NULL OR status IN ('opened', 'clicked'))")
+  else if (status === 'clicked') where.push("(clicked_at IS NOT NULL OR status = 'clicked')")
+  else if (status === 'failed') where.push("status = 'failed'")
+  else if (status !== 'attempted') return fail(c, 'VALIDATION_ERROR', 'Unsupported recipient status filter.', 422)
+  if (search) {
+    where.push("(LOWER(COALESCE(contact_name, '')) LIKE ? OR LOWER(email) LIKE ?)")
+    binds.push(`%${search.toLowerCase()}%`, `%${search.toLowerCase()}%`)
+  }
+  const whereSql = where.join(' AND ')
+  const [recipients, count] = await Promise.all([
+    c.env.DB.prepare(`SELECT * FROM campaign_recipients WHERE ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+      .bind(...binds, limit, (page - 1) * limit)
+      .all(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n FROM campaign_recipients WHERE ${whereSql}`)
+      .bind(...binds)
+      .first<{ n: number }>(),
+  ])
+  return c.json({ data: recipients.results, total: Number(count?.n ?? 0), page, limit })
 })
 
 // ------------------------------------------------------------------- forms
@@ -3647,6 +3729,72 @@ app.post('/api/compliance/retention/purge', async (c) => {
 })
 
 // ---------------------------------------------------------------- Enterprise Support & Live Chat Suite
+app.get('/api/support/canned-responses', async (c) => {
+  const user = c.get('user')
+  const { results } = await c.env.DB.prepare(
+    'SELECT * FROM support_canned_responses WHERE org_id = ? ORDER BY updated_at DESC LIMIT 100',
+  )
+    .bind(user.org_id)
+    .all<Record<string, unknown>>()
+  return c.json({ data: results ?? [] })
+})
+
+app.post('/api/support/canned-responses', async (c) => {
+  const denied = requirePerm(c, 'support.write')
+  if (denied) return denied
+  const user = c.get('user')
+  const body = await readBody<{ title?: string; shortcut?: string; content?: string; category?: string }>(c)
+  const title = String(body.title ?? '').trim()
+  const shortcut = String(body.shortcut ?? '').trim()
+  const content = String(body.content ?? '').trim()
+  if (!title || !shortcut || !content) {
+    return fail(c, 'VALIDATION_ERROR', 'Title, shortcut, and content are required.', 422)
+  }
+  const id = uid()
+  const now = nowIso()
+  await c.env.DB.prepare(
+    `INSERT INTO support_canned_responses (id, org_id, title, shortcut, content, category, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, user.org_id, title, shortcut, content, String(body.category ?? 'General').trim() || 'General', user.id, now, now)
+    .run()
+  return c.json({ data: { id, title, shortcut, content, category: body.category || 'General', created_at: now } }, 201)
+})
+
+app.delete('/api/support/canned-responses/:id', async (c) => {
+  const denied = requirePerm(c, 'support.write')
+  if (denied) return denied
+  const user = c.get('user')
+  const id = c.req.param('id')
+  await c.env.DB.prepare('DELETE FROM support_canned_responses WHERE id = ? AND org_id = ?').bind(id, user.org_id).run()
+  return c.json({ ok: true })
+})
+
+app.get('/api/support/inbox', async (c) => {
+  const user = c.get('user')
+  const queue = (c.req.query('queue') || 'all').toLowerCase()
+  const q = (c.req.query('q') || '').trim().toLowerCase()
+  let sql = 'SELECT * FROM tickets WHERE org_id = ? AND deleted_at IS NULL'
+  const params: unknown[] = [user.org_id]
+  if (queue === 'mine') {
+    sql += ' AND assignee_id = ?'
+    params.push(user.id)
+  } else if (queue === 'unassigned') {
+    sql += " AND (assignee_id IS NULL OR assignee_id = '')"
+  } else if (queue === 'urgent') {
+    sql += " AND priority = 'urgent'"
+  } else if (queue === 'open') {
+    sql += " AND status IN ('open', 'pending', 'in_progress')"
+  }
+  if (q) {
+    sql += ' AND (LOWER(subject) LIKE ? OR LOWER(description) LIKE ?)'
+    params.push(`%${q}%`, `%${q}%`)
+  }
+  sql += ' ORDER BY updated_at DESC LIMIT 100'
+  const { results } = await c.env.DB.prepare(sql).bind(...params).all<Record<string, unknown>>()
+  return c.json({ data: results ?? [] })
+})
+
 app.get('/api/support/chat/config', async (c) => {
   const user = c.get('user')
   const config = await getLiveChatConfig(c.env, user.org_id)
@@ -3881,7 +4029,18 @@ app.get('/api/dashboards/:name', async (c) => {
     const to = c.req.query('to')
     return c.json(await marketingDashboard(c.env, user.org_id, period, from, to))
   }
-  if (name === 'sales') return c.json(await salesDashboard(c.env, user.org_id))
+  if (name === 'sales') {
+    const rawRange = (c.req.query('range') as '30' | '90' | 'quarter' | 'all') || '30'
+    return c.json(
+      await salesDashboard(c.env, user.org_id, rawRange, {
+        from: c.req.query('from'),
+        to: c.req.query('to'),
+        prevFrom: c.req.query('prevFrom'),
+        prevTo: c.req.query('prevTo'),
+        ownerId: c.req.query('owner'),
+      }),
+    )
+  }
   if (name === 'support') return c.json(await supportDashboard(c.env, user.org_id))
   return fail(c, 'NOT_FOUND', 'Unknown dashboard.', 404)
 })
@@ -4090,6 +4249,85 @@ app.patch('/api/org', async (c) => {
   await audit(c.env, user.org_id, user.id, 'org.updated', 'org', user.org_id, before, fields)
   const org = await c.env.DB.prepare('SELECT * FROM orgs WHERE id = ?').bind(user.org_id).first()
   return c.json({ org })
+})
+
+// Workspace JSON settings store (used by Scheduler, Quotas, AI Features, Org Taxonomy, Newsletters, etc.)
+app.get('/api/settings', async (c) => {
+  const user = c.get('user')
+  await c.env.DB.prepare(
+    'CREATE TABLE IF NOT EXISTS org_settings (org_id TEXT PRIMARY KEY, settings_json TEXT NOT NULL, updated_at TEXT NOT NULL)',
+  ).run()
+  const row = await c.env.DB.prepare('SELECT settings_json FROM org_settings WHERE org_id = ?')
+    .bind(user.org_id)
+    .first<{ settings_json: string }>()
+  let settings: Record<string, unknown> = {}
+  if (row?.settings_json) {
+    try {
+      settings = JSON.parse(row.settings_json)
+    } catch {
+      settings = {}
+    }
+  }
+  return c.json({ settings })
+})
+
+app.post('/api/settings', async (c) => {
+  const user = c.get('user')
+  const denied = requirePerm(c, 'settings.write')
+  if (denied) return denied
+  const body = await readBody<Record<string, unknown>>(c)
+  await c.env.DB.prepare(
+    'CREATE TABLE IF NOT EXISTS org_settings (org_id TEXT PRIMARY KEY, settings_json TEXT NOT NULL, updated_at TEXT NOT NULL)',
+  ).run()
+  const existing = await c.env.DB.prepare('SELECT settings_json FROM org_settings WHERE org_id = ?')
+    .bind(user.org_id)
+    .first<{ settings_json: string }>()
+  let current: Record<string, unknown> = {}
+  if (existing?.settings_json) {
+    try {
+      current = JSON.parse(existing.settings_json)
+    } catch {
+      current = {}
+    }
+  }
+  const merged = { ...current, ...body }
+  const now = nowIso()
+  await c.env.DB.prepare(
+    `INSERT INTO org_settings (org_id, settings_json, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(org_id) DO UPDATE SET settings_json = excluded.settings_json, updated_at = excluded.updated_at`,
+  )
+    .bind(user.org_id, JSON.stringify(merged), now)
+    .run()
+  return c.json({ ok: true, settings: merged })
+})
+
+app.get('/api/billing/summary', async (c) => {
+  const user = c.get('user')
+  const org = await c.env.DB.prepare('SELECT * FROM orgs WHERE id = ?')
+    .bind(user.org_id)
+    .first<Record<string, unknown>>()
+    .catch(() => null)
+  const sub = await c.env.DB.prepare(
+    `SELECT s.status, s.billing_interval, p.name AS plan_name
+     FROM subscriptions s
+     LEFT JOIN platform_plans p ON p.id = s.plan_id
+     WHERE s.org_id = ?
+     ORDER BY s.created_at DESC
+     LIMIT 1`,
+  )
+    .bind(user.org_id)
+    .first<{ status?: string; billing_interval?: string; plan_name?: string }>()
+    .catch(() => null)
+  const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
+  const rawPlan = String(org?.subscription_tier ?? org?.plan ?? '')
+  return c.json({
+    subscription: {
+      status: String(sub?.status ?? org?.status ?? 'active'),
+      plan_name: sub?.plan_name ?? (rawPlan ? cap(rawPlan) : 'Workspace'),
+      trial_end: (org?.trial_end as string | undefined) ?? null,
+    },
+  })
 })
 
 /** Only same-app workspace paths are accepted as post-OAuth return targets. */
@@ -4358,9 +4596,9 @@ app.post('/api/integrations/:provider', async (c) => {
     return c.json({ ok: true, status: 'not_connected' })
   }
   const entry = CATALOG_MAP.get(provider)
-  if (body.action === 'connect' && entry?.auth === 'apikey') {
+  if (body.action === 'connect' && (entry?.auth === 'apikey' || entry?.auth === 'webhook')) {
     const config = (body.config ?? {}) as Record<string, unknown>
-    const apiKey = String(body.apiKey ?? config.password ?? config.auth_token ?? config.token ?? config.api_key ?? '').trim()
+    const apiKey = String(body.apiKey ?? config.password ?? config.auth_token ?? config.token ?? config.api_key ?? config.webhook_url ?? '').trim()
     const verified = await verifyCredential(provider, apiKey, config)
     if (!verified.ok) {
       return fail(c, 'PROVIDER_ERROR', `${row.label} validation failed: ${verified.detail}`, 422)
@@ -4368,14 +4606,14 @@ app.post('/api/integrations/:provider', async (c) => {
     const now = nowIso()
     await c.env.DB.prepare(
       `INSERT OR REPLACE INTO integration_tokens (id, org_id, provider, account, access_token, refresh_token, token_type, scope, expires_at, created_at, updated_at, config)
-       VALUES (?, ?, ?, ?, ?, NULL, 'api_key', NULL, NULL, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, NULL, ?, ?, ?)`,
     )
-      .bind(uid(), user.org_id, provider, verified.account, apiKey, now, now, JSON.stringify(config))
+      .bind(uid(), user.org_id, provider, verified.account, apiKey, entry.auth, now, now, JSON.stringify(config))
       .run()
-    await c.env.DB.prepare("UPDATE integrations SET status = 'connected', account = ?, last_sync = ?, config = ? WHERE id = ?")
+    await c.env.DB.prepare("UPDATE integrations SET status = 'connected', account = ?, last_sync = ?, note = NULL, config = ? WHERE id = ?")
       .bind(verified.account, now, JSON.stringify(config), row.id)
       .run()
-    await audit(c.env, user.org_id, user.id, 'integration.connect', 'integration', row.id, null, { provider, mode: 'api_key' }, c.req.header('cf-connecting-ip'))
+    await audit(c.env, user.org_id, user.id, 'integration.connect', 'integration', row.id, null, { provider, mode: entry.auth }, c.req.header('cf-connecting-ip'))
     await logActivity(c.env, user.org_id, user.id, 'integration.connected', 'integration', row.id, `${row.label} connected (${verified.account})`)
     return c.json({ ok: true, status: 'connected', account: verified.account })
   }
@@ -4400,36 +4638,279 @@ app.post('/api/integrations/:provider', async (c) => {
 app.get('/api/integrations', async (c) => {
   const user = c.get('user')
   await ensureCatalog(c.env, user.org_id)
-  const rows = await c.env.DB.prepare("SELECT * FROM integrations WHERE org_id = ? AND provider IN ('gmail', 'twilio', 'whatsapp', 'smtp', 'elevenlabs') ORDER BY category, label")
+  const rows = await c.env.DB.prepare('SELECT * FROM integrations WHERE org_id = ? ORDER BY category, label')
     .bind(user.org_id)
     .all<Record<string, unknown>>()
   const tokens = await c.env.DB.prepare('SELECT provider, account, updated_at FROM integration_tokens WHERE org_id = ?')
     .bind(user.org_id)
     .all<{ provider: string; account: string | null; updated_at: string | null }>()
   const tokenMap = new Map((tokens.results ?? []).map((row) => [row.provider, row]))
-  const items = (rows.results ?? []).map((row) => {
-    const provider = String(row.provider)
-    const entry = CATALOG_MAP.get(provider)
-    const token = tokenMap.get(provider)
+  const rowMap = new Map((rows.results ?? []).map((r) => [String(r.provider), r]))
+
+  const items = CATALOG.map((entry) => {
+    const row = rowMap.get(entry.provider) ?? {}
+    const token = tokenMap.get(entry.provider)
+    let savedConfig: Record<string, unknown> = entry.defaultConfig ?? {}
+    let fieldMappings = entry.defaultFieldMappings ?? []
+    if (typeof row.config === 'string' && row.config) {
+      try {
+        const parsed = JSON.parse(row.config) as Record<string, unknown>
+        if (Array.isArray(parsed.__fieldMappings)) {
+          fieldMappings = parsed.__fieldMappings as typeof fieldMappings
+        }
+        const { __fieldMappings: _, ...rest } = parsed
+        savedConfig = { ...(entry.defaultConfig ?? {}), ...rest }
+      } catch {}
+    }
     return {
-      ...row,
-      label: entry?.label ?? row.label,
-      category: entry?.category ?? row.category,
-      description: entry?.description ?? row.note,
-      features: entry?.features ?? [],
-      auth: entry?.auth ?? 'unavailable',
-      keyHint: entry?.keyHint ?? null,
-      docs: entry?.docs ?? row.note,
-      color: entry?.color ?? '#687386',
-      mono: entry?.mono ?? String(row.label ?? provider).slice(0, 2).toUpperCase(),
-      featured: Boolean(entry?.featured),
-      connectable: Boolean(entry && CONNECTABLE.has(provider)),
+      id: row.id ?? entry.provider,
+      provider: entry.provider,
+      label: entry.label,
+      category: entry.category,
+      approach: entry.approach,
+      description: entry.description,
+      longDescription: entry.longDescription,
+      benefits: entry.benefits,
+      whatItDoes: entry.whatItDoes,
+      features: entry.features,
+      triggers: entry.triggers ?? [],
+      actions: entry.actions ?? [],
+      auth: entry.auth,
+      keyHint: entry.keyHint ?? null,
+      docs: entry.docs,
+      setupSteps: entry.setupSteps,
+      color: entry.color,
+      mono: entry.mono,
+      version: entry.version,
+      updatedAt: entry.updatedAt,
+      featured: Boolean(entry.featured),
+      recommended: Boolean(entry.recommended),
+      connectable: CONNECTABLE.has(entry.provider),
+      status: String(row.status ?? 'not_connected'),
+      mode: String(row.mode ?? entry.auth),
+      account: (row.account as string | null) ?? token?.account ?? null,
+      last_sync: (row.last_sync as string | null) ?? null,
+      note: (row.note as string | null) ?? null,
       credential_stored: Boolean(token),
       credential_updated_at: token?.updated_at ?? null,
+      savedConfig,
+      fieldMappings,
     }
   })
-  const categories = ['All', ...Array.from(new Set(items.map((item) => String(item.category))))]
-  return c.json({ integrations: items, categories })
+
+  const categories = ['All', ...Array.from(new Set(items.map((item) => item.category)))]
+  const approaches = ['All', ...Array.from(new Set(items.map((item) => item.approach)))]
+  return c.json({ integrations: items, categories, approaches })
+})
+
+/** Centralized integration monitoring summary & logs across all providers. */
+app.get('/api/integrations/monitoring/summary', async (c) => {
+  const user = c.get('user')
+  await ensureCatalog(c.env, user.org_id)
+  const rows = await c.env.DB.prepare('SELECT provider, status, last_sync FROM integrations WHERE org_id = ?')
+    .bind(user.org_id)
+    .all<{ provider: string; status: string; last_sync: string | null }>()
+  const list = rows.results ?? []
+  const logs = await c.env.DB.prepare(
+    `SELECT a.id, a.type, a.entity_id, a.summary, a.created_at, u.name AS actor, i.provider, i.label
+     FROM activities a
+     LEFT JOIN users u ON u.id = a.actor_id
+     LEFT JOIN integrations i ON i.id = a.entity_id
+     WHERE a.org_id = ? AND a.entity_type = 'integration'
+     ORDER BY a.created_at DESC LIMIT 60`,
+  )
+    .bind(user.org_id)
+    .all()
+  const logRows = (logs.results ?? []) as Array<{ type: string }>
+  return c.json({
+    total: CATALOG.length,
+    connected: list.filter((r) => r.status === 'connected').length,
+    errors: list.filter((r) => r.status === 'error').length,
+    syncEvents: logRows.filter((l) => l.type.includes('sync') || l.type.includes('test')).length,
+    failedEvents: logRows.filter((l) => l.type.includes('failed')).length,
+    logs: logs.results ?? [],
+  })
+})
+
+/** Retry a failed integration test or sync log safely. */
+app.post('/api/integrations/logs/:logId/retry', async (c) => {
+  const user = c.get('user')
+  const denied = requirePerm(c, 'settings.write')
+  if (denied) return denied
+  const logId = c.req.param('logId')
+  const logRow = await c.env.DB.prepare(
+    `SELECT a.id, a.entity_id, i.provider, i.label
+     FROM activities a
+     JOIN integrations i ON i.id = a.entity_id
+     WHERE a.id = ? AND a.org_id = ? AND a.entity_type = 'integration'`,
+  )
+    .bind(logId, user.org_id)
+    .first<{ id: string; entity_id: string; provider: string; label: string }>()
+  if (!logRow) return fail(c, 'NOT_FOUND', 'Integration log entry not found.', 404)
+  const result = await testStoredConnection(c.env, user.org_id, logRow.provider)
+  const now = nowIso()
+  if (!result.ok) {
+    await logActivity(c.env, user.org_id, user.id, 'integration.retry_failed', 'integration', logRow.entity_id, `${logRow.label} retry failed: ${result.detail}`)
+    return fail(c, 'PROVIDER_ERROR', result.detail, 502)
+  }
+  await c.env.DB.prepare("UPDATE integrations SET status = 'connected', account = ?, last_sync = ?, note = NULL WHERE id = ?")
+    .bind(result.account, now, logRow.entity_id)
+    .run()
+  await logActivity(c.env, user.org_id, user.id, 'integration.retried', 'integration', logRow.entity_id, `${logRow.label} retry succeeded`)
+  return c.json({ ok: true, account: result.account, retried_at: now })
+})
+
+/** Single integration detail: catalog metadata + saved config + field mappings + logs. */
+app.get('/api/integrations/:provider', async (c) => {
+  const user = c.get('user')
+  const raw = c.req.param('provider')
+  const provider = raw === 'google' ? 'gmail' : raw
+  await ensureCatalog(c.env, user.org_id)
+  const entry = CATALOG_MAP.get(provider)
+  const row = await c.env.DB.prepare('SELECT * FROM integrations WHERE org_id = ? AND provider = ?')
+    .bind(user.org_id, provider)
+    .first<Record<string, unknown>>()
+  if (!entry || !row) return fail(c, 'NOT_FOUND', 'Unknown provider.', 404)
+  const token = await c.env.DB.prepare('SELECT account, updated_at FROM integration_tokens WHERE org_id = ? AND provider = ?')
+    .bind(user.org_id, provider)
+    .first<{ account: string | null; updated_at: string | null }>()
+  let savedConfig: Record<string, unknown> = entry.defaultConfig ?? {}
+  let fieldMappings = entry.defaultFieldMappings ?? []
+  if (typeof row.config === 'string' && row.config) {
+    try {
+      const parsed = JSON.parse(row.config) as Record<string, unknown>
+      if (Array.isArray(parsed.__fieldMappings)) {
+        fieldMappings = parsed.__fieldMappings as typeof fieldMappings
+      }
+      const { __fieldMappings: _, ...rest } = parsed
+      savedConfig = { ...(entry.defaultConfig ?? {}), ...rest }
+    } catch {}
+  }
+  const logs = await c.env.DB.prepare(
+    `SELECT a.id, a.type, a.summary, a.created_at, u.name AS actor
+     FROM activities a LEFT JOIN users u ON u.id = a.actor_id
+     WHERE a.org_id = ? AND a.entity_type = 'integration' AND a.entity_id = ?
+     ORDER BY a.created_at DESC LIMIT 30`,
+  )
+    .bind(user.org_id, String(row.id))
+    .all()
+  return c.json({
+    integration: {
+      id: row.id,
+      provider: entry.provider,
+      label: entry.label,
+      category: entry.category,
+      approach: entry.approach,
+      description: entry.description,
+      longDescription: entry.longDescription,
+      benefits: entry.benefits,
+      whatItDoes: entry.whatItDoes,
+      features: entry.features,
+      triggers: entry.triggers ?? [],
+      actions: entry.actions ?? [],
+      auth: entry.auth,
+      keyHint: entry.keyHint ?? null,
+      docs: entry.docs,
+      setupSteps: entry.setupSteps,
+      color: entry.color,
+      mono: entry.mono,
+      version: entry.version,
+      updatedAt: entry.updatedAt,
+      featured: Boolean(entry.featured),
+      recommended: Boolean(entry.recommended),
+      connectable: CONNECTABLE.has(entry.provider),
+      status: String(row.status ?? 'not_connected'),
+      mode: String(row.mode ?? entry.auth),
+      account: (row.account as string | null) ?? token?.account ?? null,
+      last_sync: (row.last_sync as string | null) ?? null,
+      note: (row.note as string | null) ?? null,
+      credential_stored: Boolean(token),
+      credential_updated_at: token?.updated_at ?? null,
+      savedConfig,
+      fieldMappings,
+    },
+    logs: logs.results ?? [],
+  })
+})
+
+/** Save app-specific configuration & field mappings (non-secret settings). */
+app.put('/api/integrations/:provider/config', async (c) => {
+  const user = c.get('user')
+  const denied = requirePerm(c, 'settings.write')
+  if (denied) return denied
+  const raw = c.req.param('provider')
+  const provider = raw === 'google' ? 'gmail' : raw
+  await ensureCatalog(c.env, user.org_id)
+  const row = await c.env.DB.prepare('SELECT id, label, config FROM integrations WHERE org_id = ? AND provider = ?')
+    .bind(user.org_id, provider)
+    .first<{ id: string; label: string; config: string | null }>()
+  if (!row) return fail(c, 'NOT_FOUND', 'Unknown provider.', 404)
+  const body = await readBody<{ config?: Record<string, unknown>; fieldMappings?: unknown[] }>(c)
+  let current: Record<string, unknown> = {}
+  try {
+    current = row.config ? (JSON.parse(row.config) as Record<string, unknown>) : {}
+  } catch {}
+  const nextConfig: Record<string, unknown> = {
+    ...current,
+    ...(body.config ?? {}),
+  }
+  if (Array.isArray(body.fieldMappings)) {
+    nextConfig.__fieldMappings = body.fieldMappings
+  }
+  await c.env.DB.prepare('UPDATE integrations SET config = ? WHERE id = ?')
+    .bind(JSON.stringify(nextConfig), row.id)
+    .run()
+  await logActivity(c.env, user.org_id, user.id, 'integration.configured', 'integration', row.id, `${row.label} configuration updated`)
+  return c.json({ ok: true, config: nextConfig })
+})
+
+/** Runs a real synchronization or test action when the provider is connected. */
+app.post('/api/integrations/:provider/sync', async (c) => {
+  const user = c.get('user')
+  const denied = requirePerm(c, 'settings.write')
+  if (denied) return denied
+  const raw = c.req.param('provider')
+  const provider = raw === 'google' ? 'gmail' : raw
+  const row = await c.env.DB.prepare('SELECT id, label, status FROM integrations WHERE org_id = ? AND provider = ?')
+    .bind(user.org_id, provider)
+    .first<{ id: string; label: string; status: string }>()
+  if (!row) return fail(c, 'NOT_FOUND', 'Unknown provider.', 404)
+  if (row.status !== 'connected') {
+    return fail(c, 'PROVIDER_NOT_CONNECTED', `${row.label} is not connected. Connect and verify credentials before syncing.`, 409)
+  }
+  const verified = await testStoredConnection(c.env, user.org_id, provider)
+  const now = nowIso()
+  if (!verified.ok) {
+    await c.env.DB.prepare("UPDATE integrations SET status = 'error', note = ? WHERE id = ?").bind(verified.detail, row.id).run()
+    await logActivity(c.env, user.org_id, user.id, 'integration.sync_failed', 'integration', row.id, `${row.label} sync failed: ${verified.detail}`)
+    return fail(c, 'PROVIDER_ERROR', verified.detail, 502)
+  }
+  await c.env.DB.prepare("UPDATE integrations SET status = 'connected', account = ?, last_sync = ?, note = NULL WHERE id = ?")
+    .bind(verified.account, now, row.id)
+    .run()
+  await logActivity(c.env, user.org_id, user.id, 'integration.synced', 'integration', row.id, `${row.label} synchronized (${verified.account})`)
+  return c.json({ ok: true, account: verified.account, synced_at: now })
+})
+
+/** Disconnects a provider cleanly and clears stored tokens. */
+app.post('/api/integrations/:provider/disconnect', async (c) => {
+  const user = c.get('user')
+  const denied = requirePerm(c, 'settings.write')
+  if (denied) return denied
+  const raw = c.req.param('provider')
+  const provider = raw === 'google' ? 'gmail' : raw
+  const row = await c.env.DB.prepare('SELECT id, label FROM integrations WHERE org_id = ? AND provider = ?')
+    .bind(user.org_id, provider)
+    .first<{ id: string; label: string }>()
+  if (!row) return fail(c, 'NOT_FOUND', 'Unknown provider.', 404)
+  await c.env.DB.prepare("UPDATE integrations SET status = 'not_connected', account = NULL, last_sync = NULL WHERE id = ?")
+    .bind(row.id)
+    .run()
+  await c.env.DB.prepare('DELETE FROM integration_tokens WHERE org_id = ? AND provider = ?')
+    .bind(user.org_id, provider)
+    .run()
+  await logActivity(c.env, user.org_id, user.id, 'integration.disconnected', 'integration', row.id, `${row.label} disconnected`)
+  return c.json({ ok: true, status: 'not_connected' })
 })
 
 /** Re-verifies the stored credential with the provider. Never writes a fake success. */
@@ -5060,6 +5541,9 @@ app.post('/api/email/send', async (c) => {
     cc?: string
     bcc?: string
     subject?: string
+    fromName?: string
+    replyTo?: string
+    previewText?: string
     html?: string
     text?: string
     attachments?: { filename?: string; mimeType?: string; content?: string }[]
@@ -5086,6 +5570,11 @@ app.post('/api/email/send', async (c) => {
       text = renderVariables(text, vars).output
     }
   }
+  const previewText = String(body.previewText ?? '').trim()
+  if (previewText) {
+    const escapedPreview = previewText.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
+    html = `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapedPreview}</div>${html}`
+  }
   const attachments = (body.attachments ?? [])
     .filter((attachment) => attachment?.filename && attachment?.content)
     .slice(0, 5)
@@ -5099,6 +5588,8 @@ app.post('/api/email/send', async (c) => {
       to: recipients.join(', '),
       cc: body.cc ? String(body.cc) : undefined,
       bcc: body.bcc ? String(body.bcc) : undefined,
+      fromName: body.fromName ? String(body.fromName) : undefined,
+      replyTo: body.replyTo ? String(body.replyTo) : undefined,
       subject,
       html: html || `<p>${text.replace(/\n/g, '<br>')}</p>`,
       text: text || html.replace(/<[^>]+>/g, ' '),
@@ -5848,39 +6339,93 @@ app.post('/api/inbox/send', async (c) => {
 })
 
 // ------------------------------------------------------------ public forms
-const rateBuckets = new Map<string, { count: number; resetAt: number }>()
-function rateLimited(key: string, limit = 12, windowMs = 60_000): boolean {
+async function checkRateLimit(db: D1Database, key: string, limit = 12, windowMs = 60_000): Promise<boolean> {
   const now = Date.now()
-  const bucket = rateBuckets.get(key)
-  if (!bucket || bucket.resetAt < now) {
-    rateBuckets.set(key, { count: 1, resetAt: now + windowMs })
-    return false
-  }
-  bucket.count++
-  return bucket.count > limit
+  const nextReset = now + windowMs
+  const row = await db.prepare(
+    `INSERT INTO rate_limits (key, count, reset_at)
+     VALUES (?, 1, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       count = CASE WHEN rate_limits.reset_at < ? THEN 1 ELSE rate_limits.count + 1 END,
+       reset_at = CASE WHEN rate_limits.reset_at < ? THEN ? ELSE rate_limits.reset_at END
+     RETURNING count`,
+  )
+    .bind(key, nextReset, now, now, nextReset)
+    .first<{ count: number }>()
+  return Number(row?.count ?? 1) > limit
 }
 
-app.get('/api/public/forms/:slug', async (c) => {
-  const form = await c.env.DB.prepare(
-    "SELECT id, name, fields, success_message, consent_text, mapping FROM forms WHERE slug = ? AND status = 'published' AND deleted_at IS NULL",
-  )
-    .bind(c.req.param('slug'))
-    .first<Record<string, unknown>>()
-  if (!form) return fail(c, 'NOT_FOUND', 'This form is not available.', 404)
-  return c.json({ form })
-})
+type PublicResolveResult =
+  | { ok: true; row: Record<string, unknown> }
+  | { ok: false; code: 'NOT_FOUND' | 'AMBIGUOUS_SLUG'; status: 404 | 409; message: string }
 
-app.post('/api/public/forms/:slug/submit', async (c) => {
-  const ip = c.req.header('cf-connecting-ip') ?? 'local'
-  if (rateLimited(`${ip}:${c.req.param('slug')}`)) {
-    return fail(c, 'RATE_LIMITED', 'Too many submissions. Try again in a minute.', 429)
+async function resolvePublicForm(db: D1Database, slug: string, orgId?: string | null): Promise<PublicResolveResult> {
+  if (orgId) {
+    const row = await db.prepare(
+      "SELECT id, org_id, slug, name, fields, success_message, consent_text, mapping FROM forms WHERE org_id = ? AND slug = ? AND status = 'published' AND deleted_at IS NULL",
+    )
+      .bind(orgId, slug)
+      .first<Record<string, unknown>>()
+    if (!row) return { ok: false, code: 'NOT_FOUND', status: 404, message: 'This form is not available.' }
+    return { ok: true, row }
   }
-  const form = await c.env.DB.prepare(
-    "SELECT * FROM forms WHERE slug = ? AND status = 'published' AND deleted_at IS NULL",
+  const { results } = await db.prepare(
+    "SELECT id, org_id, slug, name, fields, success_message, consent_text, mapping FROM forms WHERE slug = ? AND status = 'published' AND deleted_at IS NULL LIMIT 2",
   )
-    .bind(c.req.param('slug'))
-    .first<Record<string, unknown>>()
-  if (!form) return fail(c, 'NOT_FOUND', 'This form is not available.', 404)
+    .bind(slug)
+    .all<Record<string, unknown>>()
+  if (!results || results.length === 0) {
+    return { ok: false, code: 'NOT_FOUND', status: 404, message: 'This form is not available.' }
+  }
+  if (results.length > 1) {
+    return { ok: false, code: 'AMBIGUOUS_SLUG', status: 409, message: 'Multiple workspaces publish this form slug. Use the workspace-scoped URL.' }
+  }
+  return { ok: true, row: results[0] }
+}
+
+async function resolvePublicPage(db: D1Database, slug: string, orgId?: string | null): Promise<PublicResolveResult> {
+  if (orgId) {
+    const row = await db.prepare(
+      "SELECT id, org_id, slug, name, blocks, html, css, css_custom, seo_title, seo_description, form_id, views FROM landing_pages WHERE org_id = ? AND slug = ? AND status = 'published' AND deleted_at IS NULL",
+    )
+      .bind(orgId, slug)
+      .first<Record<string, unknown>>()
+    if (!row) return { ok: false, code: 'NOT_FOUND', status: 404, message: 'This page is not published.' }
+    return { ok: true, row }
+  }
+  const { results } = await db.prepare(
+    "SELECT id, org_id, slug, name, blocks, html, css, css_custom, seo_title, seo_description, form_id, views FROM landing_pages WHERE slug = ? AND status = 'published' AND deleted_at IS NULL LIMIT 2",
+  )
+    .bind(slug)
+    .all<Record<string, unknown>>()
+  if (!results || results.length === 0) {
+    return { ok: false, code: 'NOT_FOUND', status: 404, message: 'This page is not published.' }
+  }
+  if (results.length > 1) {
+    return { ok: false, code: 'AMBIGUOUS_SLUG', status: 409, message: 'Multiple workspaces publish this page slug. Use the workspace-scoped URL.' }
+  }
+  return { ok: true, row: results[0] }
+}
+
+async function handlePublicFormGet(c: Ctx, slug: string, orgId?: string | null) {
+  const resolved = await resolvePublicForm(c.env.DB, slug, orgId ?? c.req.query('org'))
+  if (!resolved.ok) return fail(c, resolved.code, resolved.message, resolved.status)
+  return c.json({ form: resolved.row })
+}
+
+async function handlePublicFormSubmit(c: Ctx, slug: string, orgIdParam?: string | null) {
+  const effectiveOrg = orgIdParam ?? c.req.query('org') ?? null
+  const ip = c.req.header('cf-connecting-ip') ?? 'local'
+  try {
+    if (await checkRateLimit(c.env.DB, `form:${await sha256(ip)}:${effectiveOrg ?? 'global'}:${slug}`)) {
+      return fail(c, 'RATE_LIMITED', 'Too many submissions. Try again in a minute.', 429)
+    }
+  } catch {
+    return fail(c, 'RATE_LIMIT_UNAVAILABLE', 'Submissions are temporarily unavailable. Please retry shortly.', 503)
+  }
+  const resolved = await resolvePublicForm(c.env.DB, slug, effectiveOrg)
+  if (!resolved.ok) return fail(c, resolved.code, resolved.message, resolved.status)
+  const form = resolved.row
   const body = await readBody<Record<string, unknown>>(c)
   const fields = jsonParse<{ key: string; label: string; type: string; required?: boolean }[]>(form.fields as string, [])
   const errors: Record<string, string> = {}
@@ -5953,8 +6498,8 @@ app.post('/api/public/forms/:slug/submit', async (c) => {
     source: c.req.header('referer') ?? 'Direct',
     created_at: now,
   })
-  await c.env.DB.prepare('UPDATE forms SET submission_count = submission_count + 1, updated_at = ? WHERE id = ?')
-    .bind(now, form.id)
+  await c.env.DB.prepare('UPDATE forms SET submission_count = submission_count + 1, updated_at = ? WHERE id = ? AND org_id = ?')
+    .bind(now, form.id, orgId)
     .run()
   await logActivity(c.env, orgId, null, 'form.submitted', 'form', String(form.id), `New submission on "${String(form.name)}"`, { leadId, contactId })
   await fireTrigger(c.env, orgId, 'form.submitted', 'lead', leadId ?? contactId ?? '', {
@@ -5968,24 +6513,31 @@ app.post('/api/public/forms/:slug/submit', async (c) => {
     ok: true,
     message: form.success_message ?? 'Thanks — we will be in touch.',
   }, 201)
-})
+}
 
-app.get('/api/public/pages/:slug', async (c) => {
-  const page = await c.env.DB.prepare(
-    "SELECT id, name, blocks, html, css, css_custom, seo_title, seo_description, form_id, views FROM landing_pages WHERE slug = ? AND status = 'published' AND deleted_at IS NULL",
-  )
-    .bind(c.req.param('slug'))
-    .first<Record<string, unknown>>()
-  if (!page) return fail(c, 'NOT_FOUND', 'This page is not published.', 404)
-  await c.env.DB.prepare('UPDATE landing_pages SET views = views + 1 WHERE id = ?').bind(page.id).run()
+app.get('/api/public/forms/:orgId/:slug', (c) => handlePublicFormGet(c, c.req.param('slug'), c.req.param('orgId')))
+app.get('/api/public/forms/:slug', (c) => handlePublicFormGet(c, c.req.param('slug')))
+
+app.post('/api/public/forms/:orgId/:slug/submit', (c) => handlePublicFormSubmit(c, c.req.param('slug'), c.req.param('orgId')))
+app.post('/api/public/forms/:slug/submit', (c) => handlePublicFormSubmit(c, c.req.param('slug')))
+
+async function handlePublicPageGet(c: Ctx, slug: string, orgIdParam?: string | null) {
+  const resolved = await resolvePublicPage(c.env.DB, slug, orgIdParam ?? c.req.query('org'))
+  if (!resolved.ok) return fail(c, resolved.code, resolved.message, resolved.status)
+  const page = resolved.row
+  const orgId = String(page.org_id)
+  await c.env.DB.prepare('UPDATE landing_pages SET views = views + 1 WHERE id = ? AND org_id = ?').bind(page.id, orgId).run()
   let form = null
   if (page.form_id) {
-    form = await c.env.DB.prepare("SELECT slug, name, fields, consent_text FROM forms WHERE id = ? AND status='published'")
-      .bind(page.form_id)
+    form = await c.env.DB.prepare("SELECT slug, org_id, name, fields, consent_text FROM forms WHERE id = ? AND org_id = ? AND status='published' AND deleted_at IS NULL")
+      .bind(page.form_id, orgId)
       .first()
   }
   return c.json({ page, form })
-})
+}
+
+app.get('/api/public/pages/:orgId/:slug', (c) => handlePublicPageGet(c, c.req.param('slug'), c.req.param('orgId')))
+app.get('/api/public/pages/:slug', (c) => handlePublicPageGet(c, c.req.param('slug')))
 
 app.post('/api/public/track', async (c) => {
   const body = await readBody<{ key?: string; event?: string; url?: string; referrer?: string; visitor?: string }>(c)
@@ -5994,7 +6546,11 @@ app.post('/api/public/track', async (c) => {
   const org = await c.env.DB.prepare('SELECT id FROM orgs WHERE id = ?').bind(key).first<{ id: string }>()
   if (!org) return fail(c, 'NOT_FOUND', 'Unknown tracker key.', 404)
   const ip = c.req.header('cf-connecting-ip') ?? 'local'
-  if (rateLimited(`track:${ip}`, 120)) return fail(c, 'RATE_LIMITED', 'Too many events.', 429)
+  try {
+    if (await checkRateLimit(c.env.DB, `track:${await sha256(ip)}`, 120)) return fail(c, 'RATE_LIMITED', 'Too many events.', 429)
+  } catch {
+    return fail(c, 'RATE_LIMIT_UNAVAILABLE', 'Tracking is temporarily unavailable.', 503)
+  }
   await insertRow(c.env, 'web_events', {
     id: uid(),
     org_id: org.id,
@@ -6040,3 +6596,28 @@ app.onError((error, c) => {
 })
 
 export default app
+
+/** Runs persisted workflow waits, scheduled campaigns and sequences independently of UI traffic. */
+export const scheduled: ExportedHandlerScheduledHandler<Env> = (_controller, env, ctx) => {
+  ctx.waitUntil((async () => {
+    await ensureDb(env)
+    const { results } = await env.DB.prepare(
+      "SELECT id FROM orgs WHERE status IN ('active', 'trial') ORDER BY id",
+    ).all<{ id: string }>()
+
+    for (const org of results ?? []) {
+      try {
+        await tick(env, org.id)
+      } catch (error) {
+        // Keep one tenant's failed job from preventing scheduled work for other tenants.
+        console.error('Scheduled CRM work failed for organization', {
+          orgId: org.id,
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+        })
+      }
+    }
+
+    // Throttle keys are short-lived operational data; remove expired buckets on the minute tick.
+    await env.DB.prepare('DELETE FROM rate_limits WHERE reset_at < ?').bind(Date.now()).run()
+  })())
+}

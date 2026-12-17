@@ -137,7 +137,6 @@ export function ManageColumnsModal({
       open={open}
       onClose={onClose}
       title="Manage Contact Columns"
-      size="md"
     >
       <div className="space-y-4">
         {/* Header Summary & Search */}

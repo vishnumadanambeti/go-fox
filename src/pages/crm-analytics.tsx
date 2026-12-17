@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Building2, Download, Target, TrendingUp, Users } from 'lucide-react'
 import { useFetch } from '../lib/app-context'
-import { Link } from '../lib/router'
 import { number, titleCase } from '../lib/format'
 import { Badge, ErrorState, Skeleton } from '../components/ui'
 import { BarChart, Donut, Funnel, LineChart } from '../components/charts'

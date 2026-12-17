@@ -304,7 +304,7 @@ export async function processProviderWebhook(
         .run()
 
       // 2. Find matching campaign_recipients by providerMessageId or email
-      let recipientRow: {
+      type RecipientRow = {
         id: string
         org_id: string
         campaign_id: string
@@ -314,7 +314,8 @@ export async function processProviderWebhook(
         delivered_at: string | null
         opened_at: string | null
         clicked_at: string | null
-      } | null = null
+      }
+      let recipientRow: RecipientRow | null = null
 
       if (ev.providerMessageId) {
         recipientRow = await env.DB.prepare(
@@ -323,7 +324,7 @@ export async function processProviderWebhook(
            WHERE r.provider_message_id = ? LIMIT 1`,
         )
           .bind(ev.providerMessageId)
-          .first<typeof recipientRow>()
+          .first<RecipientRow>()
       }
 
       if (!recipientRow && ev.recipientEmail) {
@@ -334,7 +335,7 @@ export async function processProviderWebhook(
            ORDER BY r.created_at DESC LIMIT 1`,
         )
           .bind(ev.recipientEmail)
-          .first<typeof recipientRow>()
+          .first<RecipientRow>()
       }
 
       if (!recipientRow) {

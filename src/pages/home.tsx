@@ -1,26 +1,12 @@
 import { useMemo, useState } from 'react'
-import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  DollarSign,
-  Flag,
-  Handshake,
-  Plus,
-  Target,
-  TrendingUp,
-  User,
-  Users,
-} from 'lucide-react'
+import { AlertTriangle, Calendar, CheckCircle2, DollarSign, Flag, Handshake, Plus, Target, TrendingUp, User, Users } from 'lucide-react'
 import { useApp, useFetch } from '../lib/app-context'
 import { Link, useNavigate } from '../lib/router'
 import { formatDate, money, number, timeAgo, titleCase } from '../lib/format'
 import { Avatar, Badge, BrandCheckbox, Button, ErrorState, FormRow, Modal, Skeleton, cx } from '../components/ui'
 import { BarChart, Donut, LineChart } from '../components/charts'
 import { RecordFormDrawer } from '../components/resource'
+import { useContextPanel } from '../components/ContextPanel'
 import {
   DashboardHeader,
   DashboardShell,
@@ -83,6 +69,15 @@ export type HomeData = {
 export function HomePage() {
   const { me, meta, toast } = useApp()
   const navigate = useNavigate()
+  const { openContextPanel } = useContextPanel()
+  const [roleView, setRoleView] = useState<'personal' | 'sales_manager' | 'marketing' | 'support' | 'executive'>(() => {
+    const r = me?.role
+    if (r === 'marketer') return 'marketing'
+    if (r === 'support') return 'support'
+    if (r === 'manager') return 'sales_manager'
+    if (r === 'sales') return 'personal'
+    return 'executive'
+  })
   const [period, setPeriod] = useState<PeriodId>('30d')
   const [chartType, setChartType] = useState<'line' | 'bar'>('line')
   const [quickCreateOpen, setQuickCreateOpen] = useState(false)
@@ -295,11 +290,33 @@ export function HomePage() {
           </>
         }
         title={`${greeting}, ${firstName}`}
-        subtitle="Unified revenue velocity, pipeline conversion, and daily operations."
+        subtitle={
+          roleView === 'personal'
+            ? 'Your personal tasks, meetings, and open pipeline follow-ups.'
+            : roleView === 'sales_manager'
+              ? 'Team pipeline velocity, quota attainment, and deal execution.'
+              : roleView === 'marketing'
+                ? 'Lead generation, conversion funnel, and campaign attribution.'
+                : roleView === 'support'
+                  ? 'Daily task queue, escalations, and customer operations.'
+                  : 'Unified revenue velocity, pipeline conversion, and daily operations.'
+        }
         onRefresh={reload}
         refreshing={loading}
         actions={
           <>
+            <select
+              aria-label="Dashboard role perspective"
+              value={roleView}
+              onChange={(e) => setRoleView(e.target.value as typeof roleView)}
+              className="h-8 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-medium text-ink outline-none focus:border-accent"
+            >
+              <option value="executive">Executive View</option>
+              <option value="personal">My Workspace</option>
+              <option value="sales_manager">Sales Manager</option>
+              <option value="marketing">Marketing</option>
+              <option value="support">Support</option>
+            </select>
             <PeriodPills options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
             <button
               type="button"
@@ -435,8 +452,8 @@ export function HomePage() {
                             onChange={() => void completeTask(String(t.id))}
                             ariaLabel={`Complete ${t.title ?? 'task'}`}
                           />
-                          <div className="min-w-0 cursor-pointer" onClick={() => navigate('/sales/tasks')}>
-                            <div className="truncate text-[13px] font-medium text-ink">{String(t.title ?? 'Untitled task')}</div>
+                          <div className="min-w-0 cursor-pointer" onClick={() => openContextPanel('tasks', String(t.id), reload)}>
+                            <div className="truncate text-[13px] font-medium text-ink hover:text-accent">{String(t.title ?? 'Untitled task')}</div>
                             <div className="text-[11px] text-faint">
                               {t.due_date ? `Due ${String(t.due_date).slice(0, 10)}` : 'No due date'}
                             </div>
@@ -681,6 +698,7 @@ export function HomePage() {
         <RecordFormDrawer
           entity="deals"
           open={quickCreateOpen}
+          record={null}
           onClose={() => setQuickCreateOpen(false)}
           onSaved={() => {
             setQuickCreateOpen(false)

@@ -1,0 +1,9 @@
+# CRM Resolved Bugs
+
+1. **BUG-001 — Public Form & Landing Page Tenant Isolation**: Fixed slug-only lookups in `src/worker/index.ts` (`resolvePublicForm`, `resolvePublicPage`) and updated frontend callers (`src/App.tsx`, `src/pages/misc.tsx`, `src/pages/marketing.tsx`) to use workspace-scoped URLs and reject ambiguous unscoped slugs with `409 AMBIGUOUS_SLUG`. Verified with `src/worker/security-isolation.test.ts`.
+2. **SEC-02 — Platform Administrator Privilege Boundary**: Removed tenant `owner` from `/api/platform/*` middleware (`src/worker/index.ts:187`) and enforced `me.role === 'platform_admin'` in `src/App.tsx`. Verified with unit test (`401`/`403`/`200`) and live `403` browser check.
+3. **SEC-05 — Durable Public Rate Limiting**: Replaced per-isolate `rateBuckets` Map with D1-backed `rate_limits` table (`checkRateLimit`). Verified with `src/worker/security-isolation.test.ts`.
+4. **BUG-002 — TypeScript Typecheck & Component Contract Mismatches**: Resolved all 467 TypeScript diagnostics including real prop bugs (`StatusBadge` `status=` -> `value=`, `ConfirmDialog` `onClose=` -> `onCancel=`, `AdvancedFilterDrawer` `currentFilter=` -> `initialFilter=`, `compliance.tsx` `.data` unwrapping, `ThemePreset` `isDark`/`textPrimary`, `PageHeader` `actions`, `Button` `icon`/`variant`, `Modal` `size`). Verified with `npm run typecheck` (exit 0).
+5. **Missing `/settings/webhooks` Route**: Registered `/settings/webhooks` in `src/App.tsx` so `Integrations` -> `Webhooks` never 404s.
+6. **SEC-02 — Tenant Admin Platform Login Escalation**: Removed legacy fallback that copied tenant owner/admin credentials into `platform_admins`; owner login returns 401 without promotion.
+7. **Automation Scheduler Hook**: Added the named Worker `scheduled` handler required by the configured Wrangler cron, ticking each active/trial organization and pruning expired rate-limit buckets. Unit test passed; deployed cron remains unverified.

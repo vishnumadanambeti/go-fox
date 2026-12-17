@@ -114,6 +114,8 @@ export function ensureDb(env: Env): Promise<void> {
         'ALTER TABLE companies ADD COLUMN logo_url TEXT',
         'ALTER TABLE lists ADD COLUMN criteria TEXT',
         'ALTER TABLE campaigns ADD COLUMN body_html TEXT',
+        'ALTER TABLE campaigns ADD COLUMN reply_to TEXT',
+        'ALTER TABLE campaigns ADD COLUMN preview_text TEXT',
         'ALTER TABLE campaigns ADD COLUMN send_days TEXT',
         'ALTER TABLE campaigns ADD COLUMN failed_count INTEGER NOT NULL DEFAULT 0',
         'ALTER TABLE forms ADD COLUMN view_count INTEGER NOT NULL DEFAULT 0',

@@ -569,6 +569,8 @@ export type SendPayload = {
   to: string
   cc?: string
   bcc?: string
+  fromName?: string
+  replyTo?: string
   subject: string
   html: string
   text?: string
@@ -589,11 +591,18 @@ export function buildMimeMessage(from: string, payload: SendPayload): string {
   const boundary = `gofox_${Math.random().toString(36).slice(2)}`
   const altBoundary = `${boundary}_alt`
   const safe = (value: string) => value.replace(/[\r\n]+/g, ' ').trim()
+  const fromName = safe(payload.fromName ?? '').slice(0, 120)
+  const formattedFrom = fromName
+    ? /[^\x20-\x7E]/.test(fromName)
+      ? `${encodeHeader(fromName)} <${safe(from)}>`
+      : `"${fromName.replace(/["\\]/g, '\\$&')}" <${safe(from)}>`
+    : safe(from)
   const lines: string[] = [
-    `From: ${safe(from)}`,
+    `From: ${formattedFrom}`,
     `To: ${safe(payload.to)}`,
     ...(payload.cc ? [`Cc: ${safe(payload.cc)}`] : []),
     ...(payload.bcc ? [`Bcc: ${safe(payload.bcc)}`] : []),
+    ...(payload.replyTo ? [`Reply-To: ${safe(payload.replyTo)}`] : []),
     `Subject: ${encodeHeader(safe(payload.subject))}`,
     'MIME-Version: 1.0',
   ]
@@ -643,6 +652,9 @@ export async function sendGmail(
   orgId: string,
   payload: SendPayload,
 ): Promise<{ id: string; threadId: string; account: string }> {
+  if (payload.replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.replyTo.trim())) {
+    throw new GmailError('INVALID_REPLY_TO', 'Enter a valid Reply-To email address.', 422)
+  }
   const token = await gmailToken(env, orgId)
   if (!token.ok) throw new GmailError(token.code, token.message, token.status ?? 409)
   const account = token.account || 'me'
@@ -682,7 +694,7 @@ export async function sendGmail(
       id,
       threadId,
       account,
-      account,
+      payload.fromName?.trim() || account,
       JSON.stringify(payload.to.split(',').map((entry) => entry.trim())),
       JSON.stringify((payload.cc ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)),
       JSON.stringify((payload.bcc ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)),

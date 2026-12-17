@@ -1,64 +1,15 @@
 import { useEffect, useState } from 'react'
-import {
-  Activity,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpDown,
-  BookOpen,
-  Building2,
-  Calendar,
-  Check,
-  CheckCircle2,
-  CheckSquare,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  DollarSign,
-  Download,
-  ExternalLink,
-  FileText,
-  Filter,
-  Globe,
-  History,
-  Layers,
-  LayoutGrid,
-  List,
-  Mail,
-  MapPin,
-  Maximize2,
-  MessageSquare,
-  MoreHorizontal,
-  Pencil,
-  Phone,
-  Plus,
-  PlusCircle,
-  RefreshCw,
-  Search,
-  Send,
-  Settings2,
-  Share2,
-  SlidersHorizontal,
-  Sparkles,
-  Square,
-  Star,
-  Tag,
-  Trash2,
-  Upload,
-  UploadCloud,
-  User,
-  UserCheck,
-  UserPlus,
-  X,
-} from 'lucide-react'
+import { Activity, ArrowLeft, ArrowRight, ArrowUpDown, BookOpen, Building2, Calendar, Check, CheckCircle2, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Copy, DollarSign, Download, ExternalLink, FileText, Filter, Globe, History, Layers, LayoutGrid, List, Mail, MapPin, Maximize2, MessageSquare, PanelRightOpen, Pencil, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Settings2, Share2, SlidersHorizontal, Sparkles, Star, Trash2, Upload, UploadCloud, User, UserCheck, UserPlus, X } from 'lucide-react'
 import { del, get, patch, post, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
+import { titleCase } from '../lib/format'
 import { Link, useNavigate } from '../lib/router'
 import { formatDate, formatDateTime, initials, money } from '../lib/format'
 import { Avatar, Badge, BrandCheckbox, Button, Card, Drawer, EmptyState, FormRow, Modal, Spinner, StatusBadge, Tabs, TagChipsInput, cx, isValidClientEmail } from '../components/ui'
 import { LeadsWorkspace } from './leads-workspace'
 import { ListsWorkspace } from './lists-workspace'
 import { ActivityFeed, FieldValue, RelatedList, ResourcePage } from '../components/resource'
+import { useContextPanel } from '../components/ContextPanel'
 import {
   ManageColumnsModal,
   DEFAULT_VISIBLE_COLUMNS,
@@ -1480,9 +1431,9 @@ export function LeadDetailPage({ id }: { id: string }) {
 export function ContactsPage() {
   const { meta, toast } = useApp()
   const navigate = useNavigate()
+  const { openContextPanel } = useContextPanel()
 
   // Navigation / Drawer states
-  const [selectedContact, setSelectedContact] = useState<Row | null>(null)
   const [addContactOpen, setAddContactOpen] = useState(false)
   const [editingContact, setEditingContact] = useState<Row | null>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -1620,7 +1571,7 @@ export function ContactsPage() {
   if (statusFilter !== 'all') queryParams.set('status', statusFilter)
   if (listFilter !== 'all') queryParams.set('list_id', listFilter)
   if (datePreset !== 'all') queryParams.set('date_preset', datePreset)
-  if (advancedFilter && advancedFilter.conditions?.length > 0) {
+  if (advancedFilter && (advancedFilter.conditions?.length ?? 0) > 0) {
     queryParams.set('advanced_filter', JSON.stringify(advancedFilter))
   }
 
@@ -1718,7 +1669,7 @@ export function ContactsPage() {
       if (statusFilter !== 'all') activeFilters.status = statusFilter
       if (listFilter !== 'all') activeFilters.list_id = listFilter
       if (datePreset !== 'all') activeFilters.date_preset = datePreset
-      if (advancedFilter && advancedFilter.conditions?.length > 0) {
+      if (advancedFilter && (advancedFilter.conditions?.length ?? 0) > 0) {
         activeFilters.advanced_filter = JSON.stringify(advancedFilter)
       }
 
@@ -1758,7 +1709,7 @@ export function ContactsPage() {
 
   // Export CSV
   const handleExportCsv = (all = false) => {
-    const rowsToExport = all ? contacts : contacts.filter((c) => effectiveSelectedCount === 0 || isRowSelected(c.id))
+    const rowsToExport = all ? contacts : contacts.filter((c: Row) => effectiveSelectedCount === 0 || isRowSelected(c.id))
     if (rowsToExport.length === 0) {
       toast('No contacts available to export.', 'bad')
       return
@@ -1767,7 +1718,7 @@ export function ContactsPage() {
     const headers = ['First Name', 'Last Name', 'Email', 'Phone', 'Company', 'Title', 'Status', 'Score', 'Owner', 'Source', 'Created At']
     const csvContent = [
       headers.join(','),
-      ...rowsToExport.map((row) => {
+      ...rowsToExport.map((row: Row) => {
         const comp = meta?.companies.find((c) => c.id === row.company_id)?.name || ''
         const own = meta?.users.find((u) => u.id === row.owner_id)?.name || ''
         const fields = [
@@ -2353,7 +2304,7 @@ export function ContactsPage() {
               </thead>
 
               <tbody className="divide-y divide-line/60 bg-surface">
-                {contacts.map((contact) => {
+                {contacts.map((contact: Row) => {
                   const isSelected = isRowSelected(contact.id)
                   const isFav = favorites.has(contact.id)
                   const fullName = `${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || 'Unnamed Contact'
@@ -2534,7 +2485,7 @@ export function ContactsPage() {
                           if (colKey === 'status') {
                             return (
                               <td key={colKey} className="px-4 py-3">
-                                <StatusBadge status={String(contact.status || 'lead')} />
+                                <StatusBadge value={String(contact.status || 'lead')} />
                               </td>
                             )
                           }
@@ -2660,6 +2611,13 @@ export function ContactsPage() {
                             </button>
                           ) : null}
                           <button
+                            onClick={() => openContextPanel('contacts', String(contact.id), reload)}
+                            className="size-7 rounded-md border border-line hover:bg-surface-2 flex items-center justify-center text-muted hover:text-accent transition"
+                            title="Quick View Contact"
+                          >
+                            <PanelRightOpen size={12} />
+                          </button>
+                          <button
                             onClick={() => {
                               setEditingContact(contact)
                               setAddContactOpen(true)
@@ -2695,7 +2653,7 @@ export function ContactsPage() {
           /* Grid View */
           <div className="overflow-x-auto gx-scroll w-full p-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {contacts.map((contact) => {
+              {contacts.map((contact: Row) => {
                 const isSelected = isRowSelected(contact.id)
                 const isFav = favorites.has(contact.id)
                 const fullName = `${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || 'Unnamed Contact'
@@ -2729,7 +2687,7 @@ export function ContactsPage() {
                             />
                           </button>
                         </div>
-                        <StatusBadge status={String(contact.status || 'lead')} />
+                        <StatusBadge value={String(contact.status || 'lead')} />
                       </div>
 
                       {/* Avatar & Contact Info */}
@@ -2906,8 +2864,8 @@ export function ContactsPage() {
       <AdvancedFilterDrawer
         open={advancedFilterOpen}
         onClose={() => setAdvancedFilterOpen(false)}
-        currentFilter={advancedFilter}
-        onApplyFilter={(filter) => {
+        initialFilter={advancedFilter}
+        onApply={(filter) => {
           setAdvancedFilter(filter)
           setPage(1)
         }}

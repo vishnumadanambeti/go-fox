@@ -32,6 +32,7 @@ export type FieldDef = {
   half?: boolean
   placeholder?: string
   readOnly?: boolean
+  hidden?: boolean
 }
 
 export type EntityDef = {
@@ -383,6 +384,8 @@ export const ENTITIES: Record<string, EntityDef> = {
       { key: 'template_id', label: 'Email template', type: 'ref', ref: 'templates', half: true },
       { key: 'subject', label: 'Subject', half: true },
       { key: 'sender', label: 'Sender', half: true },
+      { key: 'reply_to', label: 'Reply-to address', type: 'email', half: true },
+      { key: 'preview_text', label: 'Inbox preview text' },
       { key: 'scheduled_at', label: 'Schedule', type: 'datetime', half: true },
       { key: 'timezone', label: 'Timezone', half: true },
       { key: 'send_days', label: 'Allowed sending days', type: 'json' },

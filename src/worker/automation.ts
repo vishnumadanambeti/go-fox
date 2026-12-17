@@ -860,7 +860,7 @@ export async function advanceEnrolment(env: Env, orgId: string, enrolment: Recor
     .run()
 }
 
-/** Sandbox campaign send: metrics are labelled as sandbox-generated. */
+/** Sends a campaign only when a real supported delivery provider is connected. */
 export async function sendCampaign(
   env: Env,
   orgId: string,
@@ -873,23 +873,39 @@ export async function sendCampaign(
     .bind(campaignId, orgId)
     .first<Record<string, unknown>>()
   if (!campaign) return { ok: false, code: 'NOT_FOUND', message: 'Campaign not found.' }
-  if (campaign.deleted_at) {
-    await env.DB.prepare('UPDATE campaigns SET deleted_at = NULL WHERE id = ? AND org_id = ?').bind(campaignId, orgId).run()
-  }
-  if (campaign.status === 'sent' || (campaign.status === 'sending' && !schedulerClaimed)) {
+  if (campaign.deleted_at) return { ok: false, code: 'NOT_FOUND', message: 'Campaign is deleted.' }
+  if (campaign.status === 'sent' || campaign.sent_at || Number(campaign.sent_count ?? 0) > 0 || (campaign.status === 'sending' && !schedulerClaimed)) {
     return { ok: false, code: 'CONFLICT', message: 'This campaign has already been sent.' }
   }
+  if (campaign.status === 'archived' || campaign.status === 'cancelled' || campaign.status === 'paused') {
+    return { ok: false, code: 'CONFLICT', message: `This campaign is ${String(campaign.status)}. Restore or resume it before sending.` }
+  }
+  const campaignName = String(campaign.name ?? '').trim()
+  const subjectTemplate = String(campaign.subject ?? '').trim()
+  const contentTemplate = String(campaign.body_html ?? campaign.content ?? '').trim()
+  if (!campaignName || !subjectTemplate || !contentTemplate.replace(/<[^>]*>/g, '').trim()) {
+    return { ok: false, code: 'VALIDATION_ERROR', message: 'Add a campaign name, subject, and email content before sending.' }
+  }
   const channel = String(campaign.channel || 'email')
-  const allowed = channel === 'email' ? ['email', 'gmail', 'smtp', 'sendgrid'] : channel === 'whatsapp' ? ['whatsapp'] : ['sms', 'twilio']
-  const placeholders = allowed.map(() => '?').join(',')
-  const providerRow = await env.DB.prepare(
-    `SELECT status, mode, label, provider FROM integrations WHERE org_id = ? AND provider IN (${placeholders}) AND status = 'connected' LIMIT 1`,
+  if (channel !== 'email') {
+    return { ok: false, code: 'PROVIDER_NOT_CONFIGURED', message: `Campaign delivery for ${channel} is not configured. No messages were sent.` }
+  }
+  const gmailConnected = await env.DB.prepare(
+    "SELECT status FROM integrations WHERE org_id = ? AND provider = 'gmail' AND status = 'connected'",
   )
-    .bind(orgId, ...allowed)
-    .first<{ status: string; mode: string; label: string; provider: string }>()
-  const providerName = providerRow?.provider ?? (channel === 'email' ? 'gmail' : channel === 'whatsapp' ? 'whatsapp' : 'twilio')
+    .bind(orgId)
+    .first<{ status: string }>()
+  if (!gmailConnected) {
+    return { ok: false, code: 'PROVIDER_NOT_CONNECTED', message: 'Connect Gmail before sending this campaign. No messages were sent.' }
+  }
+  const providerName = 'gmail'
+  const sender = String(campaign.sender ?? '').split('<')[0].trim().replace(/^"|"$/g, '')
+  const replyTo = String(campaign.reply_to ?? '').trim()
+  if (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) {
+    return { ok: false, code: 'INVALID_REPLY_TO', message: 'Campaign Reply-To address is invalid. No messages were sent.' }
+  }
 
-  let members: { id: string; email: string | null; first_name?: string; last_name?: string | null; email_opt_out: number }[] = []
+  let members: { id: string; email: string | null; first_name?: string; last_name?: string | null; company_name?: string | null; phone?: string | null; email_opt_out: number }[] = []
   let audienceCfg: { include_all?: boolean; list_ids?: string[]; contact_ids?: string[] } | null = null
   if (typeof campaign.audience_config === 'string' && campaign.audience_config.trim()) {
     try {
@@ -903,7 +919,8 @@ export async function sendCampaign(
     const raw: typeof members = []
     if (audienceCfg.include_all) {
       const res = await env.DB.prepare(
-        `SELECT c.id, c.email, c.first_name, c.last_name, c.email_opt_out FROM contacts c
+        `SELECT c.id, c.email, c.first_name, c.last_name, co.name AS company_name, c.phone, c.email_opt_out FROM contacts c
+         LEFT JOIN companies co ON co.id = c.company_id AND co.org_id = c.org_id
          WHERE c.org_id = ? AND c.deleted_at IS NULL
            AND LOWER(COALESCE(c.email, '')) NOT IN (SELECT LOWER(email_address) FROM email_unsubscribes WHERE org_id = c.org_id)
          ORDER BY c.first_name LIMIT 2000`,
@@ -919,8 +936,9 @@ export async function sendCampaign(
       const ids = audienceCfg.contact_ids.slice(0, 500)
       const placeholders = ids.map(() => '?').join(',')
       const res = await env.DB.prepare(
-        `SELECT id, email, first_name, last_name, email_opt_out FROM contacts
-         WHERE org_id = ? AND deleted_at IS NULL AND id IN (${placeholders})`,
+        `SELECT c.id, c.email, c.first_name, c.last_name, co.name AS company_name, c.phone, c.email_opt_out FROM contacts c
+         LEFT JOIN companies co ON co.id = c.company_id AND co.org_id = c.org_id
+         WHERE c.org_id = ? AND c.deleted_at IS NULL AND c.id IN (${placeholders})`,
       ).bind(orgId, ...ids).all<typeof members[number]>()
       raw.push(...res.results)
     }
@@ -933,13 +951,14 @@ export async function sendCampaign(
     }
   } else if (!campaign.list_id || campaign.list_id === 'all' || campaign.list_id === 'all-contacts') {
     const res = await env.DB.prepare(
-      `SELECT c.id, c.email, c.first_name, c.last_name, c.email_opt_out FROM contacts c
+      `SELECT c.id, c.email, c.first_name, c.last_name, co.name AS company_name, c.phone, c.email_opt_out FROM contacts c
+       LEFT JOIN companies co ON co.id = c.company_id AND co.org_id = c.org_id
        WHERE c.org_id = ? AND c.deleted_at IS NULL
          AND LOWER(COALESCE(c.email, '')) NOT IN (SELECT LOWER(email_address) FROM email_unsubscribes WHERE org_id = c.org_id)
        ORDER BY c.first_name LIMIT 500`,
     )
       .bind(orgId)
-      .all<{ id: string; email: string | null; first_name?: string; last_name?: string | null; email_opt_out: number }>()
+      .all<typeof members[number]>()
     members = res.results
   } else {
     const list = await getListContacts(env, orgId, String(campaign.list_id), 500)
@@ -965,29 +984,23 @@ export async function sendCampaign(
     return { ok: false, code: 'EMPTY_AUDIENCE', message: 'No eligible recipients in this list. Either the list has no contacts yet or everyone is unsubscribed.' }
   }
 
-  const gmailConnected = await env.DB.prepare("SELECT status FROM integrations WHERE org_id = ? AND provider = 'gmail' AND status = 'connected'")
-    .bind(orgId)
-    .first<{ status: string }>()
-
   let sentSuccess = 0
   let failedCount = 0
   const publicBase = (
     reqBase ||
-    String((env as unknown as Record<string, unknown>).PUBLIC_URL ?? (env as unknown as Record<string, unknown>).APP_BASE_URL ?? (env as unknown as Record<string, unknown>).APP_ORIGIN ?? '').trim() ||
-    'http://localhost:3001'
+    String((env as unknown as Record<string, unknown>).PUBLIC_URL ?? (env as unknown as Record<string, unknown>).APP_BASE_URL ?? (env as unknown as Record<string, unknown>).APP_ORIGIN ?? '').trim()
   ).replace(/\/$/, '')
+  if (!publicBase) {
+    return { ok: false, code: 'PUBLIC_URL_NOT_CONFIGURED', message: 'Set PUBLIC_URL or APP_ORIGIN before sending a campaign so tracked links point to the public CRM.' }
+  }
 
   for (const m of eligible) {
     const recipientRowId = uid()
     const recipientTrackingId = recipientRowId
-    let cleanFirst = String(m.first_name || '').trim()
-    if (!cleanFirst && m.email) {
-      const emailPrefix = m.email.split('@')[0].split(/[._-]/)[0]
-      cleanFirst = emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1)
-    }
-    const firstName = cleanFirst || 'there'
+    const cleanFirst = String(m.first_name || '').trim()
+    const firstName = cleanFirst
     const lastName = String(m.last_name || '')
-    const fullName = [cleanFirst, lastName].filter(Boolean).join(' ') || firstName
+    const fullName = [cleanFirst, lastName].filter(Boolean).join(' ')
 
     // Personalize with comprehensive variable support ({{firstName}}, {{contact.first_name}}, {{fullName}}, {{email}}, etc.)
     const interpolateVars = (text: string) => {
@@ -998,14 +1011,16 @@ export async function sendCampaign(
         if (key === 'lastname' || key === 'last') return lastName
         if (key === 'fullname' || key === 'name') return fullName
         if (key === 'email') return m.email || ''
-        if (key === 'company' || key === 'companyname') return 'GoFox'
+        if (key === 'company' || key === 'companyname') return m.company_name || ''
+        if (key === 'phone') return m.phone || ''
         if (fallback !== undefined && fallback.trim() !== '') return fallback.trim()
-        return firstName
+        return ''
       })
     }
 
     let subject = interpolateVars(String(campaign.subject || campaign.name || 'Update from GoFox'))
     let content = interpolateVars(String(campaign.body_html || campaign.content || campaign.subject || ''))
+    const previewText = interpolateVars(String(campaign.preview_text || '')).trim()
 
     // Wrap links with click tracking records in email_tracking_links
     const linksToInsert: { id: string; trackingId: string; url: string }[] = []
@@ -1036,13 +1051,19 @@ export async function sendCampaign(
 
     // Inject transparent open tracking pixel with public URL resolution
     const openPixel = `<img src="${publicBase}/api/email-tracking/open/${recipientTrackingId}" width="1" height="1" style="display:none;width:1px;height:1px;opacity:0" alt="" />`
-    const fullHtml = `<div>${trackableContent}</div>${unsubFooter}${openPixel}`
+    const escapedPreview = previewText.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
+    const previewMarkup = escapedPreview
+      ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapedPreview}</div>`
+      : ''
+    const fullHtml = `${previewMarkup}<div>${trackableContent}</div>${unsubFooter}${openPixel}`
 
     let recipientStatus = 'delivered'
     if (channel === 'email' && gmailConnected) {
       try {
         await sendGmail(env, orgId, {
           to: m.email!,
+          fromName: sender || undefined,
+          replyTo: replyTo || undefined,
           subject,
           html: fullHtml,
         })
@@ -1052,8 +1073,6 @@ export async function sendCampaign(
         failedCount++
         recipientStatus = 'failed'
       }
-    } else {
-      sentSuccess++
     }
 
     try {

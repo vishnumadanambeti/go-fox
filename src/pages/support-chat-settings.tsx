@@ -1,48 +1,8 @@
 import { useEffect, useState } from 'react'
-import {
-  AlertCircle,
-  AlertTriangle,
-  Bot,
-  Check,
-  CheckCircle2,
-  Clock,
-  Code2,
-  Copy,
-  ExternalLink,
-  Eye,
-  FileCode,
-  Globe,
-  Headphones,
-  Info,
-  Layers,
-  Lock,
-  MessageCircle,
-  MessageSquare,
-  Moon,
-  Palette,
-  Play,
-  Plus,
-  RefreshCw,
-  Save,
-  Send,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Sliders,
-  Smartphone,
-  Sparkles,
-  Trash2,
-  Undo2,
-  Upload,
-  UserCheck,
-  Users,
-  Volume2,
-  Webhook,
-  Zap,
-} from 'lucide-react'
+import { AlertCircle, AlertTriangle, Bot, Check, CheckCircle2, Clock, Code2, Copy, Eye, Globe, Layers, MessageCircle, MessageSquare, Palette, Play, Plus, RefreshCw, Save, Send, ShieldCheck, Sparkles, Trash2, Undo2, Users, Volume2, Webhook, Zap } from 'lucide-react'
 import { get, post } from '../lib/api'
 import { useApp } from '../lib/app-context'
-import { Button, Card, Modal, Spinner } from '../components/ui'
+import { Button, Card, Spinner } from '../components/ui'
 
 export interface LiveChatConfig {
   enabled: boolean

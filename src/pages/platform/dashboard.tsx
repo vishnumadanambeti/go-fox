@@ -1,31 +1,8 @@
-import { useEffect, useState, useMemo } from 'react'
-import {
-  Building2,
-  Users,
-  CreditCard,
-  TrendingUp,
-  Activity,
-  AlertTriangle,
-  DollarSign,
-  ArrowUpRight,
-  ArrowDownRight,
-  BarChart3,
-  PieChart,
-  Calendar,
-  Download,
-  Filter,
-  Layers,
-  Sparkles,
-  ShieldCheck,
-  CheckCircle2,
-  ArrowRight,
-  Cpu,
-} from 'lucide-react'
-import { get } from '../../lib/api'
+
+import { Building2, Users, CreditCard, TrendingUp, Activity, AlertTriangle, DollarSign, ArrowUpRight, Calendar, Download, Sparkles, ArrowRight } from 'lucide-react'
 import { useFetch, useApp } from '../../lib/app-context'
 import { useNavigate } from '../../lib/router'
-import { Card, CardHeader, Button, Badge, Spinner, EmptyState, cx } from '../../components/ui'
-import { money } from '../../lib/format'
+import { Card, Button, Spinner, EmptyState, cx } from '../../components/ui'
 
 export function PlatformDashboardPage() {
   const navigate = useNavigate()
@@ -299,19 +276,7 @@ export function PlatformDashboardPage() {
   )
 }
 
-function KpiCard({ label, value, icon: Icon, trend, trendUp, color }: any) {
-  const colorClasses = {
-    indigo: 'bg-indigo-50 border-indigo-200 text-indigo-700',
-    emerald: 'bg-emerald-50 border-emerald-200 text-emerald-700',
-    amber: 'bg-amber-50 border-amber-200 text-amber-700',
-    blue: 'bg-blue-50 border-blue-200 text-blue-700',
-    green: 'bg-emerald-50 border-emerald-200 text-emerald-700',
-    purple: 'bg-purple-50 border-purple-200 text-purple-700',
-    sky: 'bg-sky-50 border-sky-200 text-sky-700',
-    red: 'bg-rose-50 border-rose-200 text-rose-700',
-  }
-
-  const colorClass = colorClasses[color as keyof typeof colorClasses] || colorClasses.indigo
+function KpiCard({ label, value, icon: Icon, trend, trendUp }: any) {
 
   return (
     <Card className="border-[#E5EAF1] bg-white p-5 shadow-xs hover:shadow-sm transition-shadow">

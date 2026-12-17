@@ -502,7 +502,7 @@ export const COMMERCIAL_PLANS: Record<string, CommercialPlan> = {
     tier: 'elite',
     name: 'Elite',
     slug: 'elite',
-    headline: 'Enterprise-grade capacity, dedicated account manager, and SOC-2 compliance.',
+    headline: 'Higher capacity with a dedicated account manager; availability terms are confirmed by agreement.',
     pricing: {
       monthly: 79.99,
       yearly: 71.99,

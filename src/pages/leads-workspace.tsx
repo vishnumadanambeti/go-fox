@@ -1,36 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  ArrowDown,
-  ArrowUp,
-  Briefcase,
-  Check,
-  ChevronDown,
-  Download,
-  Edit3,
-  ExternalLink,
-  Filter,
-  GitBranch,
-  GripVertical,
-  LayoutGrid,
-  List as ListIcon,
-  Lock,
-  Mail,
-  Phone,
-  Plus,
-  RefreshCw,
-  SlidersHorizontal,
-  Sparkles,
-  Star,
-  Trash2,
-  UserPlus,
-  X,
-  Zap,
-} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, Briefcase, Edit3, Filter, GitBranch, LayoutGrid, List as ListIcon, Lock, Mail, Phone, Plus, RefreshCw, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { DragDropProvider, useDraggable, useDroppable } from '@dnd-kit/react'
 import { del, get, patch, post, put, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { Link, useNavigate } from '../lib/router'
-import { Avatar, BrandCheckbox, Button, Drawer, EmptyState, Modal, Spinner, StatusBadge, cx } from '../components/ui'
+import { BrandCheckbox, Button, Drawer, EmptyState, Modal, Spinner, StatusBadge, cx } from '../components/ui'
 import { AddLeadDrawer } from './crm'
 
 type LeadStage = {
@@ -227,7 +201,7 @@ export function LeadsWorkspace() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [sortBy, setSortBy] = useState<'created_at' | 'score' | 'first_name'>('created_at')
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [sortDir] = useState<'asc' | 'desc'>('desc')
   const [datePreset, setDatePreset] = useState('all')
   const [page, setPage] = useState(1)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -255,7 +229,6 @@ export function LeadsWorkspace() {
   // Automation state
   const [autoRules, setAutoRules] = useState<Record<string, any> | null>(null)
   const [autoBusy, setAutoBusy] = useState(false)
-  const [addChannelOpen, setAddChannelOpen] = useState<'convert' | 'promote' | null>(null)
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -304,7 +277,6 @@ export function LeadsWorkspace() {
   }, [automationOpen])
 
   const leads = leadsData?.rows ?? []
-  const totalLeads = leadsData?.total ?? 0
   const stages = useMemo(
     () => (stagesData?.stages ?? []).filter((s) => Number(s.is_active) === 1),
     [stagesData],
@@ -913,7 +885,7 @@ export function LeadsWorkspace() {
                     className={cx(
                       'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold cursor-pointer',
                       st.is_active ? 'bg-orange-50 text-[#FF5A1F]' : 'bg-surface-2 text-muted',
-                      st.is_system && 'opacity-70 cursor-not-allowed',
+                      Boolean(st.is_system) && 'opacity-70 cursor-not-allowed',
                     )}
                   >
                     <span>{st.is_active ? 'Active' : 'Inactive'}</span>

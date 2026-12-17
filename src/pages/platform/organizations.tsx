@@ -1,30 +1,11 @@
 import { useState } from 'react'
-import {
-  Building2,
-  Search,
-  Filter,
-  Eye,
-  Edit,
-  ShieldAlert,
-  CheckCircle,
-  XCircle,
-  Download,
-  UserPlus,
-  Plus,
-  X,
-  CreditCard,
-  Users,
-  HardDrive,
-  Calendar,
-} from 'lucide-react'
-import { get, post, patch, del, type Row } from '../../lib/api'
+import { Building2, Search, Eye, ShieldAlert, CheckCircle, Download, Plus } from 'lucide-react'
+import { post, patch, type Row } from '../../lib/api'
 import { useFetch, useApp } from '../../lib/app-context'
-import { useNavigate } from '../../lib/router'
-import { Card, Button, Badge, Spinner, EmptyState, StatusBadge, Modal, FormRow, cx } from '../../components/ui'
+import { Card, Button, Spinner, EmptyState, Modal, cx } from '../../components/ui'
 import { formatDate } from '../../lib/format'
 
 export function PlatformOrganizationsPage() {
-  const navigate = useNavigate()
   const { toast } = useApp()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')

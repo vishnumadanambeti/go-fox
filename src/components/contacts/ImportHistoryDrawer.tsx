@@ -1,18 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  X,
-  History,
-  RefreshCw,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  Clock,
-  Download,
-  FileSpreadsheet,
-  ChevronRight,
-  User,
-} from 'lucide-react'
+import { X, History, RefreshCw, CheckCircle2, AlertTriangle, XCircle, Clock, Download, FileSpreadsheet, User } from 'lucide-react'
 import { Button, cx, Modal, Spinner } from '../ui'
 import { formatDateTime } from '../../lib/format'
 
@@ -49,7 +37,7 @@ export function ImportHistoryDrawer({
     try {
       const res = await fetch('/api/import-history')
       if (res.ok) {
-        const json = await res.json()
+        const json = (await res.json()) as { data?: ImportRecord[] }
         setHistory(json.data ?? [])
       }
     } catch {
@@ -230,7 +218,6 @@ export function ImportHistoryDrawer({
           open={Boolean(selectedRecord)}
           onClose={() => setSelectedRecord(null)}
           title={`Import Details: ${selectedRecord.file_name}`}
-          size="md"
         >
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 text-[12px]">

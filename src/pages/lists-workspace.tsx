@@ -1,19 +1,6 @@
 import React, { useMemo, useState } from 'react'
-import {
-  Copy,
-  Edit3,
-  Eye,
-  FolderPlus,
-  Layers,
-  Plus,
-  RefreshCw,
-  Search,
-  Sparkles,
-  Tag,
-  Trash2,
-  Users,
-} from 'lucide-react'
-import { del, get, patch, post, type Row } from '../lib/api'
+import { Copy, Edit3, Eye, FolderPlus, Layers, Plus, RefreshCw, Search, Sparkles, Tag, Trash2 } from 'lucide-react'
+import { del, patch, post, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { Link, useNavigate } from '../lib/router'
 import { formatDate } from '../lib/format'

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Search, Mail, CheckCircle2, Copy, Sparkles, AlertCircle } from 'lucide-react'
+import { Copy, Sparkles } from 'lucide-react'
 import { Modal, Button, cx } from '../ui'
 import { post } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
@@ -69,7 +69,7 @@ export function EmailDiscoveryModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Enterprise Email Discovery & Validation" size="md">
+    <Modal open={open} onClose={onClose} title="Enterprise Email Discovery & Validation" wide>
       <div className="space-y-4">
         <p className="text-[12.5px] text-muted">
           Generate and verify corporate email address permutations based on target company MX records and deliverability patterns.
@@ -167,8 +167,8 @@ export function EmailDiscoveryModal({
                     </button>
                     {onSelectEmail && (
                       <Button
-                        size="xs"
-                        variant="secondary"
+                        size="sm"
+                        variant="default"
                         onClick={() => {
                           onSelectEmail(perm.email)
                           onClose()

@@ -8,7 +8,8 @@
     "build": "vite build && node scripts/postbuild.mjs",
     "test": "vitest run",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "preflight": "node scripts/preflight-check.mjs"
   },
   "dependencies": {
     "@dnd-kit/helpers": "^0.5.3",

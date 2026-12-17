@@ -1,27 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  AlertTriangle,
-  Building2,
-  Check,
-  Copy,
-  FileText,
-  Info,
-  Layers,
-  LayoutGrid,
-  Palette,
-  Plug,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-  Sliders,
-  Sparkles,
-  Sun,
-  Upload,
-  User,
-  UserPlus,
-  Wallet,
-} from 'lucide-react'
+import { AlertTriangle, Building2, Check, Copy, FileText, Info, LayoutGrid, Palette, Plug, RefreshCw, Search, ShieldCheck, Sliders, Upload, User, UserPlus, Wallet } from 'lucide-react'
 import { get, patch, post, del, type Row } from '../lib/api'
 import { useApp, useFetch } from '../lib/app-context'
 import { formatDateTime, initials, titleCase } from '../lib/format'
@@ -125,7 +103,7 @@ export function AccountSettingsPage() {
                 { label: 'User Seats', key: 'users' },
                 { label: 'Storage', key: 'storage_mb', unit: 'MB' },
               ].map(({ label, key, unit }) => {
-                const u = entitlements.data.usage[key]
+                const u = entitlements.data?.usage[key]
                 if (!u) return null
                 return (
                   <div key={key} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
@@ -297,7 +275,7 @@ export function AccountSettingsPage() {
               if (!invite.email.trim()) return
               setInviteSubmitting(true)
               try {
-                const result = await post<{ delivery: string; message: string }>('/api/invitations', invite)
+                await post<{ delivery: string; message: string }>('/api/invitations', invite)
                 toast(`Invitation created for ${invite.email}`, 'good')
                 setInviteOpen(false)
                 setInvite({ email: '', role: 'sales' })
@@ -2064,8 +2042,8 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
 }
 
 
-function MiniAppPreview({ preset, isSelected }: { preset: (typeof THEME_PRESETS)[number]; isSelected: boolean }) {
-  const isDark = preset.darkDefault
+export function MiniAppPreview({ preset, isSelected: _isSelected }: { preset: (typeof THEME_PRESETS)[number]; isSelected: boolean }) {
+  const isDark = preset.isDark
   const bgCanvas = preset.bgCanvas
   const bgSurface = preset.bgSurface
   const bgSidebar = preset.bgSidebar
@@ -2118,7 +2096,7 @@ function MiniAppPreview({ preset, isSelected }: { preset: (typeof THEME_PRESETS)
               <div className="w-4 h-0.5 rounded-xs bg-black/20 dark:bg-white/30" />
               <div className="size-1 rounded-full" style={{ backgroundColor: accent }} />
             </div>
-            <div className="w-7 h-1.5 rounded-xs mt-1" style={{ backgroundColor: isDark ? '#ffffff' : preset.navyColor }} />
+            <div className="w-7 h-1.5 rounded-xs mt-1" style={{ backgroundColor: isDark ? '#ffffff' : preset.textPrimary }} />
             <div className="w-full h-1 mt-1 rounded-xs" style={{ backgroundColor: `${accent}25` }}>
               <div className="w-2/3 h-full rounded-xs" style={{ backgroundColor: accent }} />
             </div>
@@ -2132,7 +2110,7 @@ function MiniAppPreview({ preset, isSelected }: { preset: (typeof THEME_PRESETS)
               <div className="w-4 h-0.5 rounded-xs bg-black/20 dark:bg-white/30" />
               <div className="size-1 rounded-full bg-emerald-500" />
             </div>
-            <div className="w-6 h-1.5 rounded-xs mt-1" style={{ backgroundColor: isDark ? '#ffffff' : preset.navyColor }} />
+            <div className="w-6 h-1.5 rounded-xs mt-1" style={{ backgroundColor: isDark ? '#ffffff' : preset.textPrimary }} />
             <div className="w-full h-1 mt-1 rounded-xs bg-emerald-500/20">
               <div className="w-4/5 h-full rounded-xs bg-emerald-500" />
             </div>

@@ -68,7 +68,7 @@ function TemplateThumb({ html }: { html: string }) {
   const document = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
     html,body{margin:0;padding:0;background:#fff}
     body{padding:28px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#172B4D;font-size:15px;line-height:1.6}
-    img{max-width:100%;height:auto}a{color:#D52B61}
+    img{max-width:100%;height:auto}a{color:#F97316}
     table{max-width:100%}
   </style></head><body>${html || '<p style="color:#718096">No content yet</p>'}</body></html>`
   return (
@@ -433,17 +433,17 @@ export function EmailStudioPage() {
   if (error) return <ErrorState message={error.message} onRetry={reload} />
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#F5F5F3] text-[#213343]">
+    <div className="gx-nutshell-workspace flex h-full min-h-0 flex-col bg-[#F8FAFC] text-[#0F172A]">
       {/* ---------------------------------------------------------------- SCREEN 1: STICKY TOP BAR */}
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-5 border-b border-[#EAEAE7] bg-white px-6 shadow-[0_1px_3px_rgba(20,45,78,0.04)]">
+      <header className="foxy-banner sticky top-0 z-30 flex h-16 items-center justify-between gap-5 border-b border-orange-100/80 px-6 shadow-[0_1px_3px_rgba(20,45,78,0.04)]">
         {/* Left: Branding & Studio Title */}
         <div className="flex shrink-0 items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-[#171717] text-white">
-            <Mail size={17} className="text-[#D52B61]" />
+          <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-xs">
+            <Mail size={17} />
           </div>
           <div>
-            <h1 className="text-[17px] font-semibold tracking-tight text-[#171717]">Email Studio</h1>
-            <p className="text-[12px] text-[#777777]">Marketing <span className="px-1 text-[#A7B4C2]">/</span> Templates</p>
+            <h1 className="font-display text-[19px] font-bold tracking-tight text-[#0F172A]">Email Studio</h1>
+            <p className="text-[12px] text-[#64748B]">Marketing <span className="px-1 text-[#94A3B8]">/</span> Templates</p>
           </div>
         </div>
 
@@ -454,7 +454,7 @@ export function EmailStudioPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search templates, subjects, or categories"
-            className="h-10 w-full rounded-xl border border-[#EAEAE7] bg-[#F5F5F3] pl-9 pr-3 text-[13px] text-[#213343] placeholder:text-[#718096] transition focus:border-[#D52B61] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D52B61]/15"
+            className="h-10 w-full rounded-xl border border-[#EAEAE7] bg-[#F5F5F3] pl-9 pr-3 text-[13px] text-[#213343] placeholder:text-[#718096] transition focus:border-[#F97316] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#F97316]/15"
           />
         </div>
 
@@ -462,7 +462,7 @@ export function EmailStudioPage() {
         <div className="flex shrink-0 items-center gap-2">
           <button
             onClick={() => setImportModalOpen(true)}
-            className="flex h-10 items-center gap-2 rounded-xl border border-[#EAEAE7] bg-white px-3.5 text-[13px] font-medium text-[#213343] transition hover:border-[#D52B61]/50 hover:bg-[#F5F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
+            className="flex h-10 items-center gap-2 rounded-xl border border-[#EAEAE7] bg-white px-3.5 text-[13px] font-medium text-[#213343] transition hover:border-[#F97316]/50 hover:bg-[#F5F5F3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/25"
             title="Import custom HTML email"
           >
             <Upload size={15} className="text-[#777777]" />
@@ -471,7 +471,7 @@ export function EmailStudioPage() {
 
           <Link
             to="/marketing/email-analytics"
-            className="flex h-10 items-center gap-1.5 rounded-xl border border-[#EAEAE7] bg-white px-3.5 text-[12.5px] font-semibold text-[#213343] transition hover:border-[#D52B61] hover:text-[#D52B61]"
+            className="flex h-10 items-center gap-1.5 rounded-xl border border-[#EAEAE7] bg-white px-3.5 text-[12.5px] font-semibold text-[#213343] transition hover:border-[#F97316] hover:text-[#F97316]"
             title="View Email Analytics Dashboard"
           >
             <BarChart2 size={15} />
@@ -480,7 +480,7 @@ export function EmailStudioPage() {
 
           <button
             onClick={() => setHelpModalOpen(true)}
-            className="flex size-10 items-center justify-center rounded-xl border border-[#EAEAE7] bg-white text-[#777777] transition hover:bg-[#F5F5F3] hover:text-[#213343] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
+            className="flex size-10 items-center justify-center rounded-xl border border-[#EAEAE7] bg-white text-[#777777] transition hover:bg-[#F5F5F3] hover:text-[#213343] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/25"
             title="Help & Shortcuts"
           >
             <HelpCircle size={16} />
@@ -489,7 +489,7 @@ export function EmailStudioPage() {
           <button
             onClick={() => void handleCreateBlank()}
             disabled={creating}
-            className="flex h-10 items-center gap-2 rounded-xl bg-[#D52B61] px-4 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#B82352] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/35 focus-visible:ring-offset-2 disabled:opacity-50"
+            className="flex h-10 items-center gap-2 rounded-xl bg-[#F97316] px-4 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#EA580C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/35 focus-visible:ring-offset-2 disabled:opacity-50"
           >
             <Plus size={16} />
             <span>Create email</span>
@@ -519,7 +519,7 @@ export function EmailStudioPage() {
             ) : null}
             <button
               onClick={() => reload()}
-              className="flex size-9 items-center justify-center rounded-xl border border-[#EAEAE7] text-[#777777] transition hover:bg-[#F5F5F3] hover:text-[#213343] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
+              className="flex size-9 items-center justify-center rounded-xl border border-[#EAEAE7] text-[#777777] transition hover:bg-[#F5F5F3] hover:text-[#213343] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/25"
               title="Refresh templates"
             >
               <RefreshCw size={15} />
@@ -533,15 +533,15 @@ export function EmailStudioPage() {
             type="button"
             onClick={() => void handleCreateBlank()}
             disabled={creating}
-            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#D52B61]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25 disabled:opacity-50"
+            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#F97316]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/25 disabled:opacity-50"
           >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#EEF4FF] text-[#D52B61]">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#FFF7ED] text-[#F97316]">
               <Layout size={18} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#D52B61]">Start from scratch</h3>
-                <span className="rounded bg-[#EEF4FF] px-1.5 py-0.5 text-[10px] font-medium text-[#D52B61]">Visual editor</span>
+                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#F97316]">Start from scratch</h3>
+                <span className="rounded bg-[#EEF4FF] px-1.5 py-0.5 text-[10px] font-medium text-[#F97316]">Visual editor</span>
               </div>
               <p className="mt-1 text-[12px] leading-snug text-[#777777]">
                 Build with reusable content blocks and responsive previews.
@@ -553,14 +553,14 @@ export function EmailStudioPage() {
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#D52B61]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
+            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#F97316]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/25"
           >
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#EAF7F6] text-[#D52B61]">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#EAF7F6] text-[#F97316]">
               <Layers size={18} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#D52B61]">Your email designs</h3>
+                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#F97316]">Your email designs</h3>
                 <span className="rounded bg-[#EAF7F6] px-1.5 py-0.5 text-[10px] font-medium text-[#267F7D]">Workspace</span>
               </div>
               <p className="mt-1 text-[12px] leading-snug text-[#777777]">
@@ -573,14 +573,14 @@ export function EmailStudioPage() {
           <button
             type="button"
             onClick={() => setImportModalOpen(true)}
-            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#D52B61]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25"
+            className="group flex items-start gap-3 rounded-xl border border-[#EAEAE7] bg-white p-3.5 text-left transition hover:border-[#F97316]/60 hover:bg-[#F8FAFF] hover:shadow-[0_3px_10px_rgba(20,45,78,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/25"
           >
             <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] bg-[#F0F3F8] text-[#777777]">
               <Code2 size={18} />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#D52B61]">Import HTML</h3>
+                <h3 className="text-[14px] font-semibold text-[#171717] group-hover:text-[#F97316]">Import HTML</h3>
                 <span className="rounded bg-[#F0F3F8] px-1.5 py-0.5 text-[10px] font-medium text-[#777777]">Custom code</span>
               </div>
               <p className="mt-1 text-[12px] leading-snug text-[#777777]">
@@ -612,18 +612,18 @@ export function EmailStudioPage() {
                   aria-pressed={active}
                   onClick={() => setActiveTab(id as StudioTab)}
                   className={cx(
-                    'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D52B61]/25',
+                    'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]/25',
                     active
-                      ? 'bg-[#EEF4FF] font-semibold text-[#D52B61]'
+                      ? 'bg-[#EEF4FF] font-semibold text-[#F97316]'
                       : 'text-[#777777] hover:bg-[#F5F5F3] hover:text-[#213343]'
                   )}
                 >
-                  <Icon size={16} className={active ? 'text-[#D52B61]' : 'text-[#718096]'} />
+                  <Icon size={16} className={active ? 'text-[#F97316]' : 'text-[#718096]'} />
                   <span className="min-w-0 flex-1 truncate">{label}</span>
                   <span
                     className={cx(
                       'rounded-full px-2 py-0.5 text-[10px] tabular-nums',
-                      active ? 'bg-white text-[#D52B61]' : 'bg-[#F0F3F8] text-[#718096]'
+                      active ? 'bg-white text-[#F97316]' : 'bg-[#F0F3F8] text-[#718096]'
                     )}
                   >
                     {count}
@@ -654,7 +654,7 @@ export function EmailStudioPage() {
                   className={cx(
                     'flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-[12.5px] font-medium transition',
                     active
-                      ? 'bg-blue-50/80 text-[#D52B61] font-semibold'
+                      ? 'bg-blue-50/80 text-[#F97316] font-semibold'
                       : 'text-[#718096] hover:bg-[#F7F9FC] hover:text-[#172B4D]'
                   )}
                 >
@@ -662,7 +662,7 @@ export function EmailStudioPage() {
                   <span
                     className={cx(
                       'rounded-full px-1.5 py-0.2 text-[10.5px]',
-                      active ? 'bg-[#D52B61] text-white' : 'bg-[#E5EAF1] text-[#718096]'
+                      active ? 'bg-[#F97316] text-white' : 'bg-[#E5EAF1] text-[#718096]'
                     )}
                   >
                     {tab.count}
@@ -680,7 +680,7 @@ export function EmailStudioPage() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="rounded-[6px] border border-[#E5EAF1] bg-[#FFFFFF] px-2 py-1 text-[11.5px] text-[#172B4D] focus:border-[#D52B61] focus:outline-none"
+                  className="rounded-[6px] border border-[#E5EAF1] bg-[#FFFFFF] px-2 py-1 text-[11.5px] text-[#172B4D] focus:border-[#F97316] focus:outline-none"
                 >
                   <option value="newest">Newest</option>
                   <option value="popular">Premium first</option>
@@ -694,7 +694,7 @@ export function EmailStudioPage() {
                 onClick={() => setViewLayout('grid')}
                 className={cx(
                   'rounded-[4px] p-1.5 text-[#718096] transition',
-                  viewLayout === 'grid' && 'bg-[#FFFFFF] text-[#D52B61] shadow-xs'
+                  viewLayout === 'grid' && 'bg-[#FFFFFF] text-[#F97316] shadow-xs'
                 )}
                 title="Grid view"
               >
@@ -704,7 +704,7 @@ export function EmailStudioPage() {
                 onClick={() => setViewLayout('table')}
                 className={cx(
                   'rounded-[4px] p-1.5 text-[#718096] transition',
-                  viewLayout === 'table' && 'bg-[#FFFFFF] text-[#D52B61] shadow-xs'
+                  viewLayout === 'table' && 'bg-[#FFFFFF] text-[#F97316] shadow-xs'
                 )}
                 title="Table view"
               >
@@ -727,7 +727,7 @@ export function EmailStudioPage() {
                   'rounded-full px-2.5 py-0.5 text-[11.5px] font-medium transition whitespace-nowrap',
                   active
                     ? 'bg-[#171717] text-[#FFFFFF]'
-                    : 'bg-[#FFFFFF] border border-[#E5EAF1] text-[#718096] hover:border-[#D52B61] hover:text-[#D52B61]'
+                    : 'bg-[#FFFFFF] border border-[#E5EAF1] text-[#718096] hover:border-[#F97316] hover:text-[#F97316]'
                 )}
               >
                 {cat}
@@ -760,7 +760,7 @@ export function EmailStudioPage() {
                 <p className="text-[12px] text-[#718096] mt-1">Try selecting a different category or clearing search terms.</p>
                 <button
                   onClick={() => { setSelectedCategory('All'); setQuery('') }}
-                  className="mt-3 text-[12px] font-medium text-[#D52B61] hover:underline"
+                  className="mt-3 text-[12px] font-medium text-[#F97316] hover:underline"
                 >
                   Reset all filters
                 </button>
@@ -806,7 +806,7 @@ export function EmailStudioPage() {
                             type="button"
                             onClick={() => void handleUsePreset(preset)}
                             disabled={busy === preset.slug}
-                            className="rounded-[6px] bg-[#D52B61] px-3.5 py-1.5 text-[11.5px] font-medium text-[#FFFFFF] shadow-sm hover:bg-[#B82352] transition disabled:opacity-50"
+                            className="rounded-[6px] bg-[#F97316] px-3.5 py-1.5 text-[11.5px] font-medium text-[#FFFFFF] shadow-sm hover:bg-[#EA580C] transition disabled:opacity-50"
                           >
                             {busy === preset.slug ? 'Loading...' : 'Use Template'}
                           </button>
@@ -829,7 +829,7 @@ export function EmailStudioPage() {
                           <button
                             type="button"
                             onClick={() => void handleUsePreset(preset)}
-                            className="font-medium text-[#D52B61] hover:underline"
+                            className="font-medium text-[#F97316] hover:underline"
                           >
                             Customize →
                           </button>
@@ -865,7 +865,7 @@ export function EmailStudioPage() {
                 <div className="mt-4 flex items-center gap-2">
                   <button
                     onClick={() => void handleCreateBlank()}
-                    className="rounded-[6px] bg-[#D52B61] px-3.5 py-1.5 text-[12px] font-medium text-white shadow-sm hover:bg-[#B82352]"
+                    className="rounded-[6px] bg-[#F97316] px-3.5 py-1.5 text-[12px] font-medium text-white shadow-sm hover:bg-[#EA580C]"
                   >
                     Start from scratch
                   </button>
@@ -926,7 +926,7 @@ export function EmailStudioPage() {
                               addRecent(id)
                               navigate(`/marketing/emails/${id}/edit`)
                             }}
-                            className="rounded-[6px] bg-[#D52B61] px-3.5 py-1.5 text-[11.5px] font-medium text-[#FFFFFF] shadow-sm hover:bg-[#B82352] transition"
+                            className="rounded-[6px] bg-[#F97316] px-3.5 py-1.5 text-[11.5px] font-medium text-[#FFFFFF] shadow-sm hover:bg-[#EA580C] transition"
                           >
                             Edit
                           </button>
@@ -942,7 +942,7 @@ export function EmailStudioPage() {
                                 addRecent(id)
                                 navigate(`/marketing/emails/${id}/edit`)
                               }}
-                              className="text-[13px] font-semibold text-[#171717] hover:text-[#D52B61] cursor-pointer truncate"
+                              className="text-[13px] font-semibold text-[#171717] hover:text-[#F97316] cursor-pointer truncate"
                               title={String(row.name ?? '')}
                             >
                               {String(row.name ?? 'Untitled email')}
@@ -1010,7 +1010,7 @@ export function EmailStudioPage() {
                                 addRecent(id)
                                 navigate(`/marketing/emails/${id}/edit`)
                               }}
-                              className="cursor-pointer hover:text-[#D52B61]"
+                              className="cursor-pointer hover:text-[#F97316]"
                             >
                               {String(row.name ?? 'Untitled')}
                             </div>
@@ -1045,7 +1045,7 @@ export function EmailStudioPage() {
                                   addRecent(id)
                                   navigate(`/marketing/emails/${id}/edit`)
                                 }}
-                                className="rounded-[6px] bg-[#D52B61] px-3 py-1 text-[11.5px] font-medium text-white hover:bg-[#B82352] transition"
+                                className="rounded-[6px] bg-[#F97316] px-3 py-1 text-[11.5px] font-medium text-white hover:bg-[#EA580C] transition"
                               >
                                 Edit
                               </button>
@@ -1092,7 +1092,7 @@ export function EmailStudioPage() {
                 onClick={() => setPreviewMobile(false)}
                 className={cx(
                   'flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-[11.5px] font-medium text-[#718096] transition',
-                  !previewMobile && 'bg-white text-[#D52B61] shadow-xs'
+                  !previewMobile && 'bg-white text-[#F97316] shadow-xs'
                 )}
               >
                 <Monitor size={13} />
@@ -1102,7 +1102,7 @@ export function EmailStudioPage() {
                 onClick={() => setPreviewMobile(true)}
                 className={cx(
                   'flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 text-[11.5px] font-medium text-[#718096] transition',
-                  previewMobile && 'bg-white text-[#D52B61] shadow-xs'
+                  previewMobile && 'bg-white text-[#F97316] shadow-xs'
                 )}
               >
                 <Smartphone size={13} />
@@ -1123,7 +1123,7 @@ export function EmailStudioPage() {
                       void handleUsePreset(preset)
                     }
                   }}
-                  className="rounded-[6px] bg-[#D52B61] px-4 py-1.5 text-[12px] font-medium text-white shadow-sm hover:bg-[#B82352] transition"
+                  className="rounded-[6px] bg-[#F97316] px-4 py-1.5 text-[12px] font-medium text-white shadow-sm hover:bg-[#EA580C] transition"
                 >
                   Use this template
                 </button>
@@ -1176,7 +1176,7 @@ export function EmailStudioPage() {
             <button
               onClick={() => void handleImportHtml()}
               disabled={creating || !importHtmlContent.trim()}
-              className="rounded-[6px] bg-[#D52B61] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#B82352] transition disabled:opacity-50"
+              className="rounded-[6px] bg-[#F97316] px-4 py-1.5 text-[12px] font-medium text-white hover:bg-[#EA580C] transition disabled:opacity-50"
             >
               {creating ? 'Importing...' : 'Import into Visual Builder'}
             </button>
@@ -1190,14 +1190,14 @@ export function EmailStudioPage() {
               value={importTemplateName}
               onChange={(e) => setImportTemplateName(e.target.value)}
               placeholder="e.g. Q4 Executive Product Announcement"
-              className="w-full rounded-[6px] border border-[#E5EAF1] bg-white px-3 py-1.5 text-[12.5px] text-[#172B4D] focus:border-[#D52B61] focus:outline-none"
+              className="w-full rounded-[6px] border border-[#E5EAF1] bg-white px-3 py-1.5 text-[12.5px] text-[#172B4D] focus:border-[#F97316] focus:outline-none"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-[12px] font-semibold text-[#171717]">HTML Code</label>
-              <label className="cursor-pointer text-[11.5px] font-medium text-[#D52B61] hover:underline flex items-center gap-1">
+              <label className="cursor-pointer text-[11.5px] font-medium text-[#F97316] hover:underline flex items-center gap-1">
                 <FileCode size={13} />
                 <span>Upload .html file</span>
                 <input
@@ -1228,7 +1228,7 @@ export function EmailStudioPage() {
               onChange={(e) => setImportHtmlContent(e.target.value)}
               placeholder="Paste raw responsive email HTML here (e.g. <table>...</table>)..."
               rows={12}
-              className="w-full rounded-[6px] border border-[#E5EAF1] bg-[#0F172A] p-3 font-mono text-[11.5px] leading-relaxed text-[#F8FAFC] focus:border-[#D52B61] focus:outline-none"
+              className="w-full rounded-[6px] border border-[#E5EAF1] bg-[#0F172A] p-3 font-mono text-[11.5px] leading-relaxed text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
             />
           </div>
           <p className="text-[12px] text-[#777777]">
@@ -1299,11 +1299,11 @@ export function EmailStudioPage() {
               Merge tags automatically populate with recipient contact data upon campaign dispatch:
             </p>
             <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{firstName}}"}</span>
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{lastName}}"}</span>
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{email}}"}</span>
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{company}}"}</span>
-              <span className="rounded bg-blue-50 border border-blue-100 text-[#D52B61] px-2 py-0.5">{"{{deal_name}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#F97316] px-2 py-0.5">{"{{firstName}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#F97316] px-2 py-0.5">{"{{lastName}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#F97316] px-2 py-0.5">{"{{email}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#F97316] px-2 py-0.5">{"{{company}}"}</span>
+              <span className="rounded bg-blue-50 border border-blue-100 text-[#F97316] px-2 py-0.5">{"{{deal_name}}"}</span>
             </div>
           </div>
         </div>

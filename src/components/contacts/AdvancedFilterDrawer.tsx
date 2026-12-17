@@ -1,17 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  X,
-  Filter,
-  Plus,
-  Trash2,
-  Bookmark,
-  Check,
-  RotateCcw,
-  Sparkles,
-  ChevronDown,
-  Layers,
-} from 'lucide-react'
+import { X, Filter, Plus, Trash2, Bookmark, Check, RotateCcw, Layers } from 'lucide-react'
 import { Button, cx, Modal } from '../ui'
 import { useApp } from '../../lib/app-context'
 import { post, del } from '../../lib/api'
@@ -150,7 +139,7 @@ export function AdvancedFilterDrawer({
     try {
       const res = await fetch('/api/contacts/saved-views')
       if (res.ok) {
-        const json = await res.json()
+        const json = (await res.json()) as { data?: { id: string; name: string; filter_config: string }[] }
         setSavedViews(json.data ?? [])
       }
     } catch {
@@ -341,7 +330,6 @@ export function AdvancedFilterDrawer({
         open={saveModalOpen}
         onClose={() => setSaveModalOpen(false)}
         title="Save Current Filter as View"
-        size="sm"
       >
         <div className="space-y-3.5">
           <p className="text-[12px] text-muted">

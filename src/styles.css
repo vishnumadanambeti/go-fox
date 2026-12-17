@@ -2,6 +2,26 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+[role='dialog'] {
+  background-color: #ffffff;
+  color: #0f172a;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8fafc;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+}
+
+.gx-nutshell-workspace input:not([type='checkbox']):not([type='radio']),
+.gx-nutshell-workspace select,
+.gx-nutshell-workspace textarea,
+[role='dialog'] input:not([type='checkbox']):not([type='radio']),
+[role='dialog'] select,
+[role='dialog'] textarea {
+  color: #0f172a;
+  background-color: #ffffff;
+}
+
 /* GoFox's warm, high-contrast workspace palette. */
 :root {
   --app-scale: 0.8;
@@ -848,8 +868,9 @@
   left: 50%;
   transform: translate(-50%, -50%);
   width: min(520px, calc(100vw - 32px));
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
   border-radius: 18px;
   box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.18), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
   animation: gx-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -1566,3 +1587,426 @@ html, body, #root, *, ::backdrop {
 
 
 
+
+/* ================================================================== GoFox Enterprise Kinetic Engine */
+.font-display { font-family: 'Fraunces', Georgia, 'Times New Roman', serif; }
+
+@keyframes gx-springIn {
+  0% { opacity: 0; transform: translateY(16px) scale(0.98); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.003); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes gx-floatCard {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-7px) rotate(1.2deg); }
+}
+@keyframes gx-floatCardAlt {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(6px) rotate(-1.2deg); }
+}
+@keyframes gx-orbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes gx-orbitSpinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes gx-sparkDraw {
+  0% { stroke-dashoffset: 180; opacity: 0.3; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes gx-sailAcross {
+  0% { transform: translate(160px, 0px) rotate(0deg); opacity: 0; }
+  8% { opacity: 1; }
+  30% { transform: translate(340px, -2px) rotate(1deg); }
+  65% { transform: translate(560px, 1px) rotate(-1deg); }
+  88% { opacity: 1; }
+  100% { transform: translate(780px, 0px) rotate(0.5deg); opacity: 0; }
+}
+@keyframes gx-sailDistant {
+  0% { transform: translate(860px, 0px); opacity: 0; }
+  10% { opacity: 0.75; }
+  90% { opacity: 0.75; }
+  100% { transform: translate(320px, 0px); opacity: 0; }
+}
+@keyframes gx-birdSoar {
+  0% { transform: translate(-40px, 12px) scale(0.9); opacity: 0; }
+  15% { opacity: 0.85; }
+  50% { transform: translate(260px, -16px) scale(1); }
+  85% { opacity: 0.85; }
+  100% { transform: translate(620px, -6px) scale(0.85); opacity: 0; }
+}
+@keyframes gx-beaconSweep {
+  0%, 100% { opacity: 0.15; transform: rotate(-18deg); }
+  50% { opacity: 0.55; transform: rotate(18deg); }
+}
+@keyframes gx-treeSway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(1.6deg); }
+}
+@keyframes gx-cloudDrift {
+  0% { transform: translateX(-80px); }
+  100% { transform: translateX(1260px); }
+}
+@keyframes gx-fireflyFloat {
+  0%, 100% { transform: translateY(0px) translateX(0px); opacity: 0.35; }
+  50% { transform: translateY(-12px) translateX(8px); opacity: 0.95; }
+}
+@keyframes gx-shimmerFlow {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes gx-checkStroke {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+.anim-view { animation: gx-springIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.anim-float { animation: gx-floatCard 4.6s ease-in-out infinite; transform-origin: center; }
+.anim-float-alt { animation: gx-floatCardAlt 5.2s ease-in-out infinite; transform-origin: center; }
+.anim-orbit { animation: gx-orbitSpin 28s linear infinite; transform-origin: 160px 102px; }
+.anim-orbit-rev { animation: gx-orbitSpinReverse 20s linear infinite; transform-origin: 160px 102px; }
+.anim-spark { stroke-dasharray: 180; animation: gx-sparkDraw 2.6s ease-out infinite alternate; }
+.anim-sail { animation: gx-sailAcross 18s linear infinite; }
+.anim-sail-far { animation: gx-sailDistant 26s linear infinite; }
+.anim-birds { animation: gx-birdSoar 16s ease-in-out infinite; }
+.anim-beacon { animation: gx-beaconSweep 6s ease-in-out infinite; transform-origin: 738px 110px; }
+.anim-sway { animation: gx-treeSway 5.5s ease-in-out infinite; transform-origin: bottom center; }
+.anim-cloud { animation: gx-cloudDrift 42s linear infinite; }
+.anim-firefly { animation: gx-fireflyFloat 4s ease-in-out infinite; }
+.anim-check { stroke-dasharray: 24; animation: gx-checkStroke 0.35s ease-out forwards; }
+
+.stagger { opacity: 0; animation: gx-springIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+.foxy-banner {
+  background: radial-gradient(circle at 85% 20%, rgba(251, 146, 60, 0.14), transparent 45%),
+              radial-gradient(circle at 15% 80%, rgba(56, 189, 248, 0.12), transparent 50%),
+              linear-gradient(125deg, #FFF7ED 0%, #F0F9FF 55%, #F0FDF4 100%);
+}
+
+.progress-foxy {
+  background: linear-gradient(90deg, #F97316 0%, #FB923C 50%, #F97316 100%);
+  background-size: 200% 100%;
+  animation: gx-shimmerFlow 2.5s linear infinite;
+}
+
+.card-foxy {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.card-foxy:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.10), 0 4px 12px -4px rgba(249, 115, 22, 0.14);
+  border-color: #FDBA74;
+}
+
+.kpi-glass {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.kpi-glass:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.08);
+}
+
+.btn-foxy {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-foxy:active { transform: scale(0.95); }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-view, .anim-float, .anim-float-alt, .anim-orbit, .anim-orbit-rev,
+  .anim-spark, .anim-sail, .anim-sail-far, .anim-birds, .anim-beacon,
+  .anim-sway, .anim-cloud, .anim-firefly, .anim-check, .stagger, .progress-foxy {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+}
+
+/* ================================================================== Unified Foxy Enterprise Workspace Theme */
+.gx-nutshell-workspace .gx-page-header {
+  background: radial-gradient(circle at 88% 18%, rgba(251, 146, 60, 0.12), transparent 44%),
+              radial-gradient(circle at 12% 82%, rgba(56, 189, 248, 0.10), transparent 48%),
+              linear-gradient(125deg, #FFF7ED 0%, #F8FAFC 55%, #F0FDF4 100%);
+  border-bottom: 1px solid rgba(254, 215, 170, 0.6);
+}
+
+.gx-nutshell-workspace .gx-page-header h1 {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.gx-nutshell-workspace .gx-card,
+.gx-nutshell-workspace .gx-kpi {
+  border-radius: 14px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.gx-nutshell-workspace .gx-card:hover,
+.gx-nutshell-workspace .gx-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(249, 115, 22, 0.12);
+  border-color: #fdba74;
+}
+
+.gx-nutshell-workspace .gx-btn {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.gx-nutshell-workspace .gx-btn:active {
+  transform: scale(0.96);
+}
+
+.gx-nutshell-workspace .gx-table thead th {
+  background-color: #f8fafc;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.gx-nutshell-workspace .gx-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.gx-nutshell-workspace .gx-table tbody tr:hover {
+  background-color: rgba(255, 247, 237, 0.45);
+}
+
+.gx-nutshell-workspace > div {
+  animation: gx-springIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gx-nutshell-workspace > div,
+  .gx-nutshell-workspace .gx-card,
+  .gx-nutshell-workspace .gx-kpi,
+  .gx-nutshell-workspace .gx-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.gx-nutshell-workspace h1:not(.gx-exec-h1) {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.02em;
+}
+
+/* Enforce unified light enterprise tokens inside .gx-nutshell-workspace even if .dark is on <html> */
+.gx-nutshell-workspace {
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8fafc;
+  --color-surface-3: #f1f5f9;
+  --color-raised: #ffffff;
+  --color-nav-active: #eef2ff;
+  --color-hover: #f8fafc;
+  --color-input: #ffffff;
+  --color-input-border: #cbd5e1;
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-faint: #94a3b8;
+  --color-accent: #f97316;
+  --color-accent-hover: #ea580c;
+  --color-accent-soft: #fff7ed;
+  --color-focus: #0f172a;
+  --shadow-card: 0 1px 3px 0 rgb(15 23 42 / 0.05), 0 1px 2px -1px rgb(15 23 42 / 0.03);
+  --shadow-card-hover: 0 12px 24px -10px rgb(15 23 42 / 0.08), 0 4px 10px -4px rgb(249 115 22 / 0.12);
+  color: #0f172a;
+  background-color: #ffffff;
+}
+
+.dark .gx-nutshell-workspace .gx-card,
+[data-theme="black"] .gx-nutshell-workspace .gx-card,
+.dark .gx-nutshell-workspace .gx-kpi,
+[data-theme="black"] .gx-nutshell-workspace .gx-kpi {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: #e2e8f0;
+}
+
+.dark .gx-nutshell-workspace .gx-btn:not(.gx-btn-primary):not(.gx-btn-danger),
+[data-theme="black"] .gx-nutshell-workspace .gx-btn:not(.gx-btn-primary):not(.gx-btn-danger) {
+  background-color: #ffffff;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.dark .gx-nutshell-workspace .gx-btn:not(.gx-btn-primary):not(.gx-btn-danger):hover,
+[data-theme="black"] .gx-nutshell-workspace .gx-btn:not(.gx-btn-primary):not(.gx-btn-danger):hover {
+  background-color: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.dark .gx-nutshell-workspace .gx-input,
+.dark .gx-nutshell-workspace .gx-select,
+.dark .gx-nutshell-workspace .gx-textarea,
+[data-theme="black"] .gx-nutshell-workspace .gx-input,
+[data-theme="black"] .gx-nutshell-workspace .gx-select,
+[data-theme="black"] .gx-nutshell-workspace .gx-textarea {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+/* Workflow Builder light canvas & minimap inside .gx-nutshell-workspace */
+.gx-nutshell-workspace .gx-flow,
+.gx-nutshell-workspace .react-flow {
+  background-color: #f8fafc !important;
+  --xy-background-color-default: #f8fafc;
+  --xy-minimap-background-color-default: #ffffff;
+  --xy-minimap-mask-background-color-default: rgba(248, 250, 252, 0.75);
+  --xy-controls-button-background-color-default: #ffffff;
+  --xy-controls-button-color-default: #334155;
+  --xy-controls-button-border-color-default: #e2e8f0;
+}
+
+/* --------------------------------------------------------------------------
+   Dashboard Kinetic Animations (Staggered KPI Entrance, Sparkline Draw, Hover)
+   -------------------------------------------------------------------------- */
+@keyframes gx-kpi-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gx-spark-draw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes gx-panel-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gx-kpi-stagger > * {
+  animation: gx-kpi-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.gx-kpi-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.gx-kpi-stagger > *:nth-child(2) { animation-delay: 65ms; }
+.gx-kpi-stagger > *:nth-child(3) { animation-delay: 130ms; }
+.gx-kpi-stagger > *:nth-child(4) { animation-delay: 195ms; }
+.gx-kpi-stagger > *:nth-child(5) { animation-delay: 250ms; }
+.gx-kpi-stagger > *:nth-child(6) { animation-delay: 300ms; }
+
+.gx-kpi-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 220ms ease;
+}
+
+.gx-kpi-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(240px circle at 100% 0%, rgba(255, 100, 30, 0.08), transparent 65%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms ease;
+}
+
+.gx-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 100, 30, 0.42);
+  box-shadow: 0 12px 26px -14px rgba(255, 100, 30, 0.28), 0 4px 12px -6px rgba(15, 23, 42, 0.08);
+}
+
+.gx-kpi-card:hover::after {
+  opacity: 1;
+}
+
+.gx-sparkline-path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: gx-spark-draw 0.85s cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+}
+
+.gx-panel-enter {
+  animation: gx-panel-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gx-kpi-stagger > *,
+  .gx-panel-enter {
+    animation: none !important;
+  }
+  .gx-sparkline-path {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .gx-kpi-card:hover {
+    transform: none !important;
+  }
+}
+
+.gx-nav-item-active {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 26%, transparent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.gx-nav-child-active {
+  background-color: color-mix(in srgb, var(--color-accent-soft) 82%, var(--color-surface));
+  color: var(--color-accent);
+}
+
+/* --------------------------------------------------------------------------
+   Enterprise Surface, Table & Command Bar Polish (Linear / Stripe / Notion)
+   -------------------------------------------------------------------------- */
+.gx-nutshell-workspace .gx-card {
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+}
+
+.gx-nutshell-workspace .gx-table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.gx-nutshell-workspace .gx-table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.gx-nutshell-workspace .gx-table tbody tr:hover {
+  background-color: #fff9f5;
+}
+
+.gx-nutshell-workspace .gx-btn-primary {
+  box-shadow: 0 1px 2px rgba(255, 100, 30, 0.25);
+}
+
+.gx-nutshell-workspace .gx-btn-primary:hover {
+  box-shadow: 0 4px 12px -2px rgba(255, 100, 30, 0.35);
+}
