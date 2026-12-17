@@ -1976,3 +1976,37 @@ html, body, #root, *, ::backdrop {
   background-color: color-mix(in srgb, var(--color-accent-soft) 82%, var(--color-surface));
   color: var(--color-accent);
 }
+
+/* --------------------------------------------------------------------------
+   Enterprise Surface, Table & Command Bar Polish (Linear / Stripe / Notion)
+   -------------------------------------------------------------------------- */
+.gx-nutshell-workspace .gx-card {
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+}
+
+.gx-nutshell-workspace .gx-table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.gx-nutshell-workspace .gx-table tbody tr {
+  transition: background-color 140ms ease;
+}
+
+.gx-nutshell-workspace .gx-table tbody tr:hover {
+  background-color: #fff9f5;
+}
+
+.gx-nutshell-workspace .gx-btn-primary {
+  box-shadow: 0 1px 2px rgba(255, 100, 30, 0.25);
+}
+
+.gx-nutshell-workspace .gx-btn-primary:hover {
+  box-shadow: 0 4px 12px -2px rgba(255, 100, 30, 0.35);
+}

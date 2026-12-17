@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Bell, Clock, ChevronDown, ChevronLeft, ChevronRight, Gift, Globe, Handshake, Home, Inbox, LogOut, Mail, Megaphone, Menu, MessageCircle, Mic, MicOff, Moon, PanelRightOpen, Phone, Play, Plus, Search, Settings, ShieldAlert, Sparkles, Sun, Target, Ticket, Users, Workflow, X } from 'lucide-react'
+import { Bell, Clock, ChevronDown, ChevronLeft, ChevronRight, Gift, Globe, Handshake, Home, Inbox, LogOut, Mail, Megaphone, Menu, Mic, MicOff, Moon, PanelRightOpen, Phone, Play, Plus, Search, Settings, ShieldAlert, Sparkles, Sun, Target, Ticket, Users, Workflow, X } from 'lucide-react'
 import { Link, useNavigate, usePath } from '../lib/router'
 import { useApp, useFetch, type Me } from '../lib/app-context'
 import { get, post, query, type Row } from '../lib/api'
@@ -473,46 +473,46 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         </span>
       </div>
 
-      {/* 3.2 Dark Navy Global Top Toolbar */}
-      <header className="sticky top-0 z-30 flex h-[48px] shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#182238] px-3 sm:px-4 text-white">
+      {/* 3.2 Unified Enterprise Command Topbar */}
+      <header className="sticky top-0 z-30 flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-3 sm:px-4 text-slate-800 backdrop-blur-md">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onMenu}
-            className="flex size-8 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white md:hidden"
+            className="flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 md:hidden"
             aria-label="Open navigation"
           >
             <Menu size={18} />
           </button>
 
-          <Link to="/explore" className="flex shrink-0 items-center gap-2 pr-2" aria-label="GoFox CRM Explore">
-            <span className="flex size-6 items-center justify-center rounded-full bg-white p-0.5">
+          <Link to="/explore" className="flex shrink-0 items-center gap-2 pr-1.5" aria-label="GoFox CRM Explore">
+            <span className="flex size-7 items-center justify-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
               <img src="/brand/gofox-fox-icon.png" alt="GoFox CRM" className="size-full object-contain" />
             </span>
-            <span className="text-[13px] font-semibold tracking-tight text-white truncate max-w-[120px]">
+            <span className="text-[13.5px] font-bold tracking-tight text-slate-900 truncate max-w-[130px]">
               {me?.org_name || 'GoFox'}
             </span>
           </Link>
 
           <TopbarBreadcrumb />
 
-          {/* Compact Global Search Input */}
+          {/* Linear-style Command Search Trigger */}
           <button
             type="button"
             aria-label="Global search"
-            className="group flex h-8 w-8 sm:w-56 md:w-64 items-center justify-center sm:justify-between gap-2 rounded-md border border-white/15 bg-white/10 px-0 sm:px-2.5 text-left text-[12px] text-slate-200 transition hover:bg-white/15 cursor-pointer shrink-0"
+            className="group flex h-8.5 w-8 sm:w-60 md:w-72 items-center justify-center sm:justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/90 px-0 sm:px-3 text-left text-[12px] text-slate-500 shadow-2xs transition hover:border-slate-300 hover:bg-white cursor-pointer shrink-0"
             onClick={() => setSearchOpen(true)}
           >
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Search size={13} className="text-slate-300 shrink-0" />
-              <span className="hidden sm:inline truncate text-slate-300">Search</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Search size={13.5} className="text-slate-400 group-hover:text-slate-600 shrink-0" />
+              <span className="hidden sm:inline truncate text-slate-500">Search or jump to…</span>
             </div>
-            <span className="hidden sm:flex items-center justify-center rounded bg-black/30 px-1.5 py-0.5 text-[10px] font-medium text-slate-300 border border-white/10 shrink-0">
+            <span className="hidden sm:flex items-center justify-center rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 shadow-2xs shrink-0">
               Ctrl K
             </span>
           </button>
 
-          {/* + Add new Contextual Creation Menu */}
+          {/* + Create Contextual Menu */}
           <Dropdown
             align="left"
             trigger={({ toggle }) => (
@@ -520,10 +520,10 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
                 type="button"
                 aria-label="Add new record"
                 onClick={toggle}
-                className="flex h-8 items-center gap-1.5 rounded-md border border-white/15 bg-white/10 px-2 sm:px-2.5 text-[12px] font-medium text-white transition hover:bg-white/15 cursor-pointer shrink-0"
+                className="flex h-8.5 items-center gap-1.5 rounded-xl bg-[#FF641E] px-2.5 sm:px-3 text-[12px] font-semibold text-white shadow-xs transition hover:bg-[#E55312] cursor-pointer shrink-0"
               >
                 <Plus size={14} />
-                <span className="hidden sm:inline">Add new</span>
+                <span className="hidden sm:inline">Create</span>
               </button>
             )}
           >
@@ -562,19 +562,19 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           <button
             type="button"
             onClick={() => setHelpOpen(true)}
-            className="hidden lg:inline-flex h-7 items-center gap-1.5 rounded-md bg-white/10 px-2.5 text-[11.5px] font-medium text-slate-200 hover:bg-white/15 transition cursor-pointer"
+            className="hidden lg:inline-flex h-8 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11.5px] font-medium text-slate-700 hover:bg-slate-100 transition cursor-pointer"
           >
-            <Play size={11} className="text-orange-400 fill-orange-400" />
-            <span>GoFox in 90 seconds</span>
+            <Play size={11} className="text-[#FF641E] fill-[#FF641E]" />
+            <span>Quick Tour</span>
           </button>
 
           <Link
             to="/sales/inbox"
-            className="hidden sm:flex size-8 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white transition"
+            className="hidden sm:flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
             title="Your inbox"
             aria-label="Your inbox"
           >
-            <Mail size={15} />
+            <Mail size={16} />
           </Link>
 
           {/* Notifications Bell */}
@@ -587,13 +587,13 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
                   toggle()
                   if (unread > 0) void markRead()
                 }}
-                className="relative flex size-8 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
+                className="relative flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
                 title="Notifications"
                 aria-label="Notifications"
               >
-                <Bell size={15} />
+                <Bell size={16} />
                 {unread > 0 ? (
-                  <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white">
+                  <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white ring-2 ring-white">
                     {unread > 9 ? '9+' : unread}
                   </span>
                 ) : null}
@@ -644,11 +644,12 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           <button
             type="button"
             onClick={() => setAiOpen(true)}
-            className="hidden sm:flex size-8 items-center justify-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#FFD8C4] bg-[#FFF4EE] px-2.5 text-[11.5px] font-semibold text-[#FF641E] hover:bg-[#FFE9DD] transition cursor-pointer"
             title="GoFox AI Assistant (Ctrl+J)"
             aria-label="GoFox AI Assistant"
           >
-            <MessageCircle size={15} />
+            <Sparkles size={13} />
+            <span className="hidden md:inline">Ask AI</span>
           </button>
 
           {/* 3.2 User Avatar Dropdown (Page 2 Reference) */}
@@ -865,12 +866,12 @@ function TopbarBreadcrumb() {
   }
   const moduleLabel = primary?.label ?? (sectionKey === 'settings' ? 'Settings' : 'Workspace')
   return (
-    <nav aria-label="Breadcrumb" className="hidden xl:flex items-center gap-1.5 text-[11.5px] text-slate-300 border-l border-white/15 pl-3 pr-1">
-      <span className="font-medium text-slate-400">{moduleLabel}</span>
+    <nav aria-label="Breadcrumb" className="hidden xl:flex items-center gap-1.5 text-[12px] text-slate-500 border-l border-slate-200 pl-3 pr-1">
+      <span className="font-medium text-slate-500">{moduleLabel}</span>
       {activeSub && activeSub !== moduleLabel ? (
         <>
-          <ChevronRight size={12} className="text-slate-500" />
-          <span className="font-semibold text-white truncate max-w-[140px]">{activeSub}</span>
+          <ChevronRight size={12} className="text-slate-400" />
+          <span className="font-semibold text-slate-900 truncate max-w-[140px]">{activeSub}</span>
         </>
       ) : null}
     </nav>

@@ -102,6 +102,7 @@ async function makeSecurityMockEnv() {
 
   const insertedLeads: Row[] = []
   const insertedSubmissions: Row[] = []
+  const insertedCallWrites: Array<{ sql: string; values: unknown[] }> = []
   const subscriptionWrites: string[] = []
   const rateLimits = new Map<string, { count: number; reset_at: number }>()
 
@@ -165,6 +166,7 @@ async function makeSecurityMockEnv() {
           return stmt
         },
         run: async () => {
+          if (sql.startsWith('INSERT INTO calls')) insertedCallWrites.push({ sql, values: [...bound] })
           if (/INSERT INTO subscriptions|UPDATE orgs\s+SET status|INSERT INTO invoices|INSERT INTO payments/i.test(sql)) {
             subscriptionWrites.push(sql)
           }
@@ -280,6 +282,7 @@ async function makeSecurityMockEnv() {
     pages,
     insertedLeads,
     insertedSubmissions,
+    insertedCallWrites,
     subscriptionWrites,
     get platformAdminPromotions() { return platformAdminPromotions },
     setRateLimitStorageUnavailable(value: boolean) { rateLimitStorageUnavailable = value },
@@ -439,6 +442,50 @@ describe('Security & Tenant Isolation (BUG-001, SEC-02, SEC-05)', () => {
       page: 2,
       limit: 1,
     })
+  })
+
+  it('validates and persists a manual call log under the signed-in organization and owner', async () => {
+    const ctx = await makeSecurityMockEnv()
+    const ownerTok = await ctx.addSession('u-owner')
+    const headers = {
+      cookie: `gofox_session=${ownerTok}`,
+      'content-type': 'application/json',
+    }
+
+    const invalid = await app.request('/api/resources/calls', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ direction: 'outbound' }),
+    }, ctx.env)
+    expect(invalid.status).toBe(422)
+
+    const created = await app.request('/api/resources/calls', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        number: '+14155550123',
+        direction: 'outbound',
+        started_at: '2026-12-16T10:30:00.000Z',
+        duration: 75,
+        outcome: 'Connected',
+        notes: 'Follow up next week',
+      }),
+    }, ctx.env)
+
+    expect(created.status).toBe(201)
+    const payload = await created.json() as { record: Row }
+    expect(payload.record).toMatchObject({
+      org_id: 'org-a',
+      owner_id: 'u-owner',
+      number: '+14155550123',
+      direction: 'outbound',
+      started_at: '2026-12-16T10:30:00.000Z',
+      duration: 75,
+      outcome: 'Connected',
+      notes: 'Follow up next week',
+    })
+    expect(ctx.insertedCallWrites).toHaveLength(1)
+    expect(ctx.insertedCallWrites[0].sql).toContain('INSERT INTO calls')
   })
 
   it('SEC-05: enforces durable D1 rate limiting on public form submissions', async () => {

@@ -2,9 +2,9 @@
 
 > **Historical snapshot, not a current product-completion certification.** The 44-test result, 46-route crawl, contact CRUD check, and route timings below came from the earlier security-remediation pass. They were not rerun as part of the current product pass. See `CRM_REMEDIATION_PROGRESS.md` for the current module tracker; whole-product completion remains open.
 
-## Current focused validation (2026-12-16)
+## Current focused validation (2026-12-17)
 
-- Latest full suite: 62/62 Vitest tests passed across 17 files, including campaign API summary/recipient route tests, send guards, and Gmail header tests; `npm run typecheck` passed; `npm run build` passed; `git diff --check` passed.
+- Latest full suite: 63/63 Vitest tests passed across 17 files, including campaign API summary/recipient route tests, send guards, Gmail header tests, and manual call API validation/ownership/persistence; `npm run typecheck` passed; `npm run build` passed; `git diff --check` passed.
 - `npm run preflight` is blocked by the placeholder D1 database ID. No deploy or production database write was attempted.
 - Authenticated campaign UI workflows and a live Gmail send were not verified. Campaign delivery requires connected Gmail and a configured public tracking base URL.
 - These results verify the focused campaign changes and do not close the whole-product module tracker.

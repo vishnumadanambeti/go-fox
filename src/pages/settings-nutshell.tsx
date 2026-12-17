@@ -27,42 +27,24 @@ export function MeetingSettingsPage() {
   const items = appsRes.data?.items ?? appsRes.data?.integrations ?? []
 
   const providers = [
-    {
-      key: 'zoom',
-      name: 'Zoom',
-      desc: 'Log Zoom meetings with transcripts and AI summaries in GoFox.',
-      badge: 'ZM',
-      bg: 'bg-sky-50 text-sky-600',
-    },
-    {
-      key: 'google_meet',
-      name: 'Google Meet',
-      desc: 'Log Google Meet calls with transcripts and AI summaries in GoFox.',
-      badge: 'GM',
-      bg: 'bg-emerald-50 text-emerald-600',
-    },
-    {
-      key: 'microsoft_teams',
-      name: 'Microsoft Teams',
-      desc: 'Log Microsoft Teams meetings with transcripts and AI summaries in GoFox.',
-      badge: 'MT',
-      bg: 'bg-indigo-50 text-indigo-600',
-    },
+    { key: 'zoom', name: 'Zoom', desc: 'Connect a Zoom account. Scheduler link creation and recording sync are not active in this build.', badge: 'ZM', bg: 'bg-sky-50 text-sky-600' },
+    { key: 'google_calendar', name: 'Google Calendar', desc: 'Authorize a calendar account. Availability checks, event sync, and meeting invitations are not active in this build.', badge: 'GC', bg: 'bg-emerald-50 text-emerald-600' },
+    { key: 'microsoft_365', name: 'Microsoft 365 / Teams', desc: 'Connect an account. Outlook calendar sync and Teams link creation are not active in this build.', badge: 'M3', bg: 'bg-indigo-50 text-indigo-600' },
   ]
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5 pb-10">
       <div>
         <h1 className="text-[20px] font-semibold text-slate-900">Meeting settings</h1>
-        <p className="text-[12.5px] text-slate-500">Connect your meeting tools to GoFox</p>
+        <p className="text-[12.5px] text-slate-500">Review provider account setup and feature availability</p>
       </div>
       <div className="border-t border-slate-200 pt-4 space-y-3">
         <div className="text-[13px] font-semibold text-slate-800">
-          Connect a meeting provider to start logging, transcribing, and summarizing
+          Provider account setup is available; calendar sync, meeting link creation, recording ingestion, and transcription are not active in this build.
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {providers.map((p) => {
-            const conn = items.find((i: any) => String(i.provider ?? i.key ?? '').toLowerCase().includes(p.key.split('_')[0]))
+            const conn = items.find((i: any) => String(i.provider ?? i.key ?? '').toLowerCase() === p.key)
             const connected = conn?.status === 'connected'
             return (
               <div key={p.key} className="rounded-lg border border-slate-200 bg-white p-4 flex flex-col justify-between gap-4">
@@ -86,7 +68,7 @@ export function MeetingSettingsPage() {
                         : 'bg-sky-600 text-white hover:bg-sky-700'
                     )}
                   >
-                    {connected ? 'Connected' : 'Get started'}
+                    {connected ? 'Account configured' : 'Configure account'}
                   </button>
                 </div>
               </div>
@@ -107,12 +89,12 @@ export function PhoneSettingsPage() {
   const items = appsRes.data?.items ?? []
 
   const providers = [
-    { key: 'twilio', name: 'GoFox click-to-call', desc: 'Make and log unlimited calls from your browser with AI-powered summaries.' },
-    { key: 'aircall', name: 'Aircall', desc: "Call and send SMS messages from GoFox using Aircall's desktop app." },
-    { key: 'callrail', name: 'CallRail', desc: 'Use the CallRail desktop app to make calls and sync conversations.' },
-    { key: 'dialpad', name: 'Dialpad', desc: 'Call and send SMS messages to contacts using Dialpad.' },
-    { key: 'ringcentral', name: 'RingCentral', desc: 'Use RingCentral to make and log calls directly from GoFox.' },
-    { key: 'kixie', name: 'Kixie', desc: 'Send SMS messages and make calls with Kixie, logged directly in GoFox.' },
+    { key: 'twilio', name: 'Twilio', desc: 'Configured Twilio accounts can use the GoFox dial pad for outbound calls and recording lookup.' },
+    { key: 'aircall', name: 'Aircall', desc: 'Configure account access. Call sync and call logging are not active in this build.' },
+    { key: 'callrail', name: 'CallRail', desc: 'Configure account access. Call sync and call logging are not active in this build.' },
+    { key: 'dialpad', name: 'Dialpad', desc: 'Configure account access. Call sync and call logging are not active in this build.' },
+    { key: 'ringcentral', name: 'RingCentral', desc: 'Configure account access. Call sync and call logging are not active in this build.' },
+    { key: 'kixie', name: 'Kixie', desc: 'Configure account access. Call sync and call logging are not active in this build.' },
   ]
 
   return (
@@ -147,7 +129,7 @@ export function PhoneSettingsPage() {
                       connected ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-600 text-white hover:bg-sky-700'
                     )}
                   >
-                    {connected ? 'Connected' : 'Get started'}
+                    {connected ? 'Account configured' : 'Configure account'}
                   </button>
                 </div>
               </div>
@@ -159,13 +141,13 @@ export function PhoneSettingsPage() {
       <div className="lg:col-span-4 space-y-4">
         <HelpBox
           title="GoFox Click-to-Call"
-          body="Make and log unlimited calls from your browser with AI-powered summaries and transcriptions once a telephony provider is connected."
+          body="The GoFox dial pad supports Twilio outbound calls and recording lookup when Twilio is configured. Other provider call controls, transcription, and AI summaries are not active. Manual call logs are available in the Calls workspace."
           linkLabel="Open Integrations"
           linkTo="/settings/apps"
         />
         <HelpBox
           title="Native call syncing integrations"
-          body="Connect your phone system to GoFox to sync and summarize calls automatically."
+          body="Automatic call syncing from Aircall, CallRail, Dialpad, RingCentral, and Kixie is not active in this build. Twilio call control is available separately through the GoFox dial pad."
           linkLabel="View Calls"
           linkTo="/sales/calls"
         />
@@ -178,39 +160,10 @@ export function PhoneSettingsPage() {
 /* Page 11 & 12 — Calendar Settings (Sync / Scheduler / Tasks)                */
 /* -------------------------------------------------------------------------- */
 export function CalendarSettingsPage() {
-  const { me, toast } = useApp()
+  const { toast } = useApp()
   const [tab, setTab] = useState<'sync' | 'scheduler' | 'tasks'>('sync')
-  const settingsRes = useFetch<{ settings?: Record<string, any> }>('/api/settings')
-  const [calCfg, setCalCfg] = useState({
-    addToGoogle: true,
-    sendInvites: true,
-    createFromGoogle: true,
-    createPeopleFromGoogle: true,
-    googleTasksEnabled: false,
-    days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-    startTime: '09:00',
-    endTime: '17:00',
-    defaultVideo: 'google_meet',
-  })
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    const saved = settingsRes.data?.settings?.calendar_settings
-    if (saved && typeof saved === 'object') setCalCfg((prev) => ({ ...prev, ...saved }))
-  }, [settingsRes.data])
-
-  const saveCfg = async (next = calCfg) => {
-    setSaving(true)
-    try {
-      await post('/api/settings', { calendar_settings: next })
-      setCalCfg(next)
-      toast('Calendar settings saved.', 'good')
-    } catch (err: any) {
-      toast(err?.message ?? 'Failed to save calendar settings.', 'bad')
-    } finally {
-      setSaving(false)
-    }
-  }
+  const appsRes = useFetch<{ items?: any[]; integrations?: any[] }>('/api/integrations')
+  const integrations = appsRes.data?.items ?? appsRes.data?.integrations ?? []
 
   const schedulerUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/sales/scheduler`
 
@@ -219,7 +172,7 @@ export function CalendarSettingsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-[20px] font-semibold text-slate-900">Calendar</h1>
-          <p className="text-[12.5px] text-slate-500">Sync your calendar, scheduler meetings, and tasks</p>
+          <p className="text-[12.5px] text-slate-500">Manage calendar connections and the internal scheduler preview</p>
         </div>
         <Link to="/sales/scheduler" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 hover:bg-slate-50">
           Go to Scheduler
@@ -240,73 +193,48 @@ export function CalendarSettingsPage() {
       </div>
 
       {tab === 'sync' && (
-        <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-5 text-[13px]">
-          <div>
-            <div className="font-semibold text-slate-900 mb-2">Your synced calendar account</div>
-            <div className="flex items-center justify-between rounded-md border border-slate-200 p-3">
-              <div>
-                <div className="font-medium text-slate-900">{me?.email}</div>
-                <div className="text-[11.5px] text-slate-500">Calendar sync preferences</div>
+        <div className="space-y-4">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-[12.5px] text-amber-950">
+            Provider connections can be managed here, but two-way calendar event sync, free/busy checks, invites, and Google Tasks sync are not implemented in this build. No sync preference is shown as enabled.
+          </div>
+          {[
+            { provider: 'google_calendar', label: 'Google Calendar' },
+            { provider: 'microsoft_365', label: 'Microsoft 365 / Outlook Calendar' },
+          ].map((provider) => {
+            const connection = integrations.find((item: any) => String(item.provider ?? '').toLowerCase() === provider.provider)
+            const connected = connection?.status === 'connected'
+            return (
+              <div key={provider.provider} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4 text-[13px]">
+                <div>
+                  <div className="font-semibold text-slate-900">{provider.label}</div>
+                  <div className="mt-1 text-[12px] text-slate-500">{connected ? `Connected${connection.account ? ` as ${connection.account}` : ''}; scheduler sync is not active.` : 'Not connected'}</div>
+                </div>
+                <Link to={`/settings/apps/${provider.provider}`} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-700 hover:bg-slate-50">
+                  {connected ? 'Manage connection' : 'Connect provider'}
+                </Link>
               </div>
-              <Link to="/settings/apps/google" className="text-[12px] text-sky-600 font-medium hover:underline">
-                Manage connection
-              </Link>
-            </div>
-          </div>
-
-          <div className="space-y-3 pt-2 border-t border-slate-100">
-            <div className="font-semibold text-slate-900">GoFox to Google Calendar</div>
-            <label className="flex items-center justify-between cursor-pointer">
-              <span>Add my GoFox activities to my Google calendar</span>
-              <input
-                type="checkbox"
-                checked={calCfg.addToGoogle}
-                onChange={(e) => void saveCfg({ ...calCfg, addToGoogle: e.target.checked })}
-              />
-            </label>
-            <label className="flex items-center justify-between cursor-pointer">
-              <span>Send calendar invites by default</span>
-              <input
-                type="checkbox"
-                checked={calCfg.sendInvites}
-                onChange={(e) => void saveCfg({ ...calCfg, sendInvites: e.target.checked })}
-              />
-            </label>
-          </div>
-
-          <div className="space-y-3 pt-2 border-t border-slate-100">
-            <div className="font-semibold text-slate-900">Google Calendar to GoFox</div>
-            <label className="flex items-center justify-between cursor-pointer">
-              <span>Create GoFox activities from Google calendar events</span>
-              <input
-                type="checkbox"
-                checked={calCfg.createFromGoogle}
-                onChange={(e) => void saveCfg({ ...calCfg, createFromGoogle: e.target.checked })}
-              />
-            </label>
-            <label className="flex items-center justify-between cursor-pointer">
-              <span>Create people in GoFox from Google calendar events</span>
-              <input
-                type="checkbox"
-                checked={calCfg.createPeopleFromGoogle}
-                onChange={(e) => void saveCfg({ ...calCfg, createPeopleFromGoogle: e.target.checked })}
-              />
-            </label>
-          </div>
+            )
+          })}
         </div>
       )}
 
       {tab === 'scheduler' && (
         <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-5 text-[13px]">
           <div>
-            <div className="font-semibold text-slate-900">Your meeting page</div>
+            <div className="font-semibold text-slate-900">Internal scheduler workspace</div>
+            <p className="mt-1 text-[12px] text-slate-500">This URL requires a signed-in GoFox account; it is not a public booking page.</p>
             <div className="flex items-center gap-2 mt-2">
               <input readOnly value={schedulerUrl} className="flex-1 h-9 rounded-md border border-slate-200 bg-slate-50 px-3 text-[12.5px] font-mono" />
               <button
                 type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(schedulerUrl)
-                  toast('Meeting page URL copied.', 'good')
+                onClick={async () => {
+                  try {
+                    if (!navigator.clipboard) throw new Error('Clipboard access is unavailable in this browser.')
+                    await navigator.clipboard.writeText(schedulerUrl)
+                    toast('Workspace URL copied. Sign-in is required to open it.', 'good')
+                  } catch (error) {
+                    toast(error instanceof Error ? error.message : 'Could not copy the workspace URL.', 'bad')
+                  }
                 }}
                 className="h-9 rounded-md bg-sky-600 px-3.5 text-[12px] font-medium text-white hover:bg-sky-700 cursor-pointer"
               >
@@ -315,62 +243,21 @@ export function CalendarSettingsPage() {
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="font-semibold text-slate-900">Default availability</div>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void saveCfg()}
-                className="rounded-md bg-emerald-600 px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-emerald-700 cursor-pointer"
-              >
-                Save changes
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11.5px] text-slate-500 mb-1">Start time</label>
-                <input
-                  type="time"
-                  value={calCfg.startTime}
-                  onChange={(e) => setCalCfg({ ...calCfg, startTime: e.target.value })}
-                  className="w-full h-9 rounded border border-slate-300 px-3"
-                />
-              </div>
-              <div>
-                <label className="block text-[11.5px] text-slate-500 mb-1">End time</label>
-                <input
-                  type="time"
-                  value={calCfg.endTime}
-                  onChange={(e) => setCalCfg({ ...calCfg, endTime: e.target.value })}
-                  className="w-full h-9 rounded border border-slate-300 px-3"
-                />
-              </div>
-            </div>
+          <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-[12.5px] text-amber-950">
+            Availability preferences are not enforced by the internal test preview. Connect a supported calendar and enable the booking workflow before relying on availability settings.
           </div>
         </div>
       )}
 
       {tab === 'tasks' && (
         <div className="rounded-lg border border-slate-200 bg-white p-5 space-y-4 text-[13px]">
-          <h2 className="text-[15px] font-semibold text-slate-900">Powerful task system, all built into GoFox</h2>
+          <h2 className="text-[15px] font-semibold text-slate-900">GoFox tasks</h2>
           <ul className="list-disc pl-5 space-y-1.5 text-slate-600 text-[12.5px]">
             <li>Assign tasks to any user and associate them with a person, company, or lead.</li>
             <li>View and complete tasks across your Sales Dashboard and Calendar.</li>
           </ul>
-          <div className="flex items-center justify-between rounded-md border border-slate-200 p-3">
-            <div>
-              <div className="font-medium text-slate-900">{me?.email}</div>
-              <div className="text-[11.5px] text-slate-500">{calCfg.googleTasksEnabled ? 'Google Tasks sync enabled' : 'Disabled'}</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void saveCfg({ ...calCfg, googleTasksEnabled: !calCfg.googleTasksEnabled })}
-              className="rounded-md bg-sky-600 px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-sky-700 cursor-pointer"
-            >
-              {calCfg.googleTasksEnabled ? 'Disable' : 'Enable'}
-            </button>
-          </div>
+          <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-[12.5px] text-amber-950">Google Tasks synchronization is not available. GoFox tasks remain available in the CRM task workspace.</div>
+          <Link to="/sales/tasks" className="inline-block rounded-md bg-sky-600 px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-sky-700">Open GoFox Tasks</Link>
         </div>
       )}
     </div>

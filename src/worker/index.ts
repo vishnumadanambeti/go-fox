@@ -1358,6 +1358,7 @@ app.post('/api/resources/:entity', async (c) => {
   if (def.table === 'contacts') {
     if (!record.owner_id) record.owner_id = user.id
   }
+  if (def.table === 'calls' && !record.owner_id) record.owner_id = user.id
 
   // Columns that are NOT NULL in D1 but optional in the form. Without these a create that
   // only supplies the declared required fields fails at the database layer with a 500.
